@@ -93,6 +93,30 @@ describe("push.default=simple", () => {
     });
 });
 
+describe("a bare push that Git refuses sends nothing", () => {
+    it("`--follow-tags` leaves the tags home when the upstream has another name", () => {
+        run("git switch -c fix/form");
+        run("git branch -u origin/main");
+        run("git tag v1.0.0");
+        expect(run("git push --follow-tags").join("\n")).toMatch(/does not match/);
+        expect(repo.getRemoteTags("origin")).toEqual({});
+    });
+
+    it("`--follow-tags` leaves the tags home when there is no upstream", () => {
+        run("git switch -c feature/z");
+        run("git tag v2.0.0");
+        expect(run("git push --follow-tags").join("\n")).toMatch(/has no upstream branch/);
+        expect(repo.getRemoteTags("origin")).toEqual({});
+    });
+
+    it("`--tags` alone still pushes only the tags", () => {
+        run("git switch -c feature/t");
+        run("git tag v3.0.0");
+        run("git push --tags");
+        expect(Object.keys(repo.getRemoteTags("origin"))).toEqual(["v3.0.0"]);
+    });
+});
+
 describe("remotes are settings, servers outlive them", () => {
     it("`git remote remove` and adding the same URL back finds the server as it was", () => {
         const pushed = repo.getRemoteBranches("origin").main;
@@ -108,6 +132,33 @@ describe("remotes are settings, servers outlive them", () => {
         run("git remote remove origin");
         run("git remote add origin https://github.com/someone-else/shop.git");
         expect(repo.getRemoteBranches("origin")).toEqual({});
+    });
+
+    it("a second name for the same URL reaches the same server, protection included", () => {
+        repo.protectRemoteBranch("origin", "main");
+        commitFile("a.txt", "a\n", "Add a");
+        run("git remote add github https://github.com/lumo/shop.git");
+        expect(repo.getRemoteBranches("github")).toEqual(repo.getRemoteBranches("origin"));
+        const before = repo.getRemoteBranches("origin").main;
+        expect(run("git push github main").join("\n")).toMatch(/protected branch hook declined/);
+        expect(repo.getRemoteBranches("origin").main).toBe(before);
+    });
+
+    it("renaming a remote and adding the old name back keeps one server", () => {
+        repo.protectRemoteBranch("origin", "main");
+        commitFile("a.txt", "a\n", "Add a");
+        run("git remote rename origin old");
+        run("git remote add origin https://github.com/lumo/shop.git");
+        expect(run("git push origin main").join("\n")).toMatch(/protected branch hook declined/);
+        expect(repo.isRemoteBranchProtected("old", "main")).toBe(true);
+    });
+
+    it("`git remote set-url` points the name at the other server", () => {
+        const pushed = repo.getRemoteBranches("origin").main;
+        run("git remote set-url origin https://github.com/someone-else/shop.git");
+        expect(repo.getRemoteBranches("origin")).toEqual({});
+        run("git remote set-url origin https://github.com/lumo/shop.git");
+        expect(repo.getRemoteBranches("origin").main).toBe(pushed);
     });
 
     it("keeps the protection with the server", () => {

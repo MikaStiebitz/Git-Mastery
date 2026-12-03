@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProgressManager } from "~/models/ProgressManager";
 import { SimulationSession } from "~/simulation/session";
 import { loadSimProgress, recordSimResult, SIM_PROGRESS_KEY } from "~/simulation/progress";
@@ -173,6 +173,28 @@ describe("events and interrupts", () => {
         expect(said(play(session, "git branch a"))).toEqual(["t.comment", "t.event"]);
     });
 
+    it("still says an event whose change to the world throws, and goes on", () => {
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const session = sitAt(
+            makeCase({
+                reactions: [
+                    {
+                        id: "broken",
+                        when: branchExists("a"),
+                        apply: () => {
+                            throw new Error("an event that throws");
+                        },
+                        lines: [{ from: "system", key: "t.event" }],
+                    },
+                ],
+            }),
+        );
+        expect(said(play(session, "git branch a"))).toEqual(["t.event"]);
+        expect(said(play(session, "git branch b"))).toEqual(["t.outro"]);
+        expect(errors).toHaveBeenCalledOnce();
+        errors.mockRestore();
+    });
+
     it("fires an interrupt before the command runs, once, so the command meets the changed world", () => {
         const session = sitAt(
             makeCase({
@@ -215,6 +237,30 @@ describe("questions and hints", () => {
         play(session, "git branch b");
         expect(session.stars()).toMatchObject({ noHints: false, total: 2 });
         expect(session.hintsUsed).toBe(2);
+    });
+
+    it("answers no question once the case is over", () => {
+        const session = sitAt(makeCase());
+        play(session, "git branch a", "git branch b");
+        expect(session.ask("q1")).toEqual([]);
+    });
+
+    it("skips a hint whose condition throws, instead of breaking the page", () => {
+        const session = sitAt(
+            makeCase({
+                hints: [
+                    {
+                        key: "t.broken",
+                        when: () => {
+                            throw new Error("a hint condition that throws");
+                        },
+                    },
+                    { key: "t.hintB" },
+                ],
+            }),
+        );
+        expect(session.hasHint()).toBe(true);
+        expect(said(session.hint())).toEqual(["t.hintB"]);
     });
 
     it("skips a hint whose moment has passed", () => {

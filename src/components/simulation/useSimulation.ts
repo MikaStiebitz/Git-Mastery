@@ -15,7 +15,15 @@ import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
 import { resolvePath } from "~/lib/utils";
 import { SimulationSession } from "~/simulation/session";
 import { recordSimResult } from "~/simulation/progress";
-import type { ChatLine, FailureInfo, GoalStatus, Scenario, SimEvent, StarBreakdown } from "~/simulation/types";
+import type {
+    ChatLine,
+    CommandRecord,
+    FailureInfo,
+    GoalStatus,
+    Scenario,
+    SimEvent,
+    StarBreakdown,
+} from "~/simulation/types";
 import type { GameContextProps } from "~/types";
 import { useSimT } from "./useSimT";
 
@@ -47,7 +55,8 @@ export interface TypingState {
 export interface SimulationResult {
     stars: StarBreakdown;
     previousBest: number;
-    commands: number;
+    /** The commands that solved it, as they stood at that moment (the terminal stays usable after). */
+    route: readonly CommandRecord[];
 }
 
 /** What the page shows. Lags the session on purpose: a verdict waits until the colleague has said it. */
@@ -84,6 +93,8 @@ export function useSimulation(scenario: Scenario) {
     const [chat, setChat] = useState<ChatItem[]>([]);
     const [typing, setTyping] = useState<TypingState | null>(null);
     const [goals, setGoals] = useState<GoalStatus[]>(() => session.goals());
+    /** The goals as last shown, to tell which changed; read outside state updaters, which must stay pure. */
+    const goalsRef = useRef(goals);
     const [shown, setShown] = useState<ShownStatus>("playing");
     const [result, setResult] = useState<SimulationResult | null>(null);
     const [failure, setFailure] = useState<FailureInfo | null>(null);
@@ -134,7 +145,9 @@ export function useSimulation(scenario: Scenario) {
     reducedMotionRef.current = reducedMotion;
 
     const announce = useCallback((text: string) => {
-        setAnnouncements(previous => [...previous.slice(-4), { id: nextId.current++, text }]);
+        // The id is taken outside the updater: React may run an updater twice, and must get the same.
+        const id = nextId.current++;
+        setAnnouncements(previous => [...previous.slice(-4), { id, text }]);
     }, []);
 
     const speakerName = useCallback(
@@ -176,7 +189,8 @@ export function useSimulation(scenario: Scenario) {
         timer.current = setTimeout(() => {
             timer.current = null;
             queue.current.shift();
-            setChat(previous => [...previous, { ...line, id: nextId.current++ }]);
+            const id = nextId.current++;
+            setChat(previous => [...previous, { ...line, id }]);
             if (line.from !== "player") {
                 const who = speakerName(line);
                 const text = textOfRef.current(line).replace(/`/g, "");
@@ -194,17 +208,16 @@ export function useSimulation(scenario: Scenario) {
                 if (event.type === "chat") {
                     queue.current.push({ kind: "chat", line: event.line });
                 } else if (event.type === "goals") {
-                    setGoals(previous => {
-                        // Say what changed, so a goal ticking off is heard and not only seen.
-                        for (const goal of event.goals) {
-                            const before = previous.find(g => g.id === goal.id);
-                            if (before && before.done !== goal.done) {
-                                const label = tRef.current(goal.labelKey).replace(/`/g, "");
-                                announce(`${tRef.current(goal.done ? "sim.goalDone" : "sim.goalUndone")}: ${label}`);
-                            }
+                    // Say what changed, so a goal ticking off is heard and not only seen.
+                    for (const goal of event.goals) {
+                        const before = goalsRef.current.find(g => g.id === goal.id);
+                        if (before && before.done !== goal.done) {
+                            const label = tRef.current(goal.labelKey).replace(/`/g, "");
+                            announce(`${tRef.current(goal.done ? "sim.goalDone" : "sim.goalUndone")}: ${label}`);
                         }
-                        return event.goals;
-                    });
+                    }
+                    goalsRef.current = event.goals;
+                    setGoals(event.goals);
                 } else if (event.type === "solved") {
                     // Saved the moment the case is solved, not when the dialog appears: leaving the
                     // page while the colleague is still typing their thanks must not lose the stars.
@@ -212,7 +225,7 @@ export function useSimulation(scenario: Scenario) {
                     pendingResult.current = {
                         stars: event.stars,
                         previousBest: best.previous,
-                        commands: session.commandCount,
+                        route: [...session.commands],
                     };
                     queue.current.push({ kind: "verdict", status: "solved" });
                 } else {
@@ -247,7 +260,8 @@ export function useSimulation(scenario: Scenario) {
         pendingResult.current = null;
         setChat([]);
         setTyping(null);
-        setGoals(session.goals());
+        goalsRef.current = session.goals();
+        setGoals(goalsRef.current);
         setShown("playing");
         setResult(null);
         setFailure(null);

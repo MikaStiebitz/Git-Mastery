@@ -169,11 +169,18 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
         { id: "files", icon: FolderOpen, label: t("sim.tab.files") },
     ];
 
+    // A modal dialog (the editor, the commit message, the hunk picker) hides everything behind it
+    // from screen readers, this log included, and what changed there would never be read. So the
+    // log holds still while one is open and catches up, in order, when it closes.
+    const modalOpen = sim.editor.open || sim.context.isCommitDialogOpen || sim.context.patchSession !== null;
+    const [heardAnnouncements, setHeardAnnouncements] = useState(sim.announcements);
+    if (!modalOpen && heardAnnouncements !== sim.announcements) setHeardAnnouncements(sim.announcements);
+
     return (
         <GameContextOverride value={sim.context}>
             {/* Everyone who speaks is heard once, wherever the eyes are (the graph, the terminal). */}
             <div role="log" aria-live="polite" className="sr-only">
-                {sim.announcements.map(item => (
+                {heardAnnouncements.map(item => (
                     <p key={item.id}>{item.text}</p>
                 ))}
             </div>
@@ -368,30 +375,36 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                             </div>
                         </div>
 
-                        {panel === "graph" && (
-                            <div
-                                role="tabpanel"
-                                id="sim-panel-graph"
-                                aria-labelledby="sim-tab-graph"
-                                className="flex min-h-0 flex-1 flex-col">
+                        {/* Every panel is in the page, so each tab's aria-controls points somewhere; the
+                            graph and the file list only fill theirs while they are shown. */}
+                        <div
+                            role="tabpanel"
+                            id="sim-panel-graph"
+                            aria-labelledby="sim-tab-graph"
+                            hidden={panel !== "graph"}
+                            className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">
+                            {panel === "graph" && (
                                 <LevelVisualizer className="min-h-0 flex-1" realAuthors showRemoteRefs />
-                            </div>
-                        )}
+                            )}
+                        </div>
 
-                        {panel === "files" && (
-                            <div
-                                role="tabpanel"
-                                id="sim-panel-files"
-                                aria-labelledby="sim-tab-files"
-                                className="gm-scroll min-h-0 flex-1 overflow-y-auto">
-                                <p className="text-gm-ink-dim mb-2 text-sm">{t("sim.files.hint")}</p>
-                                <FileList
-                                    files={sim.context.getEditableFiles()}
-                                    statusOf={path => workingTree[path.replace(/^\//, "")]}
-                                    onEdit={sim.openFileEditor}
-                                />
-                            </div>
-                        )}
+                        <div
+                            role="tabpanel"
+                            id="sim-panel-files"
+                            aria-labelledby="sim-tab-files"
+                            hidden={panel !== "files"}
+                            className="gm-scroll min-h-0 flex-1 overflow-y-auto [&[hidden]]:hidden">
+                            {panel === "files" && (
+                                <>
+                                    <p className="text-gm-ink-dim mb-2 text-sm">{t("sim.files.hint")}</p>
+                                    <FileList
+                                        files={sim.context.getEditableFiles()}
+                                        statusOf={path => workingTree[path.replace(/^\//, "")]}
+                                        onEdit={sim.openFileEditor}
+                                    />
+                                </>
+                            )}
+                        </div>
                     </section>
 
                     {/* Stacked on a phone, the conversation is a screen away from the terminal: its
@@ -456,7 +469,6 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                 onOpenChange={open => (open ? sim.openVerdict() : sim.closeVerdict())}
                 result={sim.result}
                 failure={sim.failure}
-                commands={sim.session.commands}
                 next={next}
                 onRestart={restart}
                 returnFocusRef={verdictButtonRef}

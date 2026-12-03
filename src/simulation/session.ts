@@ -139,7 +139,7 @@ export class SimulationSession {
             if (this.fired.has(interrupt.id)) continue;
             if (!safeCheck(() => interrupt.when(state, command))) continue;
             this.fired.add(interrupt.id);
-            interrupt.apply(state);
+            safeApply(() => interrupt.apply(state));
             events.push(...interrupt.lines.map(line => chat(line)));
         }
         return events;
@@ -156,6 +156,8 @@ export class SimulationSession {
 
     /** Ask the colleague one of the case's questions. */
     ask(questionId: string): SimEvent[] {
+        // Once the case is over (the outro may still be typing), there is nothing left to ask.
+        if (this.currentStatus !== "playing") return [];
         const question = this.scenario.questions.find(q => q.id === questionId);
         if (!question || this.questionsAsked.has(questionId)) return [];
         this.questionsAsked.add(questionId);
@@ -173,7 +175,12 @@ export class SimulationSession {
 
     private nextHint(): Hint | null {
         const state = this.state();
-        return this.scenario.hints.find(h => !this.hintsGiven.has(h.key) && (h.when?.(state) ?? true)) ?? null;
+        return (
+            this.scenario.hints.find(hint => {
+                const when = hint.when;
+                return !this.hintsGiven.has(hint.key) && (!when || safeCheck(() => when(state)));
+            }) ?? null
+        );
     }
 
     private state(last?: CommandRecord): SimState {
@@ -250,8 +257,9 @@ export class SimulationSession {
             if (this.fired.has(reaction.id)) continue;
             if (!safeCheck(() => reaction.when(state))) continue;
             this.fired.add(reaction.id);
-            if (reaction.apply) {
-                reaction.apply(state);
+            const apply = reaction.apply;
+            if (apply) {
+                safeApply(() => apply(state));
                 worldChanged = true;
             } else if (commented) {
                 continue;
@@ -282,5 +290,17 @@ function safeCheck(check: () => boolean): boolean {
         return check() === true;
     } catch {
         return false;
+    }
+}
+
+/**
+ * An event that fails to change the world (a bug in a case) still happens in the chat: the case
+ * goes on rather than taking the page down. The case's own tests are where such a bug shows.
+ */
+function safeApply(apply: () => void): void {
+    try {
+        apply();
+    } catch (error) {
+        console.error("A simulation event failed to apply", error);
     }
 }

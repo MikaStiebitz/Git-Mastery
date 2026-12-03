@@ -202,50 +202,9 @@ export class PushCommand implements Command {
             return null;
         };
 
-        if (flags.tags !== undefined || flags["follow-tags"] !== undefined) {
-            for (const tag of repo.getTagsList()) {
-                const result = dryRun ? "new" : repo.pushTag(remote, tag, force);
-                if (result === "new") updates.push({ line: ` * [new tag]         ${tag} -> ${tag}`, ok: true });
-                if (result === "rejected")
-                    updates.push({
-                        line: ` ! [rejected]        ${tag} -> ${tag} (already exists)`,
-                        ok: false,
-                        rejected: "already exists",
-                    });
-            }
-            if (flags.tags !== undefined && refspecs.length === 0)
-                return this.report(repo, url, updates, tracked, objects, quiet);
-        }
-
-        if (deleteMode) {
-            if (refspecs.length === 0) return ["fatal: --delete doesn't make sense without any refs"];
-            for (const name of refspecs) {
-                if (repo.hasTag(name) && !(name in repo.getRemoteBranches(remote))) {
-                    if (repo.deleteRemoteTag(remote, name))
-                        updates.push({ line: ` - [deleted]         ${name}`, ok: true });
-                    else
-                        return [
-                            `error: unable to delete '${name}': remote ref does not exist`,
-                            `error: failed to push some refs to '${url}'`,
-                        ];
-                    continue;
-                }
-                const result = repo.pushRef(remote, null, name);
-                if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
-                updates.push(deletionUpdate(result, name));
-            }
-            return this.report(repo, url, updates, tracked, objects, quiet);
-        }
-
-        if (flags.all !== undefined || flags.branches !== undefined) {
-            for (const name of repo.getBornBranches()) {
-                const error = pushBranch(name, name, false);
-                if (error) return error;
-            }
-            return this.report(repo, url, updates, tracked, objects, quiet);
-        }
-
-        if (refspecs.length === 0) {
+        // A bare `git push` (no refspec) sends the current branch to its upstream. Checked before
+        // anything is sent, `--follow-tags` included: real Git refuses the whole push, tags too.
+        const barePushProblem = (): string[] | null => {
             if (!branch) {
                 return [
                     "fatal: You are not currently on a branch.",
@@ -291,6 +250,65 @@ export class PushCommand implements Command {
                     "",
                 ];
             }
+            return null;
+        };
+        const barePush =
+            refspecs.length === 0 &&
+            !deleteMode &&
+            flags.tags === undefined &&
+            flags.all === undefined &&
+            flags.branches === undefined;
+        if (barePush) {
+            const problem = barePushProblem();
+            if (problem) return problem;
+        }
+
+        if (flags.tags !== undefined || flags["follow-tags"] !== undefined) {
+            for (const tag of repo.getTagsList()) {
+                const result = dryRun ? "new" : repo.pushTag(remote, tag, force);
+                if (result === "new") updates.push({ line: ` * [new tag]         ${tag} -> ${tag}`, ok: true });
+                if (result === "rejected")
+                    updates.push({
+                        line: ` ! [rejected]        ${tag} -> ${tag} (already exists)`,
+                        ok: false,
+                        rejected: "already exists",
+                    });
+            }
+            if (flags.tags !== undefined && refspecs.length === 0)
+                return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        if (deleteMode) {
+            if (refspecs.length === 0) return ["fatal: --delete doesn't make sense without any refs"];
+            for (const name of refspecs) {
+                if (repo.hasTag(name) && !(name in repo.getRemoteBranches(remote))) {
+                    if (repo.deleteRemoteTag(remote, name))
+                        updates.push({ line: ` - [deleted]         ${name}`, ok: true });
+                    else
+                        return [
+                            `error: unable to delete '${name}': remote ref does not exist`,
+                            `error: failed to push some refs to '${url}'`,
+                        ];
+                    continue;
+                }
+                const result = repo.pushRef(remote, null, name);
+                if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
+                updates.push(deletionUpdate(result, name));
+            }
+            return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        if (flags.all !== undefined || flags.branches !== undefined) {
+            for (const name of repo.getBornBranches()) {
+                const error = pushBranch(name, name, false);
+                if (error) return error;
+            }
+            return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        if (refspecs.length === 0) {
+            // Only a bare push gets here, and barePushProblem() already refused one without a branch.
+            if (!branch) return barePushProblem() ?? [];
             const error = pushBranch(branch, branch, false);
             if (error) return error;
             return this.report(repo, url, updates, tracked, objects, quiet);

@@ -25,7 +25,6 @@ interface VerdictDialogProps {
     result: SimulationResult | null;
     failure: FailureInfo | null;
     /** What the player typed, for "your route". */
-    commands: readonly CommandRecord[];
     next?: Scenario;
     onRestart: () => void;
     /** Where focus goes back to when the dialog closes (the banner's "see the debrief" button). */
@@ -87,7 +86,6 @@ export function VerdictDialog({
     onOpenChange,
     result,
     failure,
-    commands,
     next,
     onRestart,
     returnFocusRef,
@@ -106,14 +104,26 @@ export function VerdictDialog({
     if (failure) {
         return (
             <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent role="alertdialog" className="sm:max-w-xl" onCloseAutoFocus={returnFocus}>
+                <DialogContent
+                    role="alertdialog"
+                    className="sm:max-w-xl"
+                    onOpenAutoFocus={event => {
+                        // It opens by itself, often while the player is still typing: start on the
+                        // title, so a stray Enter does not restart the case before the rescue is read.
+                        event.preventDefault();
+                        titleRef.current?.focus();
+                    }}
+                    onCloseAutoFocus={returnFocus}>
                     <DialogHeader>
                         <span
                             aria-hidden="true"
                             className="border-gm-coral-edge bg-gm-coral text-gm-void mb-2 inline-flex h-12 w-12 items-center justify-center rounded-[0.9rem] border-2 shadow-[0_4px_0_var(--color-gm-coral-edge)]">
                             <AlertTriangle className="h-6 w-6" />
                         </span>
-                        <DialogTitle className="font-display text-gm-ink text-2xl leading-tight font-normal [text-wrap:balance]">
+                        <DialogTitle
+                            ref={titleRef}
+                            tabIndex={-1}
+                            className="font-display text-gm-ink text-2xl leading-tight font-normal [text-wrap:balance] outline-none">
                             {t("sim.failedTitle")}
                         </DialogTitle>
                         <DialogDescription className="text-gm-ink-soft text-sm leading-relaxed sm:text-base">
@@ -149,7 +159,7 @@ export function VerdictDialog({
                             <LayoutList className="h-4 w-4" aria-hidden="true" />
                             {t("sim.allCases")}
                         </Link>
-                        <Button onClick={onRestart} autoFocus>
+                        <Button onClick={onRestart}>
                             <RotateCcw className="h-4 w-4" aria-hidden="true" />
                             {t("sim.tryAgain")}
                         </Button>
@@ -244,15 +254,15 @@ export function VerdictDialog({
                             ))}
                         </ol>
                         <p className="text-gm-ink-dim mt-2 text-xs leading-relaxed">{t("sim.otherRoutes")}</p>
-                        {commands.length > 0 && (
+                        {result.route.length > 0 && (
                             <details className="group mt-2">
                                 <summary className="text-gm-ink-soft hover:text-gm-ink focus-visible:outline-gm-cyan inline-flex min-h-9 cursor-pointer items-center rounded-[0.5rem] text-xs font-semibold focus-visible:outline-3 focus-visible:outline-offset-2">
-                                    {t("sim.yourRoute").replace("{n}", String(commands.length))}
+                                    {t("sim.yourRoute").replace("{n}", String(result.route.length))}
                                 </summary>
                                 <ol
                                     dir="ltr"
                                     className="gm-inset divide-gm-line mt-1.5 divide-y-2 [font-family:var(--font-code)] text-xs leading-relaxed">
-                                    {commands.map((record, index) => (
+                                    {result.route.map((record, index) => (
                                         <li key={index} className="flex gap-2 px-3 py-1.5 [overflow-wrap:anywhere]">
                                             {record.failed ? (
                                                 <span className="text-gm-coral select-none" aria-hidden="true">
@@ -294,7 +304,7 @@ export function VerdictDialog({
                             </span>
                         ))}
                         <span className="text-gm-ink-dim ms-auto text-xs tabular-nums">
-                            {t("sim.commandsUsed").replace("{n}", String(result.commands))}
+                            {t("sim.commandsUsed").replace("{n}", String(result.route.length))}
                         </span>
                     </div>
                 </div>
