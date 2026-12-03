@@ -10,6 +10,9 @@ on:
 permissions:
     contents: read
 
+# The repository is an npm-workspaces monorepo: dependencies are installed once at the root, each app
+# builds and tests in its own folder. The Git Mastery jobs keep their original names so that any
+# required status checks on main keep matching.
 jobs:
     # Required gate: the app must compile and statically export.
     build:
@@ -23,6 +26,7 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npm run build
+              working-directory: apps/git-mastery
               env:
                   SKIP_ENV_VALIDATION: "1"
 
@@ -37,7 +41,8 @@ jobs:
                   node-version: 20
                   cache: npm
             - run: npm ci
-            - run: npx tsc --noEmit
+            - run: npx tsc --noEmit -p .
+              working-directory: apps/git-mastery
 
     # Required gate: the full unit-test suite must pass.
     test:
@@ -51,3 +56,4 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npx vitest run
+              working-directory: apps/git-mastery

@@ -5,7 +5,7 @@ import {
     SEASONAL_EVENTS as WORKER_EVENTS,
     SHOP_PRICES,
     seasonalCoinMultiplierAt as workerMultiplierAt,
-} from "../../../worker/src/catalog";
+} from "../../../../../worker/src/catalog";
 
 /**
  * The game and the account Worker must agree on every seasonal window to the millisecond.

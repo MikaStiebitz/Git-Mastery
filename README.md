@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://gitmastery.me">
-    <img src="./public/og-cover.jpg" alt="GitMastery — Master Git through play" width="100%" />
+    <img src="./apps/git-mastery/public/og-cover.jpg" alt="GitMastery — Master Git through play" width="100%" />
   </a>
 
   <h1>GitMastery</h1>
@@ -122,19 +122,19 @@ npm run dev
 
 Then open <http://localhost:3000>. Node 20 or newer.
 
-| Command            | What it does                       |
-| ------------------ | ---------------------------------- |
-| `npm run dev`      | Dev server with hot reload         |
-| `npm run build`    | Static export to `out/`            |
-| `npm run test`     | Vitest in watch mode               |
-| `npm run test:run` | The suite once, the way CI runs it |
-| `npm run format`   | Prettier over the repo             |
+| Command            | What it does                             |
+| ------------------ | ---------------------------------------- |
+| `npm run dev`      | Dev server with hot reload               |
+| `npm run build`    | Static export to `apps/git-mastery/out/` |
+| `npm run test`     | Vitest in watch mode                     |
+| `npm run test:run` | The suite once, the way CI runs it       |
+| `npm run format`   | Prettier over the repo                   |
 
 ## 📚 Documentation
 
-- [Commands](./src/commands/COMMANDS.md) — how Git commands are implemented and how to add one
-- [Levels](./src/levels/LEVELS.md) — how stages and levels work, and how to write a new one
-- [Translations](./src/translations/TRANSLATIONS.md) — how to add or fix a language
+- [Commands](./apps/git-mastery/src/commands/COMMANDS.md) — how Git commands are implemented and how to add one
+- [Levels](./apps/git-mastery/src/levels/LEVELS.md) — how stages and levels work, and how to write a new one
+- [Translations](./apps/git-mastery/src/translations/TRANSLATIONS.md) — how to add or fix a language
 - [Design system](./DESIGN.md) — tokens, components and the rules they follow
 
 <a id="contributing"></a>

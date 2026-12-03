@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 
 import { allStages } from "~/levels";
@@ -15,7 +15,11 @@ import {
     SHOP_PRICES,
     STAGE_LEVELS,
     maxEarnableCoins,
-} from "../../../worker/src/catalog";
+} from "../../../../../worker/src/catalog";
+
+/** The app's own folder (apps/git-mastery) and the repository root, independent of the test's cwd. */
+const APP_ROOT = resolve(__dirname, "../../..");
+const REPO_ROOT = resolve(APP_ROOT, "../..");
 
 /**
  * The Worker's economy has to be the game's economy.
@@ -35,7 +39,7 @@ import {
 function shopPricesFromSource(): Record<string, number> {
     // Read as text rather than imported: Shop.tsx builds its list inside a React component, with
     // JSX icons and `t()` calls that need a rendering context this test has no reason to create.
-    const source = readFileSync(join(process.cwd(), "src/components/Shop.tsx"), "utf8");
+    const source = readFileSync(join(APP_ROOT, "src/components/Shop.tsx"), "utf8");
 
     const prices: Record<string, number> = {};
     const entry = /id:\s*"([a-z0-9-]+)"[\s\S]{0,400}?price:\s*(\d+)/g;
@@ -119,7 +123,7 @@ describe("the economy ceiling", () => {
     });
 
     it("is stated correctly in the Worker README", () => {
-        const readme = readFileSync(join(process.cwd(), "worker/README.md"), "utf8");
+        const readme = readFileSync(join(REPO_ROOT, "worker/README.md"), "utf8");
         const prose = readme.replace(/\s+/g, " ");
         const shopTotal = Object.values(SHOP_PRICES).reduce((sum, price) => sum + price, 0);
 
@@ -163,7 +167,7 @@ describe("the reflog easter egg's credits", () => {
     it("names as many mini games as the arcade has", () => {
         // The stage and level counts are computed in the component; this one is a literal there so
         // the layout does not import every game, and is checked here instead.
-        const source = readFileSync(join(process.cwd(), "src/components/ReflogDialog.tsx"), "utf8");
+        const source = readFileSync(join(APP_ROOT, "src/components/ReflogDialog.tsx"), "utf8");
         expect(source).toContain(`${MINIGAMES.length} mini games`);
     });
 });

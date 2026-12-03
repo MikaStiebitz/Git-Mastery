@@ -10,8 +10,8 @@ import {
     ACHIEVEMENT_IDS,
     ARCADE_REGULAR_TARGET as WORKER_ARCADE_REGULAR_TARGET,
     unlockedAchievements,
-} from "../../../worker/src/achievements";
-import { DIFFICULTY_STAGES, MAINTAINER_MIN_SCORE, MINIGAME_SCORE_CEILING } from "../../../worker/src/catalog";
+} from "../../../../../worker/src/achievements";
+import { DIFFICULTY_STAGES, MAINTAINER_MIN_SCORE, MINIGAME_SCORE_CEILING } from "../../../../../worker/src/catalog";
 
 /**
  * A badge on your screen and the same badge on the leaderboard have to be the same fact.

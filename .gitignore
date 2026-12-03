@@ -1,16 +1,21 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-# dependencies
+# dependencies (root-anchored entries cover the repository root, the second line every workspace)
 /node_modules
+node_modules/
 /.pnp
 .pnp.js
 
 # testing
 /coverage
+apps/*/coverage/
+packages/*/coverage/
 
-# next.js
+# next.js (each app under apps/ builds into its own .next/ and out/)
 /.next/
 /out/
+apps/*/.next/
+apps/*/out/
 next-env.d.ts
 
 # production

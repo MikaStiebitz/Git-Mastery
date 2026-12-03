@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import { CODE_ALPHABET, CODE_LENGTH, isValidCode, levelCatalog, normalizeCode, parseLevelRef } from "~/lib/classroom";
 import { CLASS_LIMITS } from "~/lib/classroomApi";
-import { STAGE_LEVELS } from "../../../worker/src/catalog";
+import { STAGE_LEVELS } from "../../../../../worker/src/catalog";
 import {
     CLASS_LIMITS as WORKER_CLASS_LIMITS,
     CODE_ALPHABET as WORKER_CODE_ALPHABET,
     CODE_LENGTH as WORKER_CODE_LENGTH,
     isKnownLevelRef,
     normalizeCode as workerNormalizeCode,
-} from "../../../worker/src/classroom";
+} from "../../../../../worker/src/classroom";
 
 /**
  * A class's rules exist twice: in the Worker, which enforces them, and in the game, which explains

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { env } from "~/env";
 
@@ -15,7 +15,10 @@ import { env } from "~/env";
  * not merely exposed, it is published.
  */
 
-const ROOT = process.cwd();
+/** The app's own folder (apps/git-mastery), which holds `src/`. */
+const ROOT = resolve(__dirname, "../..");
+/** The repository root, which holds `.gitignore`, the Worker and every other app. */
+const REPO_ROOT = resolve(ROOT, "../..");
 
 /** Client env vars that are allowed to exist. Adding one here should take a moment's thought. */
 const ALLOWED_CLIENT_VARS = new Set([
@@ -81,14 +84,14 @@ describe("no secrets reach the browser", () => {
      * the repository, which is a question about git's index, not about the filesystem.
      */
     it("has no env or secret file in the repository", () => {
-        const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n");
+        const tracked = execFileSync("git", ["ls-files"], { cwd: REPO_ROOT, encoding: "utf8" }).split("\n");
         const leaked = tracked.filter(path => /(^|\/)\.env($|\.)|(^|\/)\.dev\.vars$/.test(path));
 
         expect(leaked).toEqual([]);
     });
 
     it("ignores every path a Worker secret could land in", () => {
-        const gitignore = readFileSync(join(ROOT, ".gitignore"), "utf8");
+        const gitignore = readFileSync(join(REPO_ROOT, ".gitignore"), "utf8");
 
         for (const pattern of [".dev.vars", ".wrangler/", "worker/node_modules/"]) {
             expect(gitignore, `.gitignore is missing ${pattern}`).toContain(pattern);

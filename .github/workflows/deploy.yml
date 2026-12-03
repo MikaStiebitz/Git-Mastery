@@ -31,6 +31,7 @@ jobs:
               run: npm ci
 
             - name: Build static site
+              working-directory: apps/git-mastery
               env:
                   SKIP_ENV_VALIDATION: "true"
                   SITE_URL: "https://gitmastery.me"
@@ -43,12 +44,12 @@ jobs:
               run: npm run build
 
             - name: Add .nojekyll
-              run: touch out/.nojekyll
+              run: touch apps/git-mastery/out/.nojekyll
 
             - name: Upload Pages artifact
               uses: actions/upload-pages-artifact@v3
               with:
-                  path: out
+                  path: apps/git-mastery/out
 
     deploy:
         environment:

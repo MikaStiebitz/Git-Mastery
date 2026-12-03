@@ -18,7 +18,7 @@ import {
     MAX_TELEMETRY_EVENTS,
     OTHER,
     validateFunnelBatch,
-} from "../../../worker/src/funnelEvents";
+} from "../../../../../worker/src/funnelEvents";
 
 /**
  * The browser and the Worker each hold half of the level funnel's contract, and a drift between
