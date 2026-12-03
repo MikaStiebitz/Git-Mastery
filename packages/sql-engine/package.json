@@ -1,0 +1,19 @@
+{
+    "name": "@mastery/sql-engine",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "SQLite in the browser for SQL Mastery: a sandboxed driver in a Web Worker, result comparison and grading.",
+    "exports": {
+        ".": "./src/index.ts",
+        "./*": "./src/*.ts"
+    },
+    "scripts": {
+        "test": "vitest",
+        "test:run": "vitest run",
+        "typecheck": "tsc --noEmit -p ."
+    },
+    "dependencies": {
+        "@sqlite.org/sqlite-wasm": "3.54.1-build1"
+    }
+}
