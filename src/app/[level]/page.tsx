@@ -45,6 +45,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { RotateCcw } from "lucide-react";
 import { getDifficultyConfigForStage } from "~/config/difficulties";
 import { getDifficultyForStage, getDifficultyScore } from "~/lib/courseProgress";
+import { useLevelTelemetry } from "~/hooks/useLevelTelemetry";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -102,6 +103,9 @@ function LevelPageContent() {
     // The second tab is the commit graph next to the terminal, and the full command log in visual
     // mode, where the graph already sits on the board.
     const [activePanel, setActivePanel] = useState<"challenge" | "side">("challenge");
+    // Anonymous level funnel: where players give up and where they need the hints. A no-op unless
+    // the build has the account Worker and the browser does not ask not to be tracked.
+    const { noteReset } = useLevelTelemetry({ ready: urlParamsProcessed, hintsOpen: showHints });
 
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {
@@ -823,6 +827,7 @@ function LevelPageContent() {
                             variant="outline"
                             className="w-full"
                             onClick={() => {
+                                noteReset();
                                 resetCurrentLevel();
                                 setShowResetModal(false);
                             }}>

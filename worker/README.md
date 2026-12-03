@@ -51,6 +51,7 @@ npm run dev             # local Worker at :8787, against a local D1 file
 npm run typecheck
 npm test                # the anti-cheat and moderation tests
 npm run deploy
+npm run funnel          # where players give up, per level (see "Level funnel" below)
 ```
 
 Local development needs its own pepper. Create `worker/.dev.vars` (gitignored):
@@ -202,6 +203,137 @@ what the page says. Stars are left off the boards for the same reason.
 
 Deploying it: apply the migrations (`0002` and `0003`) first (`npx wrangler d1 migrations apply gitmastery-accounts --remote`),
 then deploy. The new rate-limit binding `RL_LEADERBOARD_IP` is optional and fails open like the others.
+
+## Level funnel: where players give up
+
+`POST /v1/telemetry` collects an anonymous funnel per level, so the levels that lose people can be
+found and reworked first: how many players start a level, open its hints, reset it, clear it, or
+leave without clearing it, and how far into the level's objectives they got before they left.
+`npm run funnel` turns it into a ranked table.
+
+It is not part of the account system and does not touch D1. It writes to a Workers Analytics Engine
+dataset, which has its own free quota, so it can never spend the 100k written rows a day that saving
+progress depends on. It needs no secret and is routed before the pepper check.
+
+### What is collected, and what is not
+
+One data point per event. The event kinds are `start`, `hint` (the hints panel was opened),
+`reset`, `complete` and `abandon`. Each carries:
+
+| Column               | Meaning                                                                                      |
+| -------------------- | -------------------------------------------------------------------------------------------- |
+| `index1`             | `stage/level`, e.g. `rebase/3`                                                               |
+| `blob1`–`blob6`      | kind, stage, level, UI language, `terminal` or `visual`, course the player picked            |
+| `double1`            | visible seconds spent on the level in this tab (a hidden tab does not count)                 |
+| `double2`, `double3` | commands entered, commands the star rating counts as mistakes                                |
+| `double4`            | 1 if the hints panel was opened during the attempt                                           |
+| `double5`            | first objective not yet done, from 0 (`hint`, `reset`; `abandon`: furthest reached), else -1 |
+| `double6`            | stars, on `complete`                                                                         |
+| `double7`, `double8` | 1 and the replaced abandon's objective, when an event supersedes an earlier abandon          |
+| `double9`            | schema version (1)                                                                           |
+
+**Not collected:** no user or account id, no session or device id, no random per-visit token, no
+IP address, no user agent, no cookies, no URL, no typed commands. The Worker sees the IP only as the
+rate limiter's in-memory key; `src/funnelEvents.ts` has no field any of these could travel in, and
+`test/telemetry.test.ts` checks that none reaches the dataset. Analytics Engine keeps data for three
+months.
+
+**Privacy signals switch it off.** There is no consent prompt: on the production site the funnel
+runs for every visitor whose browser does not object, which is why it collects nothing that could
+identify anyone. The game sends nothing when the browser sends Global Privacy Control or Do Not
+Track, when the build has no `NEXT_PUBLIC_ACCOUNT_API_URL`, or in a development build or on
+`localhost`. Its only storage is a small `sessionStorage` record per level, which dies with the tab.
+
+A level counts once per tab session: a reload continues the attempt instead of starting another,
+and a level that was already cleared is a replay and not tracked at all. A browser has no reliable
+"leaving for good" event, only "the page is now hidden", which every tab switch fires too. So the
+game sends an abandon when the page is hidden, and if the player comes back, the clear (or a later
+abandon from further in) carries `double7 = 1` and supersedes it. The report subtracts those, so
+every attempt nets out to exactly one clear or one abandon, stuck at the objective where the player
+really stopped. That objective is the furthest the attempt reached: a reload, a reset or coming back
+to the level later sets the level up again and puts its checklist back to the start, and without
+this every reload would move the level's "stuck at" to objective 1.
+
+Leaving a level inside the game settles only after five seconds, because the level page can drop a
+level and show it again a moment later (React StrictMode remounts it, and "Next level" briefly shows
+the previous level while the router loads the new URL); coming straight back is not giving up.
+
+### What it costs
+
+A first attempt at a level is two data points (start, then clear or abandon), plus one if the hints
+were opened, plus one for each time the tab was hidden after making progress, plus resets (at most
+five per attempt). Typically two to four, so a player clearing a whole course of about fifteen
+levels writes around fifty. The free plan's 100,000 data points a day cover roughly 25,000 to 50,000
+level attempts a day. The game never waits on a write, so reaching the ceiling can only cost funnel
+rows, never gameplay or saving. A report run is two SQL queries against a free allowance of 10,000
+a day.
+
+The worst case is someone writing on purpose. The endpoint is anonymous, so the per-IP limiter
+`RL_TELEMETRY_IP` is what bounds that, and it counts data points, not requests: 60 a minute per
+address and Cloudflare location. One address can therefore write at most 86,400 a day, under the
+quota, so a single script cannot blank a day's funnel on its own; it would take two addresses about
+fourteen hours. Many addresses at once can, as with any anonymous endpoint, and the cost is still
+only that day's funnel rows. Each request also counts towards the Worker's own request allowance,
+like any other call to the account API; the game sends one request per batch, about one to three
+per level played.
+
+### Turning it on
+
+The binding is already in `wrangler.jsonc` (`LEVEL_FUNNEL`, dataset `gitmastery_level_funnel`), with
+an optional per-IP limiter `RL_TELEMETRY_IP` (60 data points a minute; a player writes one or two a
+minute, so a classroom of about thirty behind one address still fits; it fails open like the
+others). Deploy:
+
+```bash
+npx wrangler deploy
+```
+
+There is nothing to create by hand: the dataset appears with the first data point written. The site
+needs nothing new either; it sends to the same `NEXT_PUBLIC_ACCOUNT_API_URL` the accounts use. To
+switch the funnel off, delete the `analytics_engine_datasets` block and deploy: the endpoint then
+answers 204 and discards everything, and the game cannot tell the difference.
+
+### Reading it
+
+Create a token for the SQL API: [API tokens](https://dash.cloudflare.com/profile/api-tokens) →
+**Create Token** → **Create Custom Token**, one permission, **Account** → **Account Analytics** →
+**Read**, limited to this account. The account id is on the Workers overview page.
+
+```bash
+cd worker
+export CLOUDFLARE_ACCOUNT_ID=<account id>
+export CLOUDFLARE_API_TOKEN=<that token>
+npm run funnel                     # last 30 days, Markdown
+npm run funnel -- --days 14        # any window up to 90 days
+npm run funnel -- --json > funnel.json
+npm run funnel -- --min-starts 50  # rank only levels with at least 50 starts
+```
+
+The report needs Node 22.18 or later, because it runs `src/funnelReport.ts` straight from
+TypeScript. It ranks levels by an attention score: 60% the share of starts that gave up, 25% the
+share that opened the hints, 15% failed commands per clear (five or more counts as the maximum). It
+also shows the clear rate, the median and average time to clear, and the objective most abandons
+stopped at. Levels with fewer than 20 starts (`--min-starts`) are listed as "not enough data"
+instead of ranked, because two players leaving a level says nothing yet. Counts are weighted by
+`_sample_interval`, since Analytics Engine samples at high volume.
+
+### Trying it locally
+
+`wrangler dev` accepts `POST /v1/telemetry` but discards Analytics Engine writes. To see what the
+game sends, build or run the site with `NEXT_PUBLIC_ACCOUNT_API_URL` set, open it on `localhost`,
+opt in once in the browser console, and watch the network panel for `/v1/telemetry`:
+
+```js
+localStorage.setItem("gitgud-funnel-dev", "1");
+```
+
+Events leave in one request about two seconds after the last one, so a start shows up a moment after
+the level opens. An abandon from leaving a level inside the game waits five seconds more for the
+level to come back. One from closing or reloading the page leaves at once by `sendBeacon`, after the
+page is gone: turn on "Preserve log" to see it.
+
+The flag only lifts the "not a production build of the real site" rule; Global Privacy Control and
+Do Not Track still switch everything off.
 
 ## Things that will cost you an afternoon if you do not know them
 

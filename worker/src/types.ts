@@ -24,6 +24,13 @@ export interface Env {
     RL_REGISTER_IP?: RateLimit;
     RL_SYNC_USER?: RateLimit;
     RL_LEADERBOARD_IP?: RateLimit;
+    RL_TELEMETRY_IP?: RateLimit;
+    /**
+     * The anonymous level funnel (`POST /v1/telemetry`), an Analytics Engine dataset rather than D1
+     * so it never spends the account database's daily write quota. Optional: without it the
+     * endpoint accepts and discards, and the game cannot tell the difference.
+     */
+    LEVEL_FUNNEL?: AnalyticsEngineDataset;
 }
 
 /**

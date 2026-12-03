@@ -26,6 +26,7 @@ import { checkUsername } from "./moderation/username";
 import { getSnapshot, listedAccountIds, presentSnapshot, rankOf, sanitizeBests } from "./leaderboard";
 import { clearFailures, leaderboardGate, loginGate, recordFailure, registerGate, syncGate } from "./ratelimit";
 import { isKnownLevel } from "./catalog";
+import { handleTelemetry } from "./telemetry";
 import { MAX_BODY_BYTES, validateSyncRequest } from "./validate";
 import type { Env, SyncResponse } from "./types";
 import * as db from "./db";
@@ -391,6 +392,9 @@ async function route(request: Request, env: Env): Promise<Response> {
     }
 
     if (path === "/v1/leaderboard" && method === "GET") return handleLeaderboard(request, env);
+
+    // Anonymous and secret-free: answered even by a Worker that was deployed without its pepper.
+    if (path === "/v1/telemetry" && method === "POST") return handleTelemetry(request, env);
 
     // Everything past this point either hashes a password or reads a session, and both need the
     // pepper. A missing secret is a deploy error, so it fails loudly rather than degrading.

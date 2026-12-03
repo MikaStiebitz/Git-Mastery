@@ -40,7 +40,22 @@
         { "name": "RL_REGISTER_IP", "namespace_id": "1003", "simple": { "limit": 4, "period": 60 } },
         { "name": "RL_SYNC_USER", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
         { "name": "RL_LEADERBOARD_IP", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } },
+        // The anonymous level funnel, counted in data points (one per event), not in requests. It
+        // only guards the Analytics Engine write quota below, never anything a player owns. 60 a
+        // minute caps one address at one location at 86,400 a day, under the free 100,000, so a
+        // single script cannot use up the day on its own; a player writes one or two a minute, so
+        // a classroom of about thirty behind one address still fits. Numbered apart from the
+        // account limiters (100x) so a new one of those can never share its counter.
+        { "name": "RL_TELEMETRY_IP", "namespace_id": "1101", "simple": { "limit": 60, "period": 60 } },
     ],
+
+    // Where `POST /v1/telemetry` writes: one data point per level event (start, hint, reset,
+    // complete, abandon), with no user, session, IP or user agent in it. Analytics Engine rather
+    // than D1 on purpose — D1's 100k written rows a day are shared with saving progress, while this
+    // dataset has its own free quota (100k data points a day) and keeps three months of history.
+    // The dataset is created by the first write; remove this block and the endpoint accepts and
+    // discards instead. Column layout and the report: worker/README.md, "Level funnel".
+    "analytics_engine_datasets": [{ "binding": "LEVEL_FUNNEL", "dataset": "gitmastery_level_funnel" }],
 
     // Public values only. This file is committed.
     "vars": {

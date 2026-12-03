@@ -27,6 +27,7 @@ import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgre
 import { EXAM_RULES } from "~/lib/exam/rules";
 import { getGrandfatheredCourses } from "~/lib/exam/status";
 import { seasonalBonus } from "~/lib/seasonalEvents";
+import { noteLevelCommand, noteLevelMistake } from "~/lib/levelTelemetry";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -315,6 +316,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Check if the command is empty
         if (!typedCommand.trim()) return;
 
+        // For the anonymous level funnel (a no-op unless enabled). Counted before the early returns
+        // below, so `clear`, `next` and a `git commit` that opens the message editor count too.
+        if (!isPlaygroundMode) noteLevelCommand(currentStage, currentLevel);
+
         // "Git status" and "Clear" mean what "git status" and "clear" mean. Normalise once here, so
         // clear/next/nano, the level checks and the mascot all see the same command; the terminal
         // still echoes what the player typed.
@@ -423,6 +428,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isMistake(output, command)) {
             const key = starKey(currentStage, currentLevel);
             levelMistakes.current.set(key, (levelMistakes.current.get(key) ?? 0) + 1);
+            noteLevelMistake(currentStage, currentLevel);
         }
 
         if (didCommandFail(output, command)) {

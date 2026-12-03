@@ -120,3 +120,20 @@ export async function leaderboardGate(env: Env, ip: string): Promise<Gate> {
     const allowed = await perLocation(env.RL_LEADERBOARD_IP, `leaderboard:ip:${ip}`);
     return allowed ? ALLOWED : { ok: false, retryAfter: 30 };
 }
+
+/**
+ * The level funnel is anonymous, so the per-IP limiter is what stands between one script and the
+ * Analytics Engine write quota. That quota counts data points, and one request may carry up to
+ * twenty of them, so the budget is spent once per data point (`points`), not once per request:
+ * counted per request, the same limit would let a script write twenty times as much.
+ *
+ * Asked one point at a time, and the request is refused whole at the first point that does not fit,
+ * so it asks no further and never writes part of a batch. Fails open like the rest, because losing
+ * a few telemetry rows to a limiter outage costs nothing.
+ */
+export async function telemetryGate(env: Env, ip: string, points: number): Promise<Gate> {
+    for (let point = 0; point < points; point++) {
+        if (!(await perLocation(env.RL_TELEMETRY_IP, `telemetry:ip:${ip}`))) return { ok: false, retryAfter: 60 };
+    }
+    return ALLOWED;
+}
