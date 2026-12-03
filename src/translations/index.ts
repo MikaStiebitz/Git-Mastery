@@ -7,6 +7,7 @@ import installationEn from "./en/installation";
 import faqEn from "./en/faq";
 import examEn from "./en/exam";
 import rescueEn from "./en/rescue";
+import shareEn from "./en/share";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -17,6 +18,7 @@ import installationDe from "./de/installation";
 import faqDe from "./de/faq";
 import examDe from "./de/exam";
 import rescueDe from "./de/rescue";
+import shareDe from "./de/share";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -27,6 +29,7 @@ import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
 import examFa from "./fa/exam";
 import rescueFa from "./fa/rescue";
+import shareFa from "./fa/share";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -37,6 +40,7 @@ import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
 import examHi from "./hi/exam";
 import rescueHi from "./hi/rescue";
+import shareHi from "./hi/share";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -47,6 +51,7 @@ import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
 import examTr from "./tr/exam";
 import rescueTr from "./tr/rescue";
+import shareTr from "./tr/share";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -57,6 +62,7 @@ import installationEs from "./es/installation";
 import faqEs from "./es/faq";
 import examEs from "./es/exam";
 import rescueEs from "./es/rescue";
+import shareEs from "./es/share";
 
 export const translations = {
     en: {
@@ -69,6 +75,7 @@ export const translations = {
         ...faqEn,
         ...examEn,
         ...rescueEn,
+        ...shareEn,
     },
     de: {
         ...commonDe,
@@ -80,6 +87,7 @@ export const translations = {
         ...faqDe,
         ...examDe,
         ...rescueDe,
+        ...shareDe,
     },
     fa: {
         ...commonFa,
@@ -91,6 +99,7 @@ export const translations = {
         ...faqFa,
         ...examFa,
         ...rescueFa,
+        ...shareFa,
     },
     hi: {
         ...commonHi,
@@ -102,6 +111,7 @@ export const translations = {
         ...faqHi,
         ...examHi,
         ...rescueHi,
+        ...shareHi,
     },
     tr: {
         ...commonTr,
@@ -113,6 +123,7 @@ export const translations = {
         ...faqTr,
         ...examTr,
         ...rescueTr,
+        ...shareTr,
     },
     es: {
         ...commonEs,
@@ -124,5 +135,6 @@ export const translations = {
         ...faqEs,
         ...examEs,
         ...rescueEs,
+        ...shareEs,
     },
 };
