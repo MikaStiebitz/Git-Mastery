@@ -236,9 +236,19 @@ describe("case: push rejected (Malik)", () => {
         expect(session.goals().every(goal => !goal.done)).toBe(true);
     });
 
-    it("answers git config itself, and looks first on status or log", () => {
+    it("answers a change to his git config itself, and looks first on status or log", () => {
+        const reading = sit(pushRejected);
+        expect(said(play(reading, "git config --get user.name", "git config --list"))).not.toContain(
+            "sim.pushRejected.r.config",
+        );
+        for (const command of [
+            "git config pull.rebase true",
+            "git config --global pull.rebase true",
+            "git config --unset pull.rebase",
+        ]) {
+            expect(said(play(sit(pushRejected), command)), command).toContain("sim.pushRejected.r.config");
+        }
         const session = sit(pushRejected);
-        expect(said(play(session, "git config pull.rebase true"))).toContain("sim.pushRejected.r.config");
         expect(said(play(session, "git status"))).toContain("sim.pushRejected.r.look");
         expect(said(play(session, "git log --oneline"))).not.toContain("sim.pushRejected.r.look");
     });

@@ -82,6 +82,9 @@ export function createRequirement(params: {
     checkCurrentBranchNot?: string;
     checkAllFilesStaged?: boolean;
     checkDiffHasContent?: boolean;
+    checkConfigSet?: string;
+    checkFileNotContains?: { path: string; text: string };
+    checkPathsIgnored?: string[];
 }): LevelRequirement {
     return {
         command: params.command,
@@ -102,6 +105,9 @@ export function createRequirement(params: {
         checkCurrentBranchNot: params.checkCurrentBranchNot,
         checkAllFilesStaged: params.checkAllFilesStaged,
         checkDiffHasContent: params.checkDiffHasContent,
+        checkConfigSet: params.checkConfigSet,
+        checkFileNotContains: params.checkFileNotContains,
+        checkPathsIgnored: params.checkPathsIgnored,
     };
 }
 

@@ -3,6 +3,7 @@ import { type FileSystem } from "~/models/FileSystem";
 import { sha1 } from "./git/sha1";
 import { diffLines, diffStat, mergeFile, toLines } from "./git/diff";
 import { resolveRevision, type ReflogEntry, type RevisionContext, type RevisionResult } from "./git/revision";
+import { filePatch, runPatchSession, type FilePatch, type PatchAnswer, type PatchModeId } from "./git/patch";
 
 /**
  * The simulated Git repository.
@@ -135,6 +136,14 @@ export type BisectState = {
     log: string[];
 };
 
+/** A patch-mode command waiting for its answers: what it asks about, frozen when it was typed. */
+export type PatchSession = {
+    mode: PatchModeId;
+    /** The command as typed, for the level check once the session is answered. */
+    command: string;
+    files: FilePatch[];
+};
+
 type RemoteServer = {
     branches: Record<string, string>;
     tags: Record<string, string>;
@@ -152,6 +161,15 @@ function revertSubject(subject: string): string {
     return `Revert "${subject}"`;
 }
 const DEFAULT_BRANCH = "main";
+/** Who commits are by until the player sets `user.name` / `user.email` with `git config`. */
+const DEFAULT_USER = { name: "You", email: "you@example.com" };
+/** The `[core]` section `git init` writes into `.git/config`. */
+const CORE_CONFIG: [string, string][] = [
+    ["core.repositoryformatversion", "0"],
+    ["core.filemode", "true"],
+    ["core.bare", "false"],
+    ["core.logallrefupdates", "true"],
+];
 const DEFAULT_REMOTE_URL = "https://github.com/user/repo.git";
 
 /** Authors used for commits a level sets up, so `git log` shows a team rather than one person. */
@@ -191,11 +209,21 @@ export class GitRepository {
     private stash: StashEntry[] = [];
     private seq = 0;
     private setupAuthorCursor = 0;
-    private user = { name: "You", email: "you@example.com" };
+    /**
+     * `git config` values. Global settings stand in for `~/.gitconfig`: they belong to the player,
+     * not to a repository, so they survive `reset()` and carry over from level to level. Local
+     * settings live in this repository's `.git/config` and go when the repository does.
+     */
+    private globalConfig: Record<string, string> = {};
+    private localConfig: Record<string, string> = {};
     /** When set, new commits are attributed to a rotating cast (level setup), not to the player. */
     private setupMode = false;
     /** A file the UI should open in the editor, and the command to run once it is saved. */
     private editorRequest: { path: string; followUp: string } | null = null;
+    /** A `git add -p` (or reset/restore -p) waiting for the hunk picker to answer it. */
+    private patchSession: PatchSession | null = null;
+    /** The unmerged paths `git mergetool` still has to walk through, the current one first. */
+    private mergetoolQueue: string[] | null = null;
 
     constructor(fileSystem: FileSystem) {
         this.fileSystem = fileSystem;
@@ -268,6 +296,9 @@ export class GitRepository {
         this.setupAuthorCursor = 0;
         this.setupMode = false;
         this.editorRequest = null;
+        this.patchSession = null;
+        this.mergetoolQueue = null;
+        this.localConfig = {};
     }
 
     /** Clear history but stay initialized in place. */
@@ -283,13 +314,100 @@ export class GitRepository {
         this.setupMode = on;
     }
 
+    /** Who new commits are by: `user.name` / `user.email` from the config, local before global. */
     public getUser(): { name: string; email: string } {
-        return { ...this.user };
+        return {
+            name: this.getConfig("user.name") ?? DEFAULT_USER.name,
+            email: this.getConfig("user.email") ?? DEFAULT_USER.email,
+        };
     }
 
     public setUser(name?: string, email?: string): void {
-        if (name) this.user.name = name;
-        if (email) this.user.email = email;
+        if (name) this.setConfig("global", "user.name", name);
+        if (email) this.setConfig("global", "user.email", email);
+    }
+
+    // ------------------------------------------------------------------------------------------ config
+
+    /**
+     * Git compares section and variable names case-insensitively but keeps a subsection's case:
+     * `User.Name` is `user.name`, while `remote.Origin.url` keeps "Origin". Returns null for a key
+     * without a section ("name"), which Git rejects.
+     */
+    public static normalizeConfigKey(key: string): string | null {
+        const first = key.indexOf(".");
+        const last = key.lastIndexOf(".");
+        if (first <= 0 || last === key.length - 1) return null;
+        const section = key.substring(0, first).toLowerCase();
+        const variable = key.substring(last + 1).toLowerCase();
+        const subsection = first === last ? null : key.substring(first + 1, last);
+        return subsection === null ? `${section}.${variable}` : `${section}.${subsection}.${variable}`;
+    }
+
+    /** A config value, from one scope or (without a scope) the way Git resolves it: local wins. */
+    public getConfig(key: string, scope?: "global" | "local"): string | undefined {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        if (normalized === null) return undefined;
+        if (scope === "global") return this.globalConfig[normalized];
+        if (scope === "local") return this.localConfig[normalized];
+        return this.localConfig[normalized] ?? this.globalConfig[normalized];
+    }
+
+    /** Set a config value. Returns false for a key Git would reject. */
+    public setConfig(scope: "global" | "local", key: string, value: string): boolean {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        if (normalized === null) return false;
+        if (scope === "global") this.globalConfig[normalized] = value;
+        else {
+            this.localConfig[normalized] = value;
+            this.writeConfigFile();
+        }
+        return true;
+    }
+
+    /** Remove a config value. Returns false if it was not set. */
+    public unsetConfig(scope: "global" | "local", key: string): boolean {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        const store = scope === "global" ? this.globalConfig : this.localConfig;
+        if (normalized === null || !(normalized in store)) return false;
+        delete store[normalized];
+        if (scope === "local") this.writeConfigFile();
+        return true;
+    }
+
+    /**
+     * Every config entry in the order `git config --list` prints them: global first, then the
+     * repository's own file, which starts with the `[core]` section `git init` writes.
+     */
+    public listConfig(scope?: "global" | "local"): [string, string][] {
+        const global = Object.entries(this.globalConfig);
+        const local: [string, string][] = this.initialized ? [...CORE_CONFIG, ...Object.entries(this.localConfig)] : [];
+        if (scope === "global") return global;
+        if (scope === "local") return local;
+        return [...global, ...local];
+    }
+
+    /** Mirror the local config into `.git/config`, in Git's file format. */
+    private writeConfigFile(): void {
+        if (!this.initialized) return;
+        const root = this.repositoryRoot ?? "/";
+        const gitDir = root === "/" ? "/.git" : `${root}/.git`;
+        if (this.fileSystem.getDirectoryContents(gitDir) === null) return;
+
+        const sections = new Map<string, string[]>();
+        for (const [key, value] of [...CORE_CONFIG, ...Object.entries(this.localConfig)]) {
+            const first = key.indexOf(".");
+            const last = key.lastIndexOf(".");
+            const header =
+                first === last
+                    ? `[${key.substring(0, first)}]`
+                    : `[${key.substring(0, first)} "${key.substring(first + 1, last)}"]`;
+            const lines = sections.get(header) ?? [];
+            lines.push(`\t${key.substring(last + 1)} = ${value}`);
+            sections.set(header, lines);
+        }
+        const text = [...sections.entries()].map(([header, lines]) => [header, ...lines].join("\n")).join("\n");
+        this.fileSystem.writeFile(`${gitDir}/config`, `${text}\n`);
     }
 
     // =================================================================================================
@@ -360,6 +478,11 @@ export class GitRepository {
         };
         walk(root, "");
         return tree;
+    }
+
+    /** A working-tree file's content (path as levels write it, "/src/a.js"), or null if missing. */
+    public readFile(path: string): string | null {
+        return this.readWorkingFile(this.normalizeInputPath(path)) ?? null;
     }
 
     private readWorkingFile(path: string): string | undefined {
@@ -531,10 +654,7 @@ export class GitRepository {
         if (fresh || this.fileSystem.getFileContents(`${gitDir}/HEAD`) === null) {
             this.fileSystem.writeFile(`${gitDir}/HEAD`, `ref: refs/heads/${this.getCurrentBranch()}\n`);
         }
-        this.fileSystem.writeFile(
-            `${gitDir}/config`,
-            "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n",
-        );
+        this.writeConfigFile();
         this.fileSystem.writeFile(
             `${gitDir}/description`,
             "Unnamed repository; edit this file 'description' to name the repository.\n",
@@ -892,6 +1012,16 @@ export class GitRepository {
         return this.getStatus();
     }
 
+    /** Every path in the index (staging area), repository-relative. */
+    public getIndexPaths(): string[] {
+        return Object.keys(this.index).sort();
+    }
+
+    /** Delete a working-tree file and any directories that leaves empty (`git clean`). */
+    public removeWorkingFile(path: string): void {
+        this.deleteWorkingFile(path);
+    }
+
     public isFileTracked(path: string): boolean {
         return this.normalizeInputPath(path) in this.index;
     }
@@ -1028,7 +1158,7 @@ export class GitRepository {
     // =================================================================================================
 
     private nextAuthor(): { name: string; email: string } {
-        if (!this.setupMode) return this.user;
+        if (!this.setupMode) return this.getUser();
         const author = SETUP_AUTHORS[this.setupAuthorCursor % SETUP_AUTHORS.length]!;
         this.setupAuthorCursor++;
         return author;
@@ -2138,7 +2268,7 @@ export class GitRepository {
         const author =
             mode === "cherry-pick"
                 ? { name: commit.author, email: commit.email, date: commit.timestamp }
-                : { name: this.user.name, email: this.user.email, date: new Date() };
+                : { ...this.getUser(), date: new Date() };
 
         if (result.conflicts.length > 0) {
             this.sequencer = {
@@ -3015,7 +3145,11 @@ export class GitRepository {
             target,
             annotation:
                 options.message !== undefined
-                    ? { message: options.message, tagger: `${this.user.name} <${this.user.email}>`, date: new Date() }
+                    ? {
+                          message: options.message,
+                          tagger: `${this.getUser().name} <${this.getUser().email}>`,
+                          date: new Date(),
+                      }
                     : undefined,
         });
         this.syncGitDirectory();
@@ -3536,5 +3670,94 @@ export class GitRepository {
 
     public clearEditorRequest(): void {
         this.editorRequest = null;
+    }
+
+    // =================================================================================================
+    // Patch mode (git add -p, git reset -p, git restore -p)
+    // =================================================================================================
+
+    /**
+     * The files a patch-mode command walks through, in Git's order (sorted by path), limited to
+     * `paths` when given. Unmerged paths are left out: Git reports them instead of asking.
+     *
+     *  - add, restore: index (restore: or the `sourceId` commit) → working tree, for tracked files;
+     *                  untracked files are never offered;
+     *  - reset:        HEAD (or `sourceId`) → index.
+     */
+    public patchFiles(mode: PatchModeId, paths?: ReadonlySet<string>, sourceId?: string | null): FilePatch[] {
+        const pick = (path: string) => (!paths || paths.has(path)) && !(path in this.unmerged);
+        const files: FilePatch[] = [];
+
+        if (mode === "reset") {
+            const id = sourceId === undefined ? this.getHeadCommitId() : sourceId;
+            const source = id ? this.objects[id]!.tree : {};
+            const all = new Set([...Object.keys(source), ...Object.keys(this.index)]);
+            for (const path of [...all].sort()) {
+                if (!pick(path)) continue;
+                const patch = filePatch(path, source[path], this.index[path]);
+                if (patch) files.push(patch);
+            }
+            return files;
+        }
+
+        // The working tree against the index — or, for `git restore -p --source=HEAD`, against HEAD.
+        const source = sourceId ? this.objects[sourceId]!.tree : this.index;
+        const all = new Set([...Object.keys(source), ...Object.keys(this.index)]);
+        for (const path of [...all].sort()) {
+            if (!pick(path)) continue;
+            const patch = filePatch(path, source[path], this.readWorkingFile(path));
+            if (patch) files.push(patch);
+        }
+        return files;
+    }
+
+    /** Hand a patch-mode command over to the hunk picker. */
+    public beginPatchSession(session: PatchSession): void {
+        this.patchSession = session;
+    }
+
+    public getPatchSession(): PatchSession | null {
+        return this.patchSession;
+    }
+
+    /** Forget a pending session without answering it (the level was reset or left). */
+    public clearPatchSession(): void {
+        this.patchSession = null;
+    }
+
+    /**
+     * Answer the pending session: apply the picked hunks and return what the terminal prints.
+     * `applied` is false when nothing changed — every hunk was skipped, or the player quit.
+     */
+    public finishPatchSession(answers: readonly PatchAnswer[]): { transcript: string[]; applied: boolean } {
+        const session = this.patchSession;
+        if (!session) return { transcript: [], applied: false };
+        this.patchSession = null;
+
+        const { transcript, results } = runPatchSession(session.mode, session.files, answers, this.getUnmergedPaths());
+        for (const { path, content } of results) {
+            if (session.mode === "restore") {
+                if (content === undefined) this.deleteWorkingFile(path);
+                else this.writeWorkingFile(path, content);
+            } else if (content === undefined) {
+                delete this.index[path];
+            } else {
+                this.index[path] = content;
+            }
+        }
+        return { transcript, applied: results.length > 0 };
+    }
+
+    // =================================================================================================
+    // git mergetool
+    // =================================================================================================
+
+    /** Start (or replace) a mergetool run over these paths. */
+    public setMergetoolQueue(paths: string[] | null): void {
+        this.mergetoolQueue = paths && paths.length > 0 ? [...paths] : null;
+    }
+
+    public getMergetoolQueue(): readonly string[] | null {
+        return this.mergetoolQueue;
     }
 }

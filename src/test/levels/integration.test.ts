@@ -147,8 +147,12 @@ describe("Level Setup Integration Tests", () => {
                     }
 
                     level.requirements.forEach((req, reqIdx) => {
-                        // Allow empty command for state-based requirements (checkFileChanged, checkFileExists, checkBranchExists)
-                        const isStateBased = req.checkFileChanged || req.checkFileExists || req.checkBranchExists;
+                        // Allow empty command for state-based requirements (checkFileChanged, checkFileExists, checkBranchExists, checkPathsIgnored)
+                        const isStateBased =
+                            req.checkFileChanged ||
+                            req.checkFileExists ||
+                            req.checkBranchExists ||
+                            req.checkPathsIgnored;
                         if (!isStateBased && (!req.command || req.command.trim() === "")) {
                             issues.push(`${stageKey} Level ${levelId} Req ${reqIdx}: Empty command`);
                         }

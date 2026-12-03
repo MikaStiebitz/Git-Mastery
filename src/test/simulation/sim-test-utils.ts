@@ -24,7 +24,7 @@ export function said(events: SimEvent[]): string[] {
 /** Write a file in the colleague's working tree, the way saving in the editor does, and judge it. */
 export function save(session: SimulationSession, path: string, content: string): SimEvent[] {
     session.fileSystem.writeFile(path.startsWith("/") ? path : `/${path}`, content);
-    return session.afterFileSave();
+    return session.afterEdit();
 }
 
 /** Every translation key a case can show, with the placeholders its line fills in. */

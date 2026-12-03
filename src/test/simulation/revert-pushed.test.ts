@@ -39,7 +39,7 @@ function saveInEditor(session: SimulationSession, path: string, content: string)
     session.fileSystem.writeFile(path, content);
     const followUp = session.gitRepository.takeEditorFollowUp(path);
     const events = followUp ? session.run(followUp).events : [];
-    return [...events, ...session.afterFileSave()];
+    return [...events, ...session.afterEdit()];
 }
 
 describe("case: a pushed commit broke checkout (Jonas)", () => {

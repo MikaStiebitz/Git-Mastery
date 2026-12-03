@@ -271,9 +271,12 @@ function fetchedJonasHotfix(state: SimState): boolean {
 const FORCE_PUSH = /^git push\b.*\s(-[a-z]*f[a-z]*|--force(-with-lease)?(=\S+)?|\+\S+)(\s|$)/;
 
 /** The last command was one this Git does not have (the colleague answers those himself). */
-function unsupported(state: SimState, command: RegExp): boolean {
-    return !!state.last && command.test(state.last.command) && printed(state, /command not found|is not a git command/);
-}
+/**
+ * `git config` that changes a setting (a key and a value, like `git config pull.rebase true`), not
+ * one that only reads it: Malik would rather keep his laptop's setup as it is.
+ */
+const SETS_CONFIG =
+    /^git config\s+(?:--(?:global|local|system)\s+)?(?:--add\s+)?\w[\w.-]*\s+\S|^git config\b.*\s--(?:unset|unset-all|replace-all|remove-section|rename-section)\b/;
 
 export const pushRejected: Scenario = {
     id: "push-rejected",
@@ -464,7 +467,7 @@ export const pushRejected: Scenario = {
         },
         {
             id: "config",
-            when: state => unsupported(state, /^git config\b/),
+            when: state => justRan(state, SETS_CONFIG),
             lines: [{ from: "colleague", key: "sim.pushRejected.r.config" }],
         },
         {

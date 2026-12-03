@@ -3,13 +3,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGameContext } from "~/contexts/GameContext";
 import { normalizeCommandLine, parseCommand, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
+import {
+    OPEN_MERGETOOL_MARKER,
+    currentMergetoolPath,
+    mergetoolAborted,
+    mergetoolResolved,
+} from "~/commands/git/MergetoolCommand";
 import { OPEN_EDITOR_MARKER } from "~/commands/git/RebaseCommand";
+import type { PatchSession } from "~/models/GitRepository";
+import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
 import { resolvePath } from "~/lib/utils";
 import { SimulationSession } from "~/simulation/session";
 import { recordSimResult } from "~/simulation/progress";
 import type { ChatLine, FailureInfo, GoalStatus, Scenario, SimEvent, StarBreakdown } from "~/simulation/types";
 import type { GameContextProps } from "~/types";
 import { useSimT } from "./useSimT";
+
+/** Lines a command prints only to steer the page (open the editor, the hunk picker); never shown. */
+const isUiMarker = (line: string) =>
+    line.startsWith(OPEN_EDITOR_MARKER) || line.startsWith(OPEN_MERGETOOL_MARKER) || line === OPEN_PATCH_MARKER;
+
+/** The file in the editor; `mergetool` when `git mergetool` opened it, so saving marks it resolved. */
+interface EditorFile {
+    open: boolean;
+    name: string;
+    content: string;
+    mergetool?: boolean;
+}
+
+const CLOSED_EDITOR: EditorFile = { open: false, name: "", content: "" };
 
 /** A chat line as shown, with an id for React. */
 export interface ChatItem extends ChatLine {
@@ -70,7 +92,9 @@ export function useSimulation(scenario: Scenario) {
     const [askedQuestions, setAskedQuestions] = useState<string[]>([]);
     const [hintsUsed, setHintsUsed] = useState(0);
     const [hintAvailable, setHintAvailable] = useState(true);
-    const [editor, setEditor] = useState({ open: false, name: "", content: "" });
+    const [editor, setEditor] = useState<EditorFile>(CLOSED_EDITOR);
+    /** `git add -p` and friends waiting for the hunk picker's answers. */
+    const [patchSession, setPatchSession] = useState<PatchSession | null>(null);
     const [isCommitDialogOpen, setIsCommitDialogOpen] = useState(false);
     /** What a screen reader hears, newest last: chat lines and goal changes, wherever the eyes are. */
     const [announcements, setAnnouncements] = useState<{ id: number; text: string }[]>([]);
@@ -231,7 +255,8 @@ export function useSimulation(scenario: Scenario) {
         setAskedQuestions([]);
         setHintsUsed(0);
         setAnnouncements([]);
-        setEditor({ open: false, name: "", content: "" });
+        setEditor(CLOSED_EDITOR);
+        setPatchSession(null);
         setIsCommitDialogOpen(false);
         // Where the colleague's history ends and yours begins.
         setTerminalOutput([
@@ -257,14 +282,33 @@ export function useSimulation(scenario: Scenario) {
         [session],
     );
 
+    /** `git mergetool` opens its merge tool, the conflict editor, on a repository path. */
+    const openMergetoolEditor = useCallback(
+        (repoPath: string) => {
+            const path = session.gitRepository.toFsPath(repoPath);
+            setEditor({
+                open: true,
+                name: path,
+                content: session.fileSystem.getFileContents(path) ?? "",
+                mergetool: true,
+            });
+        },
+        [session],
+    );
+
     const runAndShow = useCallback(
         (command: string) => {
             const headBefore = session.gitRepository.getHeadCommitId();
             const { output: raw, events } = session.run(command);
             const editorRequest = raw.find(line => line.startsWith(OPEN_EDITOR_MARKER));
-            const output = raw.filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
+            const mergetoolRequest = raw.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+            const output = raw.filter(line => !isUiMarker(line));
             append(output);
             if (editorRequest) openFileEditor(editorRequest.substring(OPEN_EDITOR_MARKER.length));
+            if (mergetoolRequest) openMergetoolEditor(mergetoolRequest.substring(OPEN_MERGETOOL_MARKER.length));
+            // `git add -p` asks about each hunk; the hunk picker asks instead, and what it changes is
+            // judged once it is answered (finishPatchSession).
+            if (raw.includes(OPEN_PATCH_MARKER)) setPatchSession(session.gitRepository.getPatchSession());
             // `git commit` without a message asks for one, the way real Git opens $EDITOR.
             if (
                 parseCommand(command).command === "git commit" &&
@@ -275,7 +319,7 @@ export function useSimulation(scenario: Scenario) {
             }
             handleEvents(events);
         },
-        [append, handleEvents, openFileEditor, session],
+        [append, handleEvents, openFileEditor, openMergetoolEditor, session],
     );
 
     const handleCommand = useCallback(
@@ -312,9 +356,56 @@ export function useSimulation(scenario: Scenario) {
             // Saving a file Git opened (a rebase todo list) hands control back to Git.
             const followUp = session.gitRepository.takeEditorFollowUp(fullPath);
             if (followUp) runAndShow(followUp);
-            handleEvents(session.afterFileSave());
+            handleEvents(session.afterEdit());
         },
         [append, handleEvents, runAndShow, session],
+    );
+
+    /** The file `git mergetool` is waiting on, if the editor for `fileName` is it. */
+    const mergetoolPathFor = useCallback(
+        (fileName: string) => {
+            const path = currentMergetoolPath(session.gitRepository);
+            return path !== null && session.gitRepository.toFsPath(path) === fileName ? path : null;
+        },
+        [session],
+    );
+
+    // The conflict editor `git mergetool` opened was saved resolved: mergetool stages the file and
+    // goes on with the next one.
+    const resolveMergetoolFile = useCallback(
+        (fileName: string, content: string) => {
+            if (mergetoolPathFor(fileName) === null) return;
+            session.fileSystem.writeFile(fileName, content);
+            const lines = mergetoolResolved(session.gitRepository);
+            const next = lines.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+            append(lines.filter(line => !isUiMarker(line)));
+            if (next) openMergetoolEditor(next.substring(OPEN_MERGETOOL_MARKER.length));
+            handleEvents(session.afterEdit());
+        },
+        [append, handleEvents, mergetoolPathFor, openMergetoolEditor, session],
+    );
+
+    // The conflict editor `git mergetool` opened was closed without saving: the run ends.
+    const abortMergetool = useCallback(
+        (fileName: string) => {
+            if (mergetoolPathFor(fileName) === null) return;
+            const lines = mergetoolAborted(session.gitRepository);
+            if (lines.length > 0) append(lines);
+        },
+        [append, mergetoolPathFor, session],
+    );
+
+    // The hunk picker was answered: run the session with those keystrokes, print it, judge it.
+    const finishPatchSession = useCallback(
+        (answers: PatchAnswer[]) => {
+            const pending = patchSession;
+            setPatchSession(null);
+            if (!pending || session.gitRepository.getPatchSession() !== pending) return;
+            const { transcript, applied } = session.gitRepository.finishPatchSession(answers);
+            append(transcript);
+            if (applied) handleEvents(session.afterEdit());
+        },
+        [append, handleEvents, patchSession, session],
     );
 
     const handleCommit = useCallback(
@@ -387,6 +478,7 @@ export function useSimulation(scenario: Scenario) {
                 currentDifficulty: outer.currentDifficulty,
                 currentFile: { name: editor.name, content: editor.content },
                 isCommitDialogOpen,
+                patchSession,
 
                 handleCommand,
                 handleNextLevel: () => null,
@@ -407,6 +499,9 @@ export function useSimulation(scenario: Scenario) {
                 setCurrentDifficulty: noop,
                 handleCommit,
                 closeCommitDialog: () => setIsCommitDialogOpen(false),
+                finishPatchSession,
+                resolveMergetoolFile,
+                abortMergetool,
 
                 debugGiveMoney: noop,
                 debugUnlockAllLevels: noop,
@@ -424,6 +519,7 @@ export function useSimulation(scenario: Scenario) {
             terminalOutput,
             editor,
             isCommitDialogOpen,
+            patchSession,
             handleCommand,
             handleFileEdit,
             restart,
@@ -431,6 +527,9 @@ export function useSimulation(scenario: Scenario) {
             openFileEditor,
             getEditableFiles,
             handleCommit,
+            finishPatchSession,
+            resolveMergetoolFile,
+            abortMergetool,
         ],
     );
 

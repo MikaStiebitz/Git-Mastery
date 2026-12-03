@@ -146,10 +146,11 @@ export class SimulationSession {
     }
 
     /**
-     * A file was saved in the editor (the page wrote it). Resolving a conflict by hand is a step of
-     * its own, so it is judged like a command.
+     * Something changed the repository without a command of its own: a file saved in the editor,
+     * the hunks picked for `git add -p`, a file `git mergetool` marked resolved (the page did the
+     * change). Each is a step of its own, so it is judged like a command.
      */
-    afterFileSave(): SimEvent[] {
+    afterEdit(): SimEvent[] {
         return this.evaluate(undefined);
     }
 

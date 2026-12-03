@@ -2,7 +2,8 @@ import type { CommandProcessor } from "~/models/CommandProcessor";
 import type { FileSystem } from "~/models/FileSystem";
 import type { LevelManager } from "~/models/LevelManager";
 import type { ProgressManager } from "~/models/ProgressManager";
-import type { GitRepository } from "~/models/GitRepository";
+import type { GitRepository, PatchSession } from "~/models/GitRepository";
+import type { PatchAnswer } from "~/models/git/patch";
 
 // Difficulty levels
 export type DifficultyLevel = "beginner" | "advanced" | "pro";
@@ -154,6 +155,12 @@ export type LevelRequirement = {
     checkCurrentBranchNot?: string; // HEAD must have moved off this branch
     checkAllFilesStaged?: boolean; // Nothing in the working tree may be left unstaged
     checkDiffHasContent?: boolean; // The diff this command would show is non-empty
+    checkConfigSet?: string; // `git config` has a non-empty value for this key ("user.name")
+    checkFileNotContains?: { path: string; text: string }; // This working-tree file must not contain the text
+
+    // State-based check: every one of these paths is ignored by .gitignore (completes on its own,
+    // like checkFileChanged, as soon as the player has written the patterns).
+    checkPathsIgnored?: string[];
 };
 
 export type StoryContext = {
@@ -255,8 +262,11 @@ export interface GameContextProps {
     isVisualMode: boolean;
     shouldShowStoryDialog: boolean;
     currentDifficulty: DifficultyLevel;
-    currentFile: { name: string; content: string };
+    /** The file in the editor. `mergetool`: opened by `git mergetool`, which stages it on save. */
+    currentFile: { name: string; content: string; mergetool?: boolean };
     isCommitDialogOpen: boolean;
+    /** A `git add -p` / `git reset -p` / `git restore -p` session waiting for the hunk picker. */
+    patchSession: PatchSession | null;
 
     // Functions
     handleCommand: (command: string, isPlaygroundMode?: boolean) => void;
@@ -278,6 +288,15 @@ export interface GameContextProps {
     setCurrentDifficulty: (difficulty: DifficultyLevel) => void;
     handleCommit: (message: string) => void;
     closeCommitDialog: () => void;
+    /** Answer the hunk picker with the keys a terminal session would have typed. */
+    finishPatchSession: (answers: PatchAnswer[]) => void;
+    /**
+     * The conflict editor `git mergetool` opened on `fileName` was saved with every conflict
+     * resolved. Ignored unless that file is the one mergetool is waiting for.
+     */
+    resolveMergetoolFile: (fileName: string, content: string) => void;
+    /** The conflict editor `git mergetool` opened on `fileName` was closed without saving. */
+    abortMergetool: (fileName: string) => void;
 
     // Debug functions
     debugGiveMoney: (amount: number) => void;

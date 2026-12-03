@@ -361,11 +361,12 @@ export const mergeConflict: Scenario = {
             lines: [{ from: "colleague", key: "sim.mergeConflict.r.pushMain" }],
         },
         {
-            // No merge tool or other editor on this laptop: the file is edited by hand.
+            // No other editor on this laptop: the file is edited with nano, the Files tab, or the
+            // conflict editor `git mergetool` opens.
             id: "editor",
             when: state =>
                 printed(state, /command not found|is not a git command/) &&
-                /^(git mergetool|vim?|code|emacs|echo|subl)\b/.test(state.last!.command),
+                /^(vim?|code|emacs|echo|subl)\b/.test(state.last!.command),
             lines: [{ from: "colleague", key: "sim.mergeConflict.r.editor" }],
         },
     ],

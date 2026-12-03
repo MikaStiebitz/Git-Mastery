@@ -209,9 +209,82 @@ const remoteLevel4 = createLevel({
     }),
 });
 
+// Level 5: git fetch, look, then git pull — getting the team's work without surprises
+const remoteLevel5 = createLevel({
+    id: 5,
+    name: "remote.level5.name",
+    description: "remote.level5.description",
+    objectives: ["remote.level5.objective1", "remote.level5.objective2", "remote.level5.objective3"],
+    hints: ["remote.level5.hint1", "remote.level5.hint2", "remote.level5.hint3", "remote.level5.hint4"],
+    requirementLogic: "all",
+    requirements: [
+        createRequirement({
+            id: "fetch-team-work",
+            command: "git fetch",
+            description: "remote.level5.requirement1.description",
+            successMessage: "remote.level5.requirement1.success",
+        }),
+        createRequirement({
+            id: "status-behind",
+            command: "git status",
+            description: "remote.level5.requirement2.description",
+            successMessage: "remote.level5.requirement2.success",
+        }),
+        createRequirement({
+            id: "pull-team-work",
+            command: "git pull",
+            // The pull has to bring the teammate's commit into main, not just run.
+            checkCommitMessageContains: "Fix rounding in cart total",
+            description: "remote.level5.requirement3.description",
+            successMessage: "remote.level5.requirement3.success",
+        }),
+    ],
+    story: createStory({
+        title: "remote.level5.story.title",
+        narrative: "remote.level5.story.narrative",
+        realWorldContext: "remote.level5.story.realWorldContext",
+        taskIntroduction: "remote.level5.story.taskIntroduction",
+    }),
+    initialState: createInitialState({
+        files: [
+            createFileStructure("/README.md", "# TechStart Shop\n\nThe TechStart online shop."),
+            createFileStructure(
+                "/src/cart.js",
+                "function cartTotal(items) {\n    return items.reduce((sum, item) => sum + item.price, 0);\n}\n\nmodule.exports = { cartTotal };",
+            ),
+        ],
+        git: createGitState({
+            initialized: true,
+            currentBranch: "main",
+            commits: [
+                {
+                    message: "Initial commit",
+                    files: ["/README.md", "/src/cart.js"],
+                },
+            ],
+            remoteCommits: [
+                {
+                    branch: "main",
+                    commits: [
+                        {
+                            id: "remote-cart-fix",
+                            message: "Fix rounding in cart total",
+                            files: {
+                                "/src/cart.js":
+                                    "function cartTotal(items) {\n    const total = items.reduce((sum, item) => sum + item.price, 0);\n    return Math.round(total * 100) / 100;\n}\n\nmodule.exports = { cartTotal };",
+                            },
+                        },
+                    ],
+                },
+            ],
+        }),
+    }),
+});
+
 export const remoteLevels = {
     1: remoteLevel1,
     2: remoteLevel2,
     3: remoteLevel3,
     4: remoteLevel4,
+    5: remoteLevel5,
 };

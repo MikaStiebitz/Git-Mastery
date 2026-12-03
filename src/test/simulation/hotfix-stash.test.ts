@@ -292,6 +292,16 @@ describe("case: hotfix in the middle of a feature (Kenji)", () => {
         expect(session.getFailure()).toMatchObject({ id: "workLost" });
     });
 
+    it("fails when `git clean` sweeps the untracked stylesheet away, and not on a dry run", () => {
+        const dryRun = sit(hotfixStash);
+        play(dryRun, "git clean -n");
+        expect(dryRun.status).toBe("playing");
+
+        const session = sit(hotfixStash);
+        play(session, "git stash", "git clean -fd");
+        expect(session.getFailure()).toMatchObject({ id: "workLost", command: "git clean -fd" });
+    });
+
     it("does not fail a WIP commit undone with reset --hard: the reflog still has it", () => {
         const session = sit(hotfixStash);
         play(session, "git add -A", 'git commit -m "WIP"', "git switch main");

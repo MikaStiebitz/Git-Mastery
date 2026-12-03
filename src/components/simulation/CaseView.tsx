@@ -24,6 +24,7 @@ import {
 import { TerminalSkeleton } from "~/components/ui/TerminalSkeleton";
 import { FileEditor } from "~/components/FileEditor";
 import { CommitDialog } from "~/components/CommitDialog";
+import { PatchDialog } from "~/components/PatchDialog";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
 import { GameContextOverride } from "~/contexts/GameContext";
 import { cn } from "~/lib/utils";
@@ -443,8 +444,10 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                     onClose={sim.closeEditor}
                     fileName={sim.editor.name}
                     initialContent={sim.editor.content}
+                    mergetool={sim.editor.mergetool}
                 />
                 <CommitDialog />
+                <PatchDialog />
             </div>
 
             <VerdictDialog

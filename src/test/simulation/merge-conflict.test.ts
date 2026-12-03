@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { OPEN_MERGETOOL_MARKER, currentMergetoolPath, mergetoolResolved } from "~/commands/git/MergetoolCommand";
 import { mergeConflict } from "~/simulation/scenarios/mergeConflict";
 import type { SimulationSession } from "~/simulation/session";
 import type { SimEvent } from "~/simulation/types";
@@ -257,8 +258,27 @@ describe("case: merge conflict in the pull request (Sofia)", () => {
         expect(session.status).toBe("playing");
     });
 
-    it("points to nano when a merge tool or another editor is not there", () => {
-        for (const command of ["git mergetool", "vim src/banner.js", "code src/banner.js"]) {
+    it("solves through `git mergetool`, which opens the conflict editor and stages the file", () => {
+        const session = sit(mergeConflict);
+        const { output } = session.run("git mergetool");
+        expect(output).toContain(`${OPEN_MERGETOOL_MARKER}src/banner.js`);
+        expect(currentMergetoolPath(session.gitRepository)).toBe("src/banner.js");
+        // What the page does when the conflict editor is saved with every conflict resolved.
+        const conflict = /^<{7} .*\n[\s\S]*?^>{7} .*\n/m;
+        session.fileSystem.writeFile(
+            "/src/banner.js",
+            banner(session).replace(conflict, `${NEW_HEADLINE}\n${COUPON}\n`),
+        );
+        mergetoolResolved(session.gitRepository);
+        session.afterEdit();
+        expect(session.gitRepository.getUnmergedPaths()).toEqual([]);
+        play(session, "git merge --continue", "git push");
+        expect(session.status).toBe("solved");
+        expect(session.stars()).toMatchObject({ total: 3 });
+    });
+
+    it("points to nano when another editor is not there", () => {
+        for (const command of ["vim src/banner.js", "code src/banner.js"]) {
             const session = sit(mergeConflict);
             expect(said(play(session, command)), command).toContain("sim.mergeConflict.r.editor");
         }

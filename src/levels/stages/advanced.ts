@@ -256,9 +256,96 @@ const advancedLevel4 = createLevel({
     }),
 });
 
+// Level 5: git cherry-pick — take one finished fix from a branch that is not ready yet
+const advancedLevel5 = createLevel({
+    id: 5,
+    name: "advanced.level5.name",
+    description: "advanced.level5.description",
+    objectives: ["advanced.level5.objective1", "advanced.level5.objective2", "advanced.level5.objective3"],
+    hints: ["advanced.level5.hint1", "advanced.level5.hint2", "advanced.level5.hint3", "advanced.level5.hint4"],
+    requirementLogic: "all",
+    requirements: [
+        createRequirement({
+            id: "log-redesign-branch",
+            command: "git log",
+            requiresArgs: ["--oneline", "feature/redesign"],
+            description: "advanced.level5.requirement1.description",
+            successMessage: "advanced.level5.requirement1.success",
+        }),
+        createRequirement({
+            id: "cherry-pick-fix",
+            command: "git cherry-pick",
+            requiresArgs: ["<hash>"],
+            // Only the rounding fix belongs on main, and it has to land on main.
+            checkCurrentBranch: "main",
+            checkCommitMessageContains: "Fix rounding in order total",
+            description: "advanced.level5.requirement2.description",
+            successMessage: "advanced.level5.requirement2.success",
+        }),
+        createRequirement({
+            id: "push-fix",
+            command: "git push",
+            requiresArgs: ["origin", "main"],
+            description: "advanced.level5.requirement3.description",
+            successMessage: "advanced.level5.requirement3.success",
+        }),
+    ],
+    story: createStory({
+        title: "advanced.level5.story.title",
+        narrative: "advanced.level5.story.narrative",
+        realWorldContext: "advanced.level5.story.realWorldContext",
+        taskIntroduction: "advanced.level5.story.taskIntroduction",
+    }),
+    initialState: createInitialState({
+        files: [
+            createFileStructure(
+                "/src/checkout.js",
+                "function orderTotal(items) {\n  return items.reduce((sum, item) => sum + item.price * item.qty, 0);\n}",
+            ),
+            createFileStructure("/src/styles.css", ".checkout { display: block; }"),
+        ],
+        git: createGitState({
+            initialized: true,
+            currentBranch: "main",
+            branches: ["main", "feature/redesign"],
+            commits: [
+                {
+                    message: "Add checkout page",
+                    files: ["/src/checkout.js", "/src/styles.css"],
+                },
+                {
+                    message: "Start new checkout layout",
+                    branch: "feature/redesign",
+                    files: ["/src/styles.css"],
+                    contents: { "/src/styles.css": ".checkout { display: grid; gap: 1rem; }" },
+                },
+                {
+                    message: "Fix rounding in order total",
+                    branch: "feature/redesign",
+                    files: ["/src/checkout.js"],
+                    contents: {
+                        "/src/checkout.js":
+                            "function orderTotal(items) {\n  const total = items.reduce((sum, item) => sum + item.price * item.qty, 0);\n  return Math.round(total * 100) / 100;\n}",
+                    },
+                },
+                {
+                    message: "WIP: animated buttons (not finished)",
+                    branch: "feature/redesign",
+                    files: ["/src/styles.css"],
+                    contents: {
+                        "/src/styles.css":
+                            ".checkout { display: grid; gap: 1rem; }\n.checkout button { animation: wobble 1s infinite; }",
+                    },
+                },
+            ],
+        }),
+    }),
+});
+
 export const advancedLevels = {
     1: advancedLevel1,
     2: advancedLevel2,
     3: advancedLevel3,
     4: advancedLevel4,
+    5: advancedLevel5,
 };
