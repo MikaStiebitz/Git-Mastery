@@ -85,7 +85,7 @@ function SignInForm({ mode, onDone }: { mode: "signIn" | "register"; onDone: () 
         setBusy(true);
         setError(null);
 
-        const result = mode === "register" ? await register(username, password) : await signIn(username, password);
+        const result = mode === "register" ? await register(username, password, "student") : await signIn(username, password);
 
         setBusy(false);
         if (result.ok) onDone();

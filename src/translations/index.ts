@@ -5,6 +5,8 @@ import homeEn from "./en/home";
 import playgroundEn from "./en/playground";
 import installationEn from "./en/installation";
 import faqEn from "./en/faq";
+import classroomEn from "./en/classroom";
+import classroomTeacherEn from "./en/classroomTeacher";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -13,6 +15,8 @@ import homeDe from "./de/home";
 import playgroundDe from "./de/playground";
 import installationDe from "./de/installation";
 import faqDe from "./de/faq";
+import classroomDe from "./de/classroom";
+import classroomTeacherDe from "./de/classroomTeacher";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -21,6 +25,8 @@ import homeFa from "./fa/home";
 import playgroundFa from "./fa/playground";
 import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
+import classroomFa from "./fa/classroom";
+import classroomTeacherFa from "./fa/classroomTeacher";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -29,6 +35,8 @@ import homeHi from "./hi/home";
 import playgroundHi from "./hi/playground";
 import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
+import classroomHi from "./hi/classroom";
+import classroomTeacherHi from "./hi/classroomTeacher";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -37,6 +45,8 @@ import homeTr from "./tr/home";
 import playgroundTr from "./tr/playground";
 import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
+import classroomTr from "./tr/classroom";
+import classroomTeacherTr from "./tr/classroomTeacher";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -45,6 +55,8 @@ import homeEs from "./es/home";
 import playgroundEs from "./es/playground";
 import installationEs from "./es/installation";
 import faqEs from "./es/faq";
+import classroomEs from "./es/classroom";
+import classroomTeacherEs from "./es/classroomTeacher";
 
 export const translations = {
     en: {
@@ -55,6 +67,8 @@ export const translations = {
         ...playgroundEn,
         ...installationEn,
         ...faqEn,
+        ...classroomEn,
+        ...classroomTeacherEn,
     },
     de: {
         ...commonDe,
@@ -64,6 +78,8 @@ export const translations = {
         ...playgroundDe,
         ...installationDe,
         ...faqDe,
+        ...classroomDe,
+        ...classroomTeacherDe,
     },
     fa: {
         ...commonFa,
@@ -73,6 +89,8 @@ export const translations = {
         ...playgroundFa,
         ...installationFa,
         ...faqFa,
+        ...classroomFa,
+        ...classroomTeacherFa,
     },
     hi: {
         ...commonHi,
@@ -82,6 +100,8 @@ export const translations = {
         ...playgroundHi,
         ...installationHi,
         ...faqHi,
+        ...classroomHi,
+        ...classroomTeacherHi,
     },
     tr: {
         ...commonTr,
@@ -91,6 +111,8 @@ export const translations = {
         ...playgroundTr,
         ...installationTr,
         ...faqTr,
+        ...classroomTr,
+        ...classroomTeacherTr,
     },
     es: {
         ...commonEs,
@@ -100,5 +122,7 @@ export const translations = {
         ...playgroundEs,
         ...installationEs,
         ...faqEs,
+        ...classroomEs,
+        ...classroomTeacherEs,
     },
 };
