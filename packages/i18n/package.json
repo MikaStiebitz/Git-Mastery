@@ -1,0 +1,20 @@
+{
+    "name": "@mastery/i18n",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "The translation runtime shared by every Mastery app: language registry and detection, the provider and t(), placeholders.",
+    "exports": {
+        ".": "./src/index.ts",
+        "./*": "./src/*.ts",
+        "./createI18n": "./src/createI18n.tsx"
+    },
+    "scripts": {
+        "test": "vitest",
+        "test:run": "vitest run",
+        "typecheck": "tsc --noEmit -p ."
+    },
+    "peerDependencies": {
+        "react": "^19.1.0"
+    }
+}
