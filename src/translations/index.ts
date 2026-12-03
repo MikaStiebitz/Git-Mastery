@@ -8,6 +8,12 @@ import faqEn from "./en/faq";
 import graphEn from "./en/graph";
 import graphExplainEn from "./en/graphExplain";
 import graphActionsEn from "./en/graphActions";
+import classroomEn from "./en/classroom";
+import classroomTeacherEn from "./en/classroomTeacher";
+import simulationEn from "./en/simulation/ui";
+import examEn from "./en/exam";
+import rescueEn from "./en/rescue";
+import shareEn from "./en/share";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -19,6 +25,12 @@ import faqDe from "./de/faq";
 import graphDe from "./de/graph";
 import graphExplainDe from "./de/graphExplain";
 import graphActionsDe from "./de/graphActions";
+import classroomDe from "./de/classroom";
+import classroomTeacherDe from "./de/classroomTeacher";
+import simulationDe from "./de/simulation/ui";
+import examDe from "./de/exam";
+import rescueDe from "./de/rescue";
+import shareDe from "./de/share";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -30,6 +42,12 @@ import faqFa from "./fa/faq";
 import graphFa from "./fa/graph";
 import graphExplainFa from "./fa/graphExplain";
 import graphActionsFa from "./fa/graphActions";
+import classroomFa from "./fa/classroom";
+import classroomTeacherFa from "./fa/classroomTeacher";
+import simulationFa from "./fa/simulation/ui";
+import examFa from "./fa/exam";
+import rescueFa from "./fa/rescue";
+import shareFa from "./fa/share";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -41,6 +59,12 @@ import faqHi from "./hi/faq";
 import graphHi from "./hi/graph";
 import graphExplainHi from "./hi/graphExplain";
 import graphActionsHi from "./hi/graphActions";
+import classroomHi from "./hi/classroom";
+import classroomTeacherHi from "./hi/classroomTeacher";
+import simulationHi from "./hi/simulation/ui";
+import examHi from "./hi/exam";
+import rescueHi from "./hi/rescue";
+import shareHi from "./hi/share";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -52,6 +76,12 @@ import faqTr from "./tr/faq";
 import graphTr from "./tr/graph";
 import graphExplainTr from "./tr/graphExplain";
 import graphActionsTr from "./tr/graphActions";
+import classroomTr from "./tr/classroom";
+import classroomTeacherTr from "./tr/classroomTeacher";
+import simulationTr from "./tr/simulation/ui";
+import examTr from "./tr/exam";
+import rescueTr from "./tr/rescue";
+import shareTr from "./tr/share";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -63,6 +93,12 @@ import faqEs from "./es/faq";
 import graphEs from "./es/graph";
 import graphExplainEs from "./es/graphExplain";
 import graphActionsEs from "./es/graphActions";
+import classroomEs from "./es/classroom";
+import classroomTeacherEs from "./es/classroomTeacher";
+import simulationEs from "./es/simulation/ui";
+import examEs from "./es/exam";
+import rescueEs from "./es/rescue";
+import shareEs from "./es/share";
 
 export const translations = {
     en: {
@@ -76,6 +112,12 @@ export const translations = {
         ...graphEn,
         ...graphExplainEn,
         ...graphActionsEn,
+        ...classroomEn,
+        ...classroomTeacherEn,
+        ...simulationEn,
+        ...examEn,
+        ...rescueEn,
+        ...shareEn,
     },
     de: {
         ...commonDe,
@@ -88,6 +130,12 @@ export const translations = {
         ...graphDe,
         ...graphExplainDe,
         ...graphActionsDe,
+        ...classroomDe,
+        ...classroomTeacherDe,
+        ...simulationDe,
+        ...examDe,
+        ...rescueDe,
+        ...shareDe,
     },
     fa: {
         ...commonFa,
@@ -100,6 +148,12 @@ export const translations = {
         ...graphFa,
         ...graphExplainFa,
         ...graphActionsFa,
+        ...classroomFa,
+        ...classroomTeacherFa,
+        ...simulationFa,
+        ...examFa,
+        ...rescueFa,
+        ...shareFa,
     },
     hi: {
         ...commonHi,
@@ -112,6 +166,12 @@ export const translations = {
         ...graphHi,
         ...graphExplainHi,
         ...graphActionsHi,
+        ...classroomHi,
+        ...classroomTeacherHi,
+        ...simulationHi,
+        ...examHi,
+        ...rescueHi,
+        ...shareHi,
     },
     tr: {
         ...commonTr,
@@ -124,6 +184,12 @@ export const translations = {
         ...graphTr,
         ...graphExplainTr,
         ...graphActionsTr,
+        ...classroomTr,
+        ...classroomTeacherTr,
+        ...simulationTr,
+        ...examTr,
+        ...rescueTr,
+        ...shareTr,
     },
     es: {
         ...commonEs,
@@ -136,5 +202,11 @@ export const translations = {
         ...graphEs,
         ...graphExplainEs,
         ...graphActionsEs,
+        ...classroomEs,
+        ...classroomTeacherEs,
+        ...simulationEs,
+        ...examEs,
+        ...rescueEs,
+        ...shareEs,
     },
 };

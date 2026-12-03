@@ -18,6 +18,7 @@ import {
     ZoomOut,
 } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
+import type { GitRepository } from "~/models/GitRepository";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { Button } from "~/components/ui/button";
 import { takeSnapshot, snapshotSignature } from "~/lib/graph/snapshot";
@@ -112,6 +113,22 @@ interface LevelVisualizerProps {
      * each its own id.
      */
     describedBy?: string;
+    /**
+     * Draw this repository, read-only, instead of the game's current level (the exam passes its
+     * task's repository). `refreshKey` must change whenever the repository may have changed. There
+     * is no command to explain and nothing to run, so the actions are off.
+     */
+    source?: { gitRepository: GitRepository; refreshKey: string };
+    /*
+     * `realAuthors`, `showRemoteRefs`, `followHead` and `compactToolbar` are what the colleague
+     * simulation asks of a graph. This graph always names the real author in a commit's details,
+     * draws remote-tracking branches and brings HEAD into view after a change, and it has no row
+     * of branch chips to compact, so they are accepted and need no work of their own.
+     */
+    realAuthors?: boolean;
+    showRemoteRefs?: boolean;
+    followHead?: boolean;
+    compactToolbar?: boolean;
 }
 
 /** What the action sheet is open for. Rebuilt from the live repository on every render. */
@@ -169,23 +186,27 @@ export function LevelVisualizer({
     className = "",
     pickTargets = null,
     hideHint = false,
-    interactive = true,
+    interactive: interactiveProp = true,
     describedBy = "graph-text-description",
+    source,
 }: LevelVisualizerProps) {
+    const game = useGameContext();
     const {
         fileSystem,
-        gitRepository,
         commandProcessor,
         terminalOutput,
         currentStage,
         currentLevel,
-        graphStep,
         handleCommand,
         levelManager,
         isCommitDialogOpen,
         isFileEditorOpen,
         patchSession,
-    } = useGameContext();
+    } = game;
+    const gitRepository = source?.gitRepository ?? game.gitRepository;
+    // A repository handed in has no command history here and the game's terminal cannot change it.
+    const graphStep = source ? null : game.graphStep;
+    const interactive = interactiveProp && !source;
     const { t, language } = useLanguage();
     const reducedMotion = usePrefersReducedMotion();
     const charW = useMonoCharWidth();
@@ -203,7 +224,8 @@ export function LevelVisualizer({
     const menuTrigger = useRef<HTMLElement | null>(null);
 
     // ── The repository and the last step ────────────────────────────────────────────────────
-    const refreshKey = `${currentStage}-${currentLevel}-${terminalOutput.length}-${graphStep?.id ?? 0}`;
+    const refreshKey =
+        source?.refreshKey ?? `${currentStage}-${currentLevel}-${terminalOutput.length}-${graphStep?.id ?? 0}`;
     const snapshot = useMemo(
         () => takeSnapshot(gitRepository),
         // refreshKey changes whenever the repository can have changed.
@@ -243,6 +265,7 @@ export function LevelVisualizer({
         // After `git clone` the terminal still sits in the folder above the new repository. Inside
         // it, per-file commands are written from the terminal's folder.
         const root = gitRepository.getRepositoryRoot();
+        if (source) return { snapshot, levelCards, cloneUrl, enterPath: null };
         const terminal = commandProcessor.getCurrentDirectory();
         if (snapshot.initialized && root && !gitRepository.isInRepository(terminal)) {
             return { snapshot, levelCards, cloneUrl, enterPath: below(terminal, root) ?? root };
@@ -250,7 +273,7 @@ export function LevelVisualizer({
         const cwd = (root && below(root, terminal)) ?? "";
         return { snapshot, levelCards, cloneUrl, enterPath: null, cwd };
         // refreshKey (through snapshot) follows every command, including `cd`.
-    }, [snapshot, levelCards, level, gitRepository, commandProcessor]);
+    }, [snapshot, levelCards, level, gitRepository, commandProcessor, source]);
 
     // ── Scenes: the state now (with what the last step left behind), and the state before ─────
     const annotate = explainOn && story !== null && step !== null;
@@ -617,7 +640,7 @@ export function LevelVisualizer({
         }
         // Only when a step lands; scrolling by hand afterwards is the player's business.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [graphStep?.id, after.scene.height > 0]);
+    }, [source?.refreshKey ?? graphStep?.id, after.scene.height > 0]);
 
     // An open sheet covers the lower part of the canvas. Leave room below the graph and bring
     // what the sheet is about into the part that stays visible.
@@ -856,25 +879,27 @@ export function LevelVisualizer({
 
     // Before the first command in an empty graph there is nothing to tell: the card waits unseen.
     const quietExplain = isEmpty && !story;
-    const explainPanel = explainOn ? (
-        <ExplainPanel
-            explanation={story?.explanation ?? null}
-            command={step?.command ?? null}
-            view={showingBefore ? "before" : "after"}
-            lookup={lookup}
-            t={t}
-            onView={showView}
-            onReplay={replay}
-            onFocus={setFocus}
-            canShowBefore={
-                before !== null &&
-                story !== null &&
-                (story.diff.graphChanged || story.diff.workChanged) &&
-                (before.scene.nodes.size > 0 || after.scene.nodes.size > 0)
-            }
-            quiet={quietExplain}
-        />
-    ) : null;
+    // A repository handed in comes with no command to explain: no card at all.
+    const explainPanel =
+        explainOn && !source ? (
+            <ExplainPanel
+                explanation={story?.explanation ?? null}
+                command={step?.command ?? null}
+                view={showingBefore ? "before" : "after"}
+                lookup={lookup}
+                t={t}
+                onView={showView}
+                onReplay={replay}
+                onFocus={setFocus}
+                canShowBefore={
+                    before !== null &&
+                    story !== null &&
+                    (story.diff.graphChanged || story.diff.workChanged) &&
+                    (before.scene.nodes.size > 0 || after.scene.nodes.size > 0)
+                }
+                quiet={quietExplain}
+            />
+        ) : null;
 
     const branchNames = Object.keys(snapshot.branches).sort((a, b) =>
         a === currentBranch ? -1 : b === currentBranch ? 1 : a.localeCompare(b),
@@ -933,20 +958,24 @@ export function LevelVisualizer({
                     <GitCommit className="h-3 w-3" aria-hidden="true" />
                     {commitCount}
                 </span>
-                {/* A toggle, so a keycap: grape and pressed into its edge while explain mode is on. */}
-                <button
-                    type="button"
-                    onClick={() => setExplainOn(!explainOn)}
-                    aria-pressed={explainOn}
-                    aria-label={t("graph.panel.toggle")}
-                    title={t("graph.panel.toggle")}
-                    className={`focus-visible:outline-gm-cyan flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[0.85rem] border-2 transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-4 motion-reduce:transition-[background-color,color,border-color] ${
-                        explainOn
-                            ? "border-gm-grape-edge bg-gm-grape text-gm-ink translate-y-[2px] shadow-[0_1px_0_var(--color-gm-grape-edge)] hover:brightness-110 motion-reduce:translate-y-0"
-                            : "text-gm-ink-soft hover:bg-gm-deep hover:text-gm-ink border-transparent"
-                    }`}>
-                    <Lightbulb className="h-4 w-4" aria-hidden="true" />
-                </button>
+                {!source && (
+                    <>
+                        {/* A toggle, so a keycap: grape and pressed into its edge while explain mode is on. */}
+                        <button
+                            type="button"
+                            onClick={() => setExplainOn(!explainOn)}
+                            aria-pressed={explainOn}
+                            aria-label={t("graph.panel.toggle")}
+                            title={t("graph.panel.toggle")}
+                            className={`focus-visible:outline-gm-cyan flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[0.85rem] border-2 transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-4 motion-reduce:transition-[background-color,color,border-color] ${
+                                explainOn
+                                    ? "border-gm-grape-edge bg-gm-grape text-gm-ink translate-y-[2px] shadow-[0_1px_0_var(--color-gm-grape-edge)] hover:brightness-110 motion-reduce:translate-y-0"
+                                    : "text-gm-ink-soft hover:bg-gm-deep hover:text-gm-ink border-transparent"
+                            }`}>
+                            <Lightbulb className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                    </>
+                )}
                 {!isEmpty && (
                     <>
                         <Button

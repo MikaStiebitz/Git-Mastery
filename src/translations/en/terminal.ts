@@ -5,6 +5,7 @@ const terminal = {
     "terminal.playgroundMode": "Playground mode activated. Freely experiment with Git commands. Type 'help' for help.",
     "terminal.levelCompleted": "Level completed! 🎉 Type 'next' or click the \"Next Level\" button.",
     "terminal.enterCommand": "Enter a command...",
+    "terminal.help": "Help",
     "terminal.typeNext": "Type 'next' or click the \"Next Level\" button to continue.",
     "terminal.fileSaved": "File saved: {path}",
     "terminal.fileRemoved": "File removed: {path}",

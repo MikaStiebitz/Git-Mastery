@@ -25,10 +25,15 @@ export interface ServerState {
     serverTime: string;
 }
 
+/** What an account is for. Chosen at registration; see `src/lib/classroomApi.ts`. */
+export type Role = "student" | "teacher";
+
 export interface AuthSuccess {
     token: string;
     expiresAt: string;
     username: string;
+    /** Absent from Workers deployed before classrooms existed, which only ever had students. */
+    role?: Role;
     state: ServerState;
 }
 
@@ -65,13 +70,14 @@ export function accountsEnabled(): boolean {
 
 const TIMEOUT_MS = 12_000;
 
-interface RequestOptions {
+export interface RequestOptions {
     method?: "GET" | "POST" | "DELETE";
     body?: unknown;
     token?: string;
 }
 
-async function call<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
+/** Exported for the other API modules (`classroomApi.ts`), so every call shares one transport. */
+export async function call<T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> {
     if (!accountsEnabled()) {
         return { ok: false, code: "accounts_disabled", status: 0, retryable: false };
     }
@@ -116,8 +122,8 @@ async function call<T>(path: string, options: RequestOptions = {}): Promise<ApiR
     }
 }
 
-export function register(username: string, password: string): Promise<ApiResult<AuthSuccess>> {
-    return call<AuthSuccess>("/v1/auth/register", { method: "POST", body: { username, password } });
+export function register(username: string, password: string, role: Role): Promise<ApiResult<AuthSuccess>> {
+    return call<AuthSuccess>("/v1/auth/register", { method: "POST", body: { username, password, role } });
 }
 
 export function login(username: string, password: string): Promise<ApiResult<AuthSuccess>> {
@@ -132,7 +138,7 @@ export function checkUsername(username: string): Promise<ApiResult<{ available: 
     return call("/v1/auth/check-username", { method: "POST", body: { username } });
 }
 
-export function fetchState(token: string): Promise<ApiResult<{ username: string; state: ServerState }>> {
+export function fetchState(token: string): Promise<ApiResult<{ username: string; role?: Role; state: ServerState }>> {
     return call("/v1/state", { token });
 }
 

@@ -3,8 +3,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 import * as api from "~/lib/accountApi";
+import * as classroomApi from "~/lib/classroomApi";
 import { ProgressManager } from "~/models/ProgressManager";
 import { toStageId } from "~/lib/stageIds";
+import { setActiveClass } from "~/lib/classroom";
+import { forgetPendingJoin } from "~/components/classroom/student/pendingJoin";
 import { useGameContext } from "~/contexts/GameContext";
 
 /**
@@ -21,6 +24,11 @@ import { useGameContext } from "~/contexts/GameContext";
 
 const TOKEN_KEY = "git-game-token";
 const USERNAME_KEY = "git-game-username";
+const ROLE_KEY = "git-game-role";
+
+function asRole(value: unknown): api.Role | null {
+    return value === "teacher" || value === "student" ? value : null;
+}
 
 /** Debounce after a progress change. Long enough to coalesce a burst, short enough to feel live. */
 const FLUSH_DEBOUNCE_MS = 1_500;
@@ -37,6 +45,11 @@ export interface AuthContextValue {
     enabled: boolean;
     username: string | null;
     signedIn: boolean;
+    /**
+     * Teacher or student, as chosen at registration. `null` while signed out, and for a session
+     * restored from before roles existed until the first classroom request reports it.
+     */
+    role: api.Role | null;
     status: SyncStatus;
     /** Purchases the server could not confirm, shown once and dismissible. */
     rejectedPurchases: RejectedPurchase[];
@@ -44,7 +57,7 @@ export interface AuthContextValue {
     /** Number of facts waiting to upload. */
     pendingCount: number;
 
-    register: (username: string, password: string) => Promise<api.ApiResult<api.AuthSuccess>>;
+    register: (username: string, password: string, role: api.Role) => Promise<api.ApiResult<api.AuthSuccess>>;
     signIn: (username: string, password: string) => Promise<api.ApiResult<api.AuthSuccess>>;
     signOut: () => Promise<void>;
     syncNow: () => Promise<void>;
@@ -56,6 +69,15 @@ export interface AuthContextValue {
     fetchLeaderboard: () => Promise<api.ApiResult<api.LeaderboardResponse>>;
     setLeaderboardHidden: (hidden: boolean) => Promise<api.ApiResult<{ hidden: boolean }>>;
     deleteAccount: (password: string) => Promise<api.ApiResult<Record<string, never>>>;
+    /** Switch between teacher and student. The Worker refuses to demote a teacher who owns classes. */
+    setRole: (role: api.Role) => Promise<api.ApiResult<{ role: api.Role }>>;
+    /** Record a role the Worker reported in passing (e.g. with the class list), without a request. */
+    adoptRole: (role: api.Role) => void;
+    /**
+     * Run any authenticated API call with this session's token. Answers `unauthorized` without a
+     * request when signed out, and ends the local session when the Worker says the token is dead.
+     */
+    authed: <T>(call: (token: string) => Promise<api.ApiResult<T>>) => Promise<api.ApiResult<T>>;
 
     /** Set when signing in found progress on both sides and the player has to choose. */
     pendingMerge: PendingMerge | null;
@@ -64,6 +86,7 @@ export interface AuthContextValue {
 
 export interface PendingMerge {
     username: string;
+    role: api.Role;
     token: string;
     expiresAt: string;
     serverState: api.ServerState;
@@ -106,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { progressManager } = useGameContext();
 
     const [username, setUsername] = useState<string | null>(null);
+    const [role, setRoleState] = useState<api.Role | null>(null);
     const [status, setStatus] = useState<SyncStatus>("idle");
     const [pendingCount, setPendingCount] = useState(0);
     const [rejectedPurchases, setRejectedPurchases] = useState<RejectedPurchase[]>([]);
@@ -120,6 +144,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const enabled = api.accountsEnabled();
 
+    const rememberRole = useCallback((next: api.Role) => {
+        writeStored(ROLE_KEY, next);
+        setRoleState(next);
+    }, []);
+
+    /**
+     * Drop the session on this device. Local progress stays exactly as it is; what belonged to the
+     * account goes with it: the class this tab is playing (its strip and class-ordered "next") and
+     * a join code waiting for a session. On a shared school computer the next person in this tab
+     * must not be steered by someone else's class.
+     */
+    const forgetSession = useCallback(() => {
+        setActiveClass(null);
+        forgetPendingJoin();
+        tokenRef.current = null;
+        writeStored(TOKEN_KEY, null);
+        writeStored(USERNAME_KEY, null);
+        writeStored(ROLE_KEY, null);
+        setUsername(null);
+        setRoleState(null);
+        setStatus("idle");
+    }, []);
+
     // Restore the session after mount rather than during render: this is a static export, so the
     // server-rendered HTML has no idea whether anyone is signed in, and reading localStorage while
     // rendering would produce markup that does not match what hydration expects.
@@ -127,6 +174,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!enabled) return;
         tokenRef.current = readStored(TOKEN_KEY);
         setUsername(readStored(USERNAME_KEY));
+        setRoleState(asRole(readStored(ROLE_KEY)));
         setPendingCount(progressManager.getOutbox().length);
     }, [enabled, progressManager]);
 
@@ -200,10 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                             // The session ended — a password change elsewhere, or an expiry. Keep
                             // the queue: those events still describe real progress, and they will
                             // upload intact after the next sign-in.
-                            tokenRef.current = null;
-                            writeStored(TOKEN_KEY, null);
-                            setUsername(null);
-                            setStatus("idle");
+                            forgetSession();
                             return;
                         }
                         failureCount.current += 1;
@@ -240,7 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 setPendingCount(progressManager.getOutbox().length);
             }
         },
-        [adopt, enabled, progressManager],
+        [adopt, enabled, forgetSession, progressManager],
     );
 
     /** Schedule a flush, coalescing the burst of writes a single level completion produces. */
@@ -318,6 +363,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 writeStored(TOKEN_KEY, auth.token);
                 writeStored(USERNAME_KEY, auth.username);
                 setUsername(auth.username);
+                rememberRole(asRole(auth.role) ?? "student");
                 adopt(auth.state);
                 setStatus("synced");
                 void flush({ force: true });
@@ -326,6 +372,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
             setPendingMerge({
                 username: auth.username,
+                role: asRole(auth.role) ?? "student",
                 token: auth.token,
                 expiresAt: auth.expiresAt,
                 serverState: auth.state,
@@ -335,7 +382,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 localCoins: local.coins,
             });
         },
-        [adopt, flush, progressManager],
+        [adopt, flush, progressManager, rememberRole],
     );
 
     const resolveMerge = useCallback(
@@ -350,6 +397,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             writeStored(TOKEN_KEY, merge.token);
             writeStored(USERNAME_KEY, merge.username);
             setUsername(merge.username);
+            rememberRole(merge.role);
 
             // Either path overwrites local progress, so a copy is kept first. This is the only
             // thing standing between a mis-click and a week of play.
@@ -371,12 +419,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             adopt(merge.serverState);
             await flush({ imported: true, force: true });
         },
-        [adopt, flush, pendingMerge, progressManager],
+        [adopt, flush, pendingMerge, progressManager, rememberRole],
     );
 
     const register = useCallback(
-        async (name: string, password: string) => {
-            const result = await api.register(name, password);
+        async (name: string, password: string, chosenRole: api.Role) => {
+            const result = await api.register(name, password, chosenRole);
             if (result.ok) accept(result);
             return result;
         },
@@ -394,15 +442,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const signOut = useCallback(async () => {
         const token = tokenRef.current;
-        tokenRef.current = null;
-        writeStored(TOKEN_KEY, null);
-        writeStored(USERNAME_KEY, null);
-        setUsername(null);
-        setStatus("idle");
+        forgetSession();
         // Local progress deliberately stays exactly as it is. Signing out is not a reset, and a
         // player who signs out mid-session should still have their game.
         if (token) await api.logout(token);
-    }, []);
+    }, [forgetSession]);
 
     const changePassword = useCallback(async (newPassword: string) => {
         const token = tokenRef.current;
@@ -444,6 +488,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (result.ok) {
             progressManager.clearOutbox();
             progressManager.clearStars();
+            // As with a local reset: an exam pass vouches for levels that are gone now.
+            progressManager.clearExamResults();
             adopt(result.state);
         }
         return result;
@@ -463,21 +509,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         const result = await api.deleteAccount(token, password);
         if (result.ok) {
-            tokenRef.current = null;
-            writeStored(TOKEN_KEY, null);
-            writeStored(USERNAME_KEY, null);
-            setUsername(null);
-            setStatus("idle");
+            forgetSession();
             // The local save is untouched. Deleting the account removes it from the server;
             // it does not take the game away from the person who was playing it.
         }
         return result;
-    }, []);
+    }, [forgetSession]);
+
+    const authed = useCallback(
+        async <T,>(call: (token: string) => Promise<api.ApiResult<T>>): Promise<api.ApiResult<T>> => {
+            const token = tokenRef.current;
+            if (!token) return { ok: false, code: "unauthorized", status: 401, retryable: false };
+            const result = await call(token);
+            // Only if this is still the session the call was made with: a sign-in that raced the
+            // request must not be thrown away because the old token expired.
+            if (!result.ok && result.status === 401 && tokenRef.current === token) forgetSession();
+            return result;
+        },
+        [forgetSession],
+    );
+
+    const setRole = useCallback(
+        async (next: api.Role) => {
+            const result = await authed(token => classroomApi.setRole(token, next));
+            if (result.ok) rememberRole(result.role);
+            return result;
+        },
+        [authed, rememberRole],
+    );
 
     const value: AuthContextValue = {
         enabled,
         username,
         signedIn: username !== null,
+        role: username === null ? null : role,
         status,
         rejectedPurchases,
         dismissRejections: () => setRejectedPurchases([]),
@@ -492,6 +557,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         fetchLeaderboard,
         setLeaderboardHidden,
         deleteAccount,
+        setRole,
+        adoptRole: rememberRole,
+        authed,
         pendingMerge,
         resolveMerge,
     };

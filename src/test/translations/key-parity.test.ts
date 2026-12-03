@@ -10,6 +10,12 @@ import faqEn from "~/translations/en/faq";
 import graphEn from "~/translations/en/graph";
 import graphExplainEn from "~/translations/en/graphExplain";
 import graphActionsEn from "~/translations/en/graphActions";
+import classroomEn from "~/translations/en/classroom";
+import classroomTeacherEn from "~/translations/en/classroomTeacher";
+import simulationEn from "~/translations/en/simulation";
+import simulationUiEn from "~/translations/en/simulation/ui";
+import examEn from "~/translations/en/exam";
+import rescueEn from "~/translations/en/rescue";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -21,6 +27,12 @@ import faqDe from "~/translations/de/faq";
 import graphDe from "~/translations/de/graph";
 import graphExplainDe from "~/translations/de/graphExplain";
 import graphActionsDe from "~/translations/de/graphActions";
+import classroomDe from "~/translations/de/classroom";
+import classroomTeacherDe from "~/translations/de/classroomTeacher";
+import simulationDe from "~/translations/de/simulation";
+import simulationUiDe from "~/translations/de/simulation/ui";
+import examDe from "~/translations/de/exam";
+import rescueDe from "~/translations/de/rescue";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -32,6 +44,12 @@ import faqEs from "~/translations/es/faq";
 import graphEs from "~/translations/es/graph";
 import graphExplainEs from "~/translations/es/graphExplain";
 import graphActionsEs from "~/translations/es/graphActions";
+import classroomEs from "~/translations/es/classroom";
+import classroomTeacherEs from "~/translations/es/classroomTeacher";
+import simulationEs from "~/translations/es/simulation";
+import simulationUiEs from "~/translations/es/simulation/ui";
+import examEs from "~/translations/es/exam";
+import rescueEs from "~/translations/es/rescue";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -43,6 +61,12 @@ import faqFa from "~/translations/fa/faq";
 import graphFa from "~/translations/fa/graph";
 import graphExplainFa from "~/translations/fa/graphExplain";
 import graphActionsFa from "~/translations/fa/graphActions";
+import classroomFa from "~/translations/fa/classroom";
+import classroomTeacherFa from "~/translations/fa/classroomTeacher";
+import simulationFa from "~/translations/fa/simulation";
+import simulationUiFa from "~/translations/fa/simulation/ui";
+import examFa from "~/translations/fa/exam";
+import rescueFa from "~/translations/fa/rescue";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -54,6 +78,12 @@ import faqHi from "~/translations/hi/faq";
 import graphHi from "~/translations/hi/graph";
 import graphExplainHi from "~/translations/hi/graphExplain";
 import graphActionsHi from "~/translations/hi/graphActions";
+import classroomHi from "~/translations/hi/classroom";
+import classroomTeacherHi from "~/translations/hi/classroomTeacher";
+import simulationHi from "~/translations/hi/simulation";
+import simulationUiHi from "~/translations/hi/simulation/ui";
+import examHi from "~/translations/hi/exam";
+import rescueHi from "~/translations/hi/rescue";
 
 import commonTr from "~/translations/tr/common";
 import levelsTr from "~/translations/tr/levels";
@@ -65,6 +95,12 @@ import faqTr from "~/translations/tr/faq";
 import graphTr from "~/translations/tr/graph";
 import graphExplainTr from "~/translations/tr/graphExplain";
 import graphActionsTr from "~/translations/tr/graphActions";
+import classroomTr from "~/translations/tr/classroom";
+import classroomTeacherTr from "~/translations/tr/classroomTeacher";
+import simulationTr from "~/translations/tr/simulation";
+import simulationUiTr from "~/translations/tr/simulation/ui";
+import examTr from "~/translations/tr/exam";
+import rescueTr from "~/translations/tr/rescue";
 
 type TranslationMap = Record<string, string>;
 
@@ -107,6 +143,33 @@ const files: Record<string, Record<string, TranslationMap>> = {
         hi: graphActionsHi,
         tr: graphActionsTr,
     },
+    classroom: { en: classroomEn, de: classroomDe, es: classroomEs, fa: classroomFa, hi: classroomHi, tr: classroomTr },
+    classroomTeacher: {
+        en: classroomTeacherEn,
+        de: classroomTeacherDe,
+        es: classroomTeacherEs,
+        fa: classroomTeacherFa,
+        hi: classroomTeacherHi,
+        tr: classroomTeacherTr,
+    },
+    "simulation/ui": {
+        en: simulationUiEn,
+        de: simulationUiDe,
+        es: simulationUiEs,
+        fa: simulationUiFa,
+        hi: simulationUiHi,
+        tr: simulationUiTr,
+    },
+    simulation: {
+        en: simulationEn,
+        de: simulationDe,
+        es: simulationEs,
+        fa: simulationFa,
+        hi: simulationHi,
+        tr: simulationTr,
+    },
+    exam: { en: examEn, de: examDe, es: examEs, fa: examFa, hi: examHi, tr: examTr },
+    rescue: { en: rescueEn, de: rescueDe, es: rescueEs, fa: rescueFa, hi: rescueHi, tr: rescueTr },
 };
 
 // Long strings (multi-sentence prose, story narratives, FAQ answers) that are still byte-identical

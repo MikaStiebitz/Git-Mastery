@@ -28,8 +28,14 @@ import type { GameContextProps, DifficultyLevel } from "~/types";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSoundManager } from "~/lib/SoundManager";
 import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
-import { snapshotSignature, takeSnapshot } from "~/lib/graph/snapshot";
+import { takeSnapshot } from "~/lib/graph/snapshot";
 import type { GraphStep, RepoSnapshot } from "~/lib/graph/types";
+import { keepsUnseenChange, type LineStep } from "~/lib/graph/steps";
+import { getActiveClass } from "~/lib/classroom";
+import { nextInClass } from "~/components/classroom/student/nextInClass";
+import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgress";
+import { EXAM_RULES } from "~/lib/exam/rules";
+import { getGrandfatheredCourses } from "~/lib/exam/status";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -53,27 +59,6 @@ interface EditorFile {
 /** Lines a command prints only to steer the UI; the terminal never shows them. */
 const isUiMarker = (line: string) =>
     line.startsWith(OPEN_EDITOR_MARKER) || line.startsWith(OPEN_MERGETOOL_MARKER) || line === OPEN_PATCH_MARKER;
-
-/** A typed line whose commands are still running: the graph records them as one step. */
-interface LineStep {
-    before: RepoSnapshot;
-    /** The commands that ran so far, chained the way the line chains them. */
-    command: string;
-    failed: boolean;
-    /** How the line chains the command now running to the one before it: " && " or "; ". */
-    separator: string;
-}
-
-/**
- * Whether the graph keeps showing `shown` instead of `next`: the player has not watched `shown`
- * yet, it changed the repository, and `next` left the repository just as `shown` did (a
- * `git status`, a typo). Otherwise a quick look would hide the change the graph has news about.
- */
-function keepsUnseenChange(shown: GraphStep | null, next: GraphStep, seen: number): boolean {
-    if (!shown || shown.id <= seen) return false;
-    const after = snapshotSignature(shown.after);
-    return after !== snapshotSignature(shown.before) && after === snapshotSignature(next.after);
-}
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const router = useRouter();
@@ -293,7 +278,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 !pathname.includes("/playground") &&
                 !pathname.includes("/faq") &&
                 !pathname.includes("/installation") &&
-                !pathname.includes("/impressum")
+                !pathname.includes("/impressum") &&
+                !pathname.startsWith("/exam/")
             ) {
                 // Validate that current stage and level are valid before updating URL
                 const stage = levelManager.getStage(currentStage);
@@ -593,7 +579,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Move to the next level
     const handleNextLevel = () => {
         if (isLevelCompleted) {
-            const { stageId, levelId } = levelManager.getNextLevel(currentStage, currentLevel, currentDifficulty);
+            // Inside a class, the class decides what comes next: its own order across any stage,
+            // and back to the class page once its last level is cleared. Outside one (or on a level
+            // the class does not hold) this is null and the course order below applies.
+            const inClass = nextInClass(
+                getActiveClass(),
+                currentStage,
+                currentLevel,
+                progressManager.getProgress().completedLevels,
+            );
+            if (inClass?.kind === "finished") {
+                setShouldShowStoryDialog(false);
+                router.push(inClass.href);
+                return null;
+            }
+
+            const { stageId, levelId } =
+                inClass?.kind === "level"
+                    ? { stageId: inClass.stageKey, levelId: inClass.level }
+                    : levelManager.getNextLevel(currentStage, currentLevel, currentDifficulty);
 
             // Fixed: Check if stageId and levelId are defined before using them
             if (stageId && typeof levelId === "number") {
@@ -625,6 +629,38 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 return { stageId, levelId };
             } else {
+                // The last level of a course. If that clears the whole course and its final exam is
+                // still to come, the exam is the next step: say so and go to its briefing.
+                const course = getDifficultyForStage(currentStage);
+                const progress = progressManager.getProgress();
+                const courseProgress = course ? getDifficultyProgress(course, progress.completedLevels) : null;
+                const examIsNext =
+                    course !== null &&
+                    courseProgress !== null &&
+                    courseProgress.levelsTotal > 0 &&
+                    courseProgress.levelsDone === courseProgress.levelsTotal &&
+                    !progressManager.hasPassedExam(course) &&
+                    !getGrandfatheredCourses()[course];
+
+                if (examIsNext) {
+                    setTerminalOutput(prev => [
+                        ...prev,
+                        t("terminal.difficultyCompleted"),
+                        "",
+                        t("exam.terminal.unlocked")
+                            .replace("{count}", String(EXAM_RULES[course].tasks))
+                            .replace("{minutes}", String(EXAM_RULES[course].minutes)),
+                        t("exam.terminal.redirecting"),
+                    ]);
+                    setShouldShowStoryDialog(false);
+                    setTimeout(() => {
+                        if (typeof window !== "undefined") {
+                            router.push(`/exam/${course}`);
+                        }
+                    }, 2000);
+                    return null;
+                }
+
                 // Handle case where there's no next level in current difficulty - redirect to home immediately
                 // Show completion message with GitHub star request
                 const completionMessages = [
@@ -1037,6 +1073,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 };
+
+/**
+ * Run a subtree against a different game: its own engine objects, output and handlers.
+ *
+ * The terminal, the file editor, the commit dialog and the commit graph all read the game from
+ * context, so a page that needs a second, independent repository — the colleague simulation plays
+ * in the colleague's repository, not in the player's current level — wraps them in this instead of
+ * re-implementing them. Everything outside the subtree keeps using the real game.
+ */
+export function GameContextOverride({ value, children }: { value: GameContextProps; children: React.ReactNode }) {
+    return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}
 
 export const useGameContext = (): GameContextProps => {
     const context = useContext(GameContext);

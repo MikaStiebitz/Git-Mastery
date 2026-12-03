@@ -20,7 +20,7 @@ export const MAX_STARS_KEYS = 128;
 const MAX_ID_LENGTH = 64;
 const MAX_LEVEL = 999;
 
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
+export function isPlainRecord(value: unknown): value is Record<string, unknown> {
     // `Object.getPrototypeOf(...) === null` covers `JSON.parse('{"__proto__":{}}')`, whose result
     // has a null prototype rather than Object.prototype.
     if (typeof value !== "object" || value === null || Array.isArray(value)) return false;

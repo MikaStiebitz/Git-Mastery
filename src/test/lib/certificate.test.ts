@@ -19,9 +19,49 @@ describe("certificates", () => {
         expect(getCertificates(partial).find(c => c.difficultyId === "beginner")!.earned).toBe(false);
 
         const full = finishStages(beginner.stages);
-        const certs = getCertificates(full);
+        const certs = getCertificates(full, { passed: { beginner: { solved: 4, total: 4 } } });
         expect(certs.find(c => c.difficultyId === "beginner")!.earned).toBe(true);
         expect(certs.find(c => c.difficultyId === "pro")!.earned).toBe(false);
+    });
+
+    it("needs the final exam on top of every level", () => {
+        const beginner = difficulties.find(d => d.id === "beginner")!;
+        const full = finishStages(beginner.stages);
+
+        const pending = getCertificates(full).find(c => c.difficultyId === "beginner")!;
+        expect(pending.levelsComplete).toBe(true);
+        expect(pending.examPending).toBe(true);
+        expect(pending.earned).toBe(false);
+        expect(pending.exam).toBeNull();
+
+        const passed = getCertificates(full, { passed: { beginner: { solved: 3, total: 4 } } }).find(
+            c => c.difficultyId === "beginner",
+        )!;
+        expect(passed.earned).toBe(true);
+        expect(passed.examPending).toBe(false);
+        expect(passed.exam).toEqual({ solved: 3, total: 4 });
+    });
+
+    it("never grants a certificate for an exam without the levels", () => {
+        const beginner = difficulties.find(d => d.id === "beginner")!;
+        const partial = finishStages(beginner.stages.slice(0, -1));
+        const cert = getCertificates(partial, {
+            passed: { beginner: { solved: 4, total: 4 } },
+            grandfathered: { beginner: true },
+        }).find(c => c.difficultyId === "beginner")!;
+        expect(cert.earned).toBe(false);
+        expect(cert.examPending).toBe(false);
+    });
+
+    it("keeps certificates that were issued before the exam existed", () => {
+        const advanced = difficulties.find(d => d.id === "advanced")!;
+        const full = finishStages(advanced.stages);
+        const cert = getCertificates(full, { grandfathered: { advanced: true } }).find(
+            c => c.difficultyId === "advanced",
+        )!;
+        expect(cert.earned).toBe(true);
+        expect(cert.examPending).toBe(false);
+        expect(cert.exam).toBeNull();
     });
 
     it("gives a stable id per name, course and date", () => {

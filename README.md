@@ -79,6 +79,7 @@ and it goes on the list.
 | 📈 **Progress tracking** | Points, completed levels and your current stage, saved locally             |
 | ⭐ **Stars and ranks**   | Up to three stars per level for clean solves, and a rank that follows XP   |
 | 🏅 **Achievements**      | Sixteen milestones with progress bars, shown on a leaderboard for accounts |
+| 🎓 **Final exams**       | Four timed tasks per course, no hints, graded on the repository you leave  |
 | 🌍 **Six languages**     | English, German, Spanish, Persian, Hindi and Turkish                       |
 
 ### Play for it

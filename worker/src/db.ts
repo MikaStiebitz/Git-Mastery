@@ -7,7 +7,17 @@
  */
 
 import { nowSeconds } from "./http";
-import type { Cursor, LedgerRow, ServerState } from "./types";
+import type {
+    ClassPreview,
+    Cursor,
+    LedgerRow,
+    MemberProgress,
+    Role,
+    ServerState,
+    StudentClassSummary,
+    TeacherClassDetail,
+    TeacherClassSummary,
+} from "./types";
 import { unlockedAchievements } from "./achievements";
 import {
     ARCADE_TOP_COUNT,
@@ -22,6 +32,7 @@ import {
     type Snapshot,
 } from "./leaderboard";
 import { deriveState } from "./ledger";
+import { CLASS_LIMITS, CODE_ATTEMPTS, generateCode, type ClassPatch } from "./classroom";
 
 export interface UserRow {
     id: number;
@@ -31,6 +42,7 @@ export interface UserRow {
     created_at: number;
     username_changed_at: number;
     egg_awarded_at: number;
+    role: Role;
 }
 
 export interface SessionUser {
@@ -38,6 +50,8 @@ export interface SessionUser {
     username: string;
     createdAt: number;
     eggAwardedAt: number;
+    /** Read with the session on every request, so a switch applies to the very next call. */
+    role: Role;
 }
 
 interface EventRecord {
@@ -64,7 +78,7 @@ function toLedgerRow(record: EventRecord): LedgerRow {
     };
 }
 
-const USER_COLUMNS = `id, username, username_key, password_hash, created_at, username_changed_at, egg_awarded_at`;
+const USER_COLUMNS = `id, username, username_key, password_hash, created_at, username_changed_at, egg_awarded_at, role`;
 
 export async function findUserByKey(db: D1Database, usernameKey: string): Promise<UserRow | null> {
     return db
@@ -90,15 +104,16 @@ export async function createUser(
     passwordHash: string,
     tokenHash: string,
     expiresAt: number,
+    role: Role,
 ): Promise<number> {
     const inserted = await db
         .prepare(
-            `INSERT INTO users (username, username_key, password_hash)
-             VALUES (?1, ?2, ?3)
+            `INSERT INTO users (username, username_key, password_hash, role)
+             VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(username_key) DO NOTHING
              RETURNING id`,
         )
-        .bind(username, usernameKey, passwordHash)
+        .bind(username, usernameKey, passwordHash, role)
         .first<{ id: number }>();
 
     // `ON CONFLICT DO NOTHING` plus a null result is a cleaner signal than catching an exception
@@ -136,7 +151,8 @@ export async function createSession(
 export async function findSessionUser(db: D1Database, tokenHash: string): Promise<SessionUser | null> {
     const row = await db
         .prepare(
-            `SELECT u.id AS userId, u.username, u.created_at AS createdAt, u.egg_awarded_at AS eggAwardedAt
+            `SELECT u.id AS userId, u.username, u.created_at AS createdAt, u.egg_awarded_at AS eggAwardedAt,
+                    u.role
                FROM sessions s JOIN users u ON u.id = s.user_id
               WHERE s.token_hash = ?1 AND s.expires_at > unixepoch()
               LIMIT 1`,
@@ -183,8 +199,9 @@ export async function updateUsername(
 }
 
 export async function deleteUser(db: D1Database, userId: number): Promise<void> {
-    // Cascades to sessions, events, cursor, minigame_best and level_stars. Nothing of the account survives,
-    // which is also why there is no archive table: a reset simply deletes the ledger.
+    // Cascades to sessions, events, cursor, minigame_best and level_stars, to the classes the account
+    // teaches (and through them their members) and to its own memberships. Nothing of the account
+    // survives, which is also why there is no archive table: a reset simply deletes the ledger.
     await db.prepare("DELETE FROM users WHERE id = ?1").bind(userId).run();
 }
 
@@ -683,6 +700,632 @@ export async function resetProgress(db: D1Database, userId: number): Promise<voi
             .bind(userId),
         db.prepare("UPDATE users SET reset_count = reset_count + 1 WHERE id = ?1").bind(userId),
     ]);
+}
+
+// ── Classrooms ───────────────────────────────────────────────────────────────
+//
+// A class is one row in `classes` plus one row per member in `class_members`. Progress is never
+// copied into either: the dashboard reads the members' own ledger and stars, filtered to the
+// class's levels, so playing a level costs exactly what it cost before classes existed.
+
+/**
+ * Switch an account's role, with the guards inside the statement that makes the switch.
+ *
+ * The guards are symmetric, because each role only sees its own side of the classroom:
+ *
+ * - A teacher who still owns classes cannot become a student, or their classes would be left with
+ *   an owner the routes no longer treat as a teacher.
+ * - A student who is still in a class cannot become a teacher. The teacher's screens list only the
+ *   classes they teach, so the classes they had joined would drop out of sight while their
+ *   progress kept showing up on someone else's dashboard.
+ *
+ * Creating and joining a class check the role the same way, inside their own INSERT, so a switch
+ * and a create (or a join) arriving together cannot both succeed: D1 runs one statement after the
+ * other, and whichever comes second sees the first.
+ *
+ * Switching to the role an account already has writes nothing.
+ */
+export async function setRole(
+    db: D1Database,
+    userId: number,
+    role: Role,
+): Promise<"ok" | "owns_classes" | "member_of_classes"> {
+    // A refused UPDATE does not say why, so a read follows that tells "already that role" from
+    // the two guards. If none holds any more, the state moved in between: try once more.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const changed = await db
+            .prepare(
+                `UPDATE users SET role = ?2
+                  WHERE id = ?1 AND role <> ?2
+                    AND NOT (?2 = 'student' AND EXISTS (SELECT 1 FROM classes WHERE owner_id = ?1))
+                    AND NOT (?2 = 'teacher' AND EXISTS (SELECT 1 FROM class_members WHERE user_id = ?1))
+                 RETURNING role`,
+            )
+            .bind(userId, role)
+            .first<{ role: Role }>();
+        if (changed) return "ok";
+
+        const current = await db
+            .prepare(
+                `SELECT role,
+                        EXISTS (SELECT 1 FROM classes WHERE owner_id = ?1) AS owns,
+                        EXISTS (SELECT 1 FROM class_members WHERE user_id = ?1) AS joined
+                   FROM users WHERE id = ?1`,
+            )
+            .bind(userId)
+            .first<{ role: Role; owns: number; joined: number }>();
+        // No row means the account was deleted mid-request; the next request will find that out.
+        if (!current || current.role === role) return "ok";
+        if (role === "student" && current.owns === 1) return "owns_classes";
+        if (role === "teacher" && current.joined === 1) return "member_of_classes";
+    }
+    throw new Error("role switch did not settle");
+}
+
+interface ClassRecord {
+    id: number;
+    owner_id: number;
+    name: string;
+    code: string;
+    note: string;
+    levels: string;
+    sequential: number;
+    join_open: number;
+    due_at: number;
+    graph_visible: number;
+    graph_interactive: number;
+    created_at: number;
+    updated_at: number;
+}
+
+const CLASS_COLUMNS =
+    "id, owner_id, name, code, note, levels, sequential, join_open, due_at, graph_visible, graph_interactive, created_at, updated_at";
+
+function isoSeconds(seconds: number): string {
+    return new Date(seconds * 1000).toISOString();
+}
+
+/** `due_at` is 0 for "no deadline", which the API spells null. */
+function dueIso(dueAt: number): string | null {
+    return dueAt > 0 ? isoSeconds(dueAt) : null;
+}
+
+/**
+ * The stored level list. Only ever written by this Worker from a validated array, but a row that
+ * does not parse reads as a class without levels rather than a 500 on every load of it.
+ */
+function parseLevels(json: string): string[] {
+    try {
+        const value = JSON.parse(json) as unknown;
+        return Array.isArray(value) ? value.filter((ref): ref is string => typeof ref === "string") : [];
+    } catch {
+        return [];
+    }
+}
+
+function toTeacherDetail(row: ClassRecord, members: MemberProgress[]): TeacherClassDetail {
+    return {
+        id: row.id,
+        name: row.name,
+        code: row.code,
+        note: row.note,
+        levels: parseLevels(row.levels),
+        sequential: row.sequential === 1,
+        joinOpen: row.join_open === 1,
+        dueAt: dueIso(row.due_at),
+        graphVisible: row.graph_visible === 1,
+        graphInteractive: row.graph_interactive === 1,
+        createdAt: isoSeconds(row.created_at),
+        updatedAt: isoSeconds(row.updated_at),
+        members,
+    };
+}
+
+interface StudentClassRecord {
+    id: number;
+    name: string;
+    teacher: string;
+    note: string;
+    levels: string;
+    sequential: number;
+    due_at: number;
+    graph_visible: number;
+    graph_interactive: number;
+    joined_at: number;
+}
+
+/** What a member sees: the class and its teacher's name, never the code or anyone else in it. */
+function toStudentSummary(row: StudentClassRecord): StudentClassSummary {
+    return {
+        id: row.id,
+        name: row.name,
+        teacher: row.teacher,
+        note: row.note,
+        levels: parseLevels(row.levels),
+        sequential: row.sequential === 1,
+        dueAt: dueIso(row.due_at),
+        graphVisible: row.graph_visible === 1,
+        graphInteractive: row.graph_interactive === 1,
+        joinedAt: isoSeconds(row.joined_at),
+    };
+}
+
+/**
+ * A class's members, with where each of them is now. Usernames are ASCII by construction (see
+ * `moderation/username.ts`), so SQLite's ASCII-only `lower()` is enough to sort them ignoring case.
+ */
+export const CLASS_MEMBERS_SQL = `SELECT m.user_id, u.username, m.joined_at, cu.stage, cu.level
+       FROM class_members m
+       JOIN users u ON u.id = m.user_id
+       LEFT JOIN cursor cu ON cu.user_id = m.user_id
+      WHERE m.class_id = ?1
+      ORDER BY lower(u.username), u.id`;
+
+/**
+ * Which of the class's levels its members have cleared, when, and with how many stars.
+ *
+ * The class's levels arrive as one JSON parameter and `json_each` unpacks them, so each member's
+ * ledger is probed by primary key once per class level: no scan of anyone's events, no query per
+ * member, and never one bound parameter per level (D1 allows 100 per statement). A level with no
+ * `level_stars` row was cleared with one star, which completion implies.
+ */
+export const CLASS_COMPLETIONS_SQL = `SELECT e.user_id, e.subject, e.occurred_at, COALESCE(s.stars, 1) AS stars
+       FROM class_members m
+       JOIN events e
+         ON e.user_id = m.user_id
+        AND e.key IN (SELECT 'level:' || replace(value, '/', ':') FROM json_each(?2))
+       LEFT JOIN level_stars s
+         ON s.user_id = e.user_id AND s.subject = e.subject
+      WHERE m.class_id = ?1`;
+
+/**
+ * Every member of a class and their progress on its levels: one batch of two statements, whatever
+ * the number of members or levels.
+ */
+async function loadMembers(db: D1Database, classId: number, levels: readonly string[]): Promise<MemberProgress[]> {
+    const [members, completions] = await db.batch<Record<string, unknown>>([
+        db.prepare(CLASS_MEMBERS_SQL).bind(classId),
+        db.prepare(CLASS_COMPLETIONS_SQL).bind(classId, JSON.stringify(levels)),
+    ]);
+
+    // Where a student is counts only on this class's levels: the join page promises the teacher sees
+    // their progress on those and nothing else, and the cursor is the student's bookmark across the
+    // whole game (a late evening in another stage included). Last activity is the latest class
+    // level cleared and never the cursor's time: that is the time of the last sync, which an arcade
+    // game, a purchase, a sign-in or a reset sets just as well, and so would say when the student
+    // was online at all.
+    const classLevels = new Set(levels);
+    const byUser = new Map<number, MemberProgress>();
+    const lastActive = new Map<number, number>();
+    const ordered: MemberProgress[] = [];
+    for (const row of (members?.results ?? []) as {
+        user_id: number;
+        username: string;
+        joined_at: number;
+        stage: string | null;
+        level: number | null;
+    }[]) {
+        const ref = row.stage === null || row.level === null ? null : `${row.stage.toLowerCase()}/${row.level}`;
+        const inClass = ref !== null && classLevels.has(ref);
+        const member: MemberProgress = {
+            username: row.username,
+            joinedAt: isoSeconds(row.joined_at),
+            lastActiveAt: null,
+            current: inClass ? ref : null,
+            completed: {},
+        };
+        byUser.set(row.user_id, member);
+        ordered.push(member);
+    }
+
+    for (const row of (completions?.results ?? []) as {
+        user_id: number;
+        subject: string;
+        occurred_at: number;
+        stars: number;
+    }[]) {
+        const member = byUser.get(row.user_id);
+        if (!member) continue;
+        member.completed[row.subject] = { at: isoSeconds(row.occurred_at), stars: row.stars };
+        lastActive.set(row.user_id, Math.max(lastActive.get(row.user_id) ?? 0, row.occurred_at));
+    }
+
+    for (const [userId, seconds] of lastActive) {
+        const member = byUser.get(userId);
+        if (member) member.lastActiveAt = isoSeconds(seconds);
+    }
+
+    return ordered;
+}
+
+export type CreateClassResult =
+    | { ok: true; detail: TeacherClassDetail }
+    | { ok: false; error: "not_teacher" | "too_many_classes" };
+
+/**
+ * Create a class under a fresh code.
+ *
+ * Every rule is in the one INSERT: the owner is a teacher, owns fewer classes than the cap, and the
+ * code is free. Checked in the handler and then written, two requests arriving together could both
+ * count 29 classes and both insert; inside the statement, D1 runs them one after the other and the
+ * second counts 30.
+ *
+ * A refused insert does not say which rule refused it, so one read follows that does. When it is
+ * neither the role nor the cap, the code was taken, and another is drawn. With 31^8 codes that is
+ * vanishingly rare; `nextCode` is a parameter so the tests can make it happen on purpose.
+ */
+export async function createClass(
+    db: D1Database,
+    ownerId: number,
+    settings: ClassPatch & { name: string },
+    nextCode: () => string = generateCode,
+): Promise<CreateClassResult> {
+    for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
+        const row = await db
+            .prepare(
+                `INSERT INTO classes (owner_id, name, code, note, levels, sequential, join_open, due_at,
+                                      graph_visible, graph_interactive)
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+                  WHERE (SELECT role FROM users WHERE id = ?1) = 'teacher'
+                    AND (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) < ?11
+                 ON CONFLICT(code) DO NOTHING
+                 RETURNING ${CLASS_COLUMNS}`,
+            )
+            .bind(
+                ownerId,
+                settings.name,
+                nextCode(),
+                settings.note ?? "",
+                JSON.stringify(settings.levels ?? []),
+                settings.sequential === true ? 1 : 0,
+                settings.joinOpen === false ? 0 : 1,
+                settings.dueAt ?? 0,
+                settings.graphVisible === false ? 0 : 1,
+                settings.graphInteractive === false ? 0 : 1,
+                CLASS_LIMITS.classesPerTeacher,
+            )
+            .first<ClassRecord>();
+        if (row) return { ok: true, detail: toTeacherDetail(row, []) };
+
+        const owner = await db
+            .prepare(
+                "SELECT role, (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) AS owned FROM users WHERE id = ?1",
+            )
+            .bind(ownerId)
+            .first<{ role: Role; owned: number }>();
+        if (!owner || owner.role !== "teacher") return { ok: false, error: "not_teacher" };
+        if (owner.owned >= CLASS_LIMITS.classesPerTeacher) return { ok: false, error: "too_many_classes" };
+    }
+    throw new Error(`no free class code after ${CODE_ATTEMPTS} attempts`);
+}
+
+/**
+ * The account's classes: the ones it teaches, newest first, and the ones it has joined, most
+ * recently joined first. One batch.
+ *
+ * Member counts come from a correlated count over `class_members`' primary key, which reads each
+ * class's member range and nothing else. Both lists are returned whatever the role. The rules keep
+ * one of them empty for every account (only teachers create, only students join, and `setRole`
+ * refuses a switch that would strand either list), but the empty one costs a single index probe,
+ * and answering both keeps the client from depending on that.
+ */
+export async function listClasses(
+    db: D1Database,
+    userId: number,
+): Promise<{ teaching: TeacherClassSummary[]; joined: StudentClassSummary[] }> {
+    const [teaching, joined] = await db.batch<Record<string, unknown>>([
+        db
+            .prepare(
+                `SELECT c.id, c.name, c.code, json_array_length(c.levels) AS level_count, c.join_open, c.due_at,
+                        c.created_at, (SELECT COUNT(*) FROM class_members m WHERE m.class_id = c.id) AS member_count
+                   FROM classes c
+                  WHERE c.owner_id = ?1
+                  ORDER BY c.created_at DESC, c.id DESC`,
+            )
+            .bind(userId),
+        // rowid breaks ties within one second in the order the rows were inserted, i.e. joined.
+        db
+            .prepare(
+                `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
+                        c.graph_visible, c.graph_interactive, m.joined_at
+                   FROM class_members m
+                   JOIN classes c ON c.id = m.class_id
+                   JOIN users u ON u.id = c.owner_id
+                  WHERE m.user_id = ?1
+                  ORDER BY m.joined_at DESC, m.rowid DESC`,
+            )
+            .bind(userId),
+    ]);
+
+    return {
+        teaching: (
+            (teaching?.results ?? []) as {
+                id: number;
+                name: string;
+                code: string;
+                level_count: number;
+                join_open: number;
+                due_at: number;
+                created_at: number;
+                member_count: number;
+            }[]
+        ).map(row => ({
+            id: row.id,
+            name: row.name,
+            code: row.code,
+            levelCount: row.level_count,
+            memberCount: row.member_count,
+            joinOpen: row.join_open === 1,
+            dueAt: dueIso(row.due_at),
+            createdAt: isoSeconds(row.created_at),
+        })),
+        joined: ((joined?.results ?? []) as unknown as StudentClassRecord[]).map(toStudentSummary),
+    };
+}
+
+export type ClassView =
+    | { view: "teacher"; class: TeacherClassDetail }
+    | { view: "student"; class: StudentClassSummary };
+
+/**
+ * A class as the caller may see it: the whole dashboard for its owner, the student summary for a
+ * member, and nothing at all for anyone else, which the route reports exactly like a class that
+ * does not exist.
+ */
+export async function loadClassView(db: D1Database, classId: number, userId: number): Promise<ClassView | null> {
+    const row = await db
+        .prepare(
+            `SELECT c.id, c.owner_id, c.name, c.code, c.note, c.levels, c.sequential, c.join_open, c.due_at,
+                    c.graph_visible, c.graph_interactive, c.created_at, c.updated_at,
+                    u.username AS teacher, m.joined_at
+               FROM classes c
+               JOIN users u ON u.id = c.owner_id
+               LEFT JOIN class_members m ON m.class_id = c.id AND m.user_id = ?2
+              WHERE c.id = ?1`,
+        )
+        .bind(classId, userId)
+        .first<ClassRecord & { teacher: string; joined_at: number | null }>();
+    if (!row) return null;
+
+    if (row.owner_id === userId) {
+        return { view: "teacher", class: toTeacherDetail(row, await loadMembers(db, row.id, parseLevels(row.levels))) };
+    }
+    if (row.joined_at !== null) {
+        return { view: "student", class: toStudentSummary({ ...row, joined_at: row.joined_at }) };
+    }
+    return null;
+}
+
+/**
+ * Apply a teacher's change to their class and return the dashboard as it now is. `null` when the
+ * class is not theirs (or does not exist).
+ *
+ * One fixed statement for every combination of fields: an absent field binds NULL and COALESCE
+ * keeps the stored value. An empty change writes nothing and only reads.
+ */
+export async function updateClass(
+    db: D1Database,
+    classId: number,
+    ownerId: number,
+    patch: ClassPatch,
+): Promise<TeacherClassDetail | null> {
+    let row: ClassRecord | null;
+    if (Object.keys(patch).length === 0) {
+        row = await db
+            .prepare(`SELECT ${CLASS_COLUMNS} FROM classes WHERE id = ?1 AND owner_id = ?2`)
+            .bind(classId, ownerId)
+            .first<ClassRecord>();
+    } else {
+        const flag = (value: boolean | undefined) => (value === undefined ? null : value ? 1 : 0);
+        row = await db
+            .prepare(
+                `UPDATE classes
+                    SET name       = COALESCE(?3, name),
+                        note       = COALESCE(?4, note),
+                        levels     = COALESCE(?5, levels),
+                        sequential = COALESCE(?6, sequential),
+                        join_open  = COALESCE(?7, join_open),
+                        due_at     = COALESCE(?8, due_at),
+                        graph_visible     = COALESCE(?9, graph_visible),
+                        graph_interactive = COALESCE(?10, graph_interactive),
+                        updated_at = unixepoch()
+                  WHERE id = ?1 AND owner_id = ?2
+                 RETURNING ${CLASS_COLUMNS}`,
+            )
+            .bind(
+                classId,
+                ownerId,
+                patch.name ?? null,
+                patch.note ?? null,
+                patch.levels ? JSON.stringify(patch.levels) : null,
+                flag(patch.sequential),
+                flag(patch.joinOpen),
+                patch.dueAt ?? null,
+                flag(patch.graphVisible),
+                flag(patch.graphInteractive),
+            )
+            .first<ClassRecord>();
+    }
+    if (!row) return null;
+    return toTeacherDetail(row, await loadMembers(db, row.id, parseLevels(row.levels)));
+}
+
+/**
+ * Give a class a new code; the old one stops working at once. `null` when the class is not the
+ * caller's.
+ *
+ * `NOT EXISTS` makes a taken code a refused update rather than a constraint error, and the unique
+ * index stays the guarantee behind it.
+ */
+export async function regenerateCode(
+    db: D1Database,
+    classId: number,
+    ownerId: number,
+    nextCode: () => string = generateCode,
+): Promise<string | null> {
+    for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
+        const row = await db
+            .prepare(
+                `UPDATE classes SET code = ?3, updated_at = unixepoch()
+                  WHERE id = ?1 AND owner_id = ?2
+                    AND NOT EXISTS (SELECT 1 FROM classes WHERE code = ?3)
+                 RETURNING code`,
+            )
+            .bind(classId, ownerId, nextCode())
+            .first<{ code: string }>();
+        if (row) return row.code;
+
+        const owned = await db
+            .prepare("SELECT 1 AS owned FROM classes WHERE id = ?1 AND owner_id = ?2")
+            .bind(classId, ownerId)
+            .first<{ owned: number }>();
+        if (!owned) return null;
+    }
+    throw new Error(`no free class code after ${CODE_ATTEMPTS} attempts`);
+}
+
+/** Delete a class the caller owns. Its memberships go with it (ON DELETE CASCADE). */
+export async function deleteClass(db: D1Database, classId: number, ownerId: number): Promise<boolean> {
+    const row = await db
+        .prepare("DELETE FROM classes WHERE id = ?1 AND owner_id = ?2 RETURNING id")
+        .bind(classId, ownerId)
+        .first<{ id: number }>();
+    return row !== null;
+}
+
+/** What a code leads to, for the invite page. The name, the teacher, how many levels, and no more. */
+export async function findClassPreview(db: D1Database, code: string): Promise<ClassPreview | null> {
+    const row = await db
+        .prepare(
+            `SELECT c.name, u.username AS teacher, json_array_length(c.levels) AS level_count, c.join_open
+               FROM classes c JOIN users u ON u.id = c.owner_id
+              WHERE c.code = ?1`,
+        )
+        .bind(code)
+        .first<{ name: string; teacher: string; level_count: number; join_open: number }>();
+    if (!row) return null;
+    return { name: row.name, teacher: row.teacher, levelCount: row.level_count, joinOpen: row.join_open === 1 };
+}
+
+export type JoinResult =
+    | { ok: true; classId: number }
+    | { ok: false; error: "class_not_found" | "not_student" | "class_closed" | "class_full" | "too_many_classes" };
+
+/**
+ * Join the class behind a code.
+ *
+ * As with creating a class, every rule is inside the INSERT: the class is open, has room, the
+ * student is under their own cap, and the account is a student. Two students taking the last seat
+ * at once cannot both get it, because the second INSERT counts the first one's row.
+ *
+ * Joining a class one is already in is a success that writes nothing (`DO NOTHING`), so a double
+ * tap or a reopened invite link is harmless, even after the teacher has closed joining.
+ */
+export async function joinClass(db: D1Database, userId: number, code: string): Promise<JoinResult> {
+    // A refused insert is followed by a read that names the reason. If no reason holds any more,
+    // something changed in between (a member left), and the join is tried once more.
+    for (let attempt = 0; attempt < 2; attempt++) {
+        const joined = await db
+            .prepare(
+                `INSERT INTO class_members (class_id, user_id)
+                 SELECT c.id, ?2 FROM classes c
+                  WHERE c.code = ?1
+                    AND c.join_open = 1
+                    AND (SELECT role FROM users WHERE id = ?2) = 'student'
+                    AND (SELECT COUNT(*) FROM class_members WHERE class_id = c.id) < ?3
+                    AND (SELECT COUNT(*) FROM class_members WHERE user_id = ?2) < ?4
+                 ON CONFLICT(class_id, user_id) DO NOTHING
+                 RETURNING class_id`,
+            )
+            .bind(code, userId, CLASS_LIMITS.membersPerClass, CLASS_LIMITS.classesPerStudent)
+            .first<{ class_id: number }>();
+        if (joined) return { ok: true, classId: joined.class_id };
+
+        const state = await db
+            .prepare(
+                `SELECT c.id, c.join_open,
+                        EXISTS (SELECT 1 FROM class_members WHERE class_id = c.id AND user_id = ?2) AS is_member,
+                        (SELECT role FROM users WHERE id = ?2) AS role,
+                        (SELECT COUNT(*) FROM class_members WHERE class_id = c.id) AS members,
+                        (SELECT COUNT(*) FROM class_members WHERE user_id = ?2) AS joined
+                   FROM classes c
+                  WHERE c.code = ?1`,
+            )
+            .bind(code, userId)
+            .first<{
+                id: number;
+                join_open: number;
+                is_member: number;
+                role: Role | null;
+                members: number;
+                joined: number;
+            }>();
+        if (!state) return { ok: false, error: "class_not_found" };
+        if (state.is_member === 1) return { ok: true, classId: state.id };
+        if (state.role !== "student") return { ok: false, error: "not_student" };
+        if (state.join_open !== 1) return { ok: false, error: "class_closed" };
+        if (state.members >= CLASS_LIMITS.membersPerClass) return { ok: false, error: "class_full" };
+        if (state.joined >= CLASS_LIMITS.classesPerStudent) return { ok: false, error: "too_many_classes" };
+    }
+    throw new Error("join did not settle");
+}
+
+/** One class as a member sees it, or `null` when the caller is not in it. */
+export async function loadJoinedClass(
+    db: D1Database,
+    classId: number,
+    userId: number,
+): Promise<StudentClassSummary | null> {
+    const row = await db
+        .prepare(
+            `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
+                    c.graph_visible, c.graph_interactive, m.joined_at
+               FROM class_members m
+               JOIN classes c ON c.id = m.class_id
+               JOIN users u ON u.id = c.owner_id
+              WHERE m.class_id = ?1 AND m.user_id = ?2`,
+        )
+        .bind(classId, userId)
+        .first<StudentClassRecord>();
+    return row ? toStudentSummary(row) : null;
+}
+
+/** Leave a class. `false` when the caller was not in it. */
+export async function leaveClass(db: D1Database, classId: number, userId: number): Promise<boolean> {
+    const row = await db
+        .prepare("DELETE FROM class_members WHERE class_id = ?1 AND user_id = ?2 RETURNING class_id")
+        .bind(classId, userId)
+        .first<{ class_id: number }>();
+    return row !== null;
+}
+
+/**
+ * Remove a student from a class the caller owns, by the username's folded key, so the match is
+ * the same one registration and login make. One statement; a read follows only on a refusal, to
+ * tell a class that is not the caller's from a username that is not in it.
+ */
+export async function removeMember(
+    db: D1Database,
+    classId: number,
+    ownerId: number,
+    usernameKey: string,
+): Promise<"ok" | "class_not_found" | "member_not_found"> {
+    const removed = await db
+        .prepare(
+            `DELETE FROM class_members
+              WHERE class_id = (SELECT id FROM classes WHERE id = ?1 AND owner_id = ?2)
+                AND user_id = (SELECT id FROM users WHERE username_key = ?3)
+             RETURNING user_id`,
+        )
+        .bind(classId, ownerId, usernameKey)
+        .first<{ user_id: number }>();
+    if (removed) return "ok";
+
+    const owned = await db
+        .prepare("SELECT 1 AS owned FROM classes WHERE id = ?1 AND owner_id = ?2")
+        .bind(classId, ownerId)
+        .first<{ owned: number }>();
+    return owned ? "member_not_found" : "class_not_found";
 }
 
 export { nowSeconds };

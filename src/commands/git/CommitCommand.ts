@@ -222,6 +222,11 @@ export class CommitCommand implements Command {
             return abandon(["Aborting commit due to empty commit message."]);
         }
 
+        // `--no-edit` while concluding a merge takes the message Git prepared (MERGE_MSG) as it is.
+        if (!message && noEdit && repo.isMerging()) {
+            message = repo.getMergeState()?.message ?? "";
+        }
+
         if (!message && !messageFlagProvided && fileFlag === undefined && reuse === undefined) {
             // No message given: the UI opens the commit-message editor, as real Git opens $EDITOR, and
             // commits the index afterwards — so the named paths have to be in the real index.

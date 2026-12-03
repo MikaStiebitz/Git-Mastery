@@ -14,6 +14,7 @@ import { HistoryService } from "./services/History";
 import { AutocompleteService } from "./services/Autocomplete";
 import { OutputFormatterService } from "./services/OutputFormatter";
 import type { TerminalProps, CompletionItem } from "./types";
+import { normalizeCommandLine, splitChainedCommands } from "../../commands/base/CommandParser";
 
 /** A directory completes with its trailing slash, so the next Tab can descend into it. */
 function completionText(item: CompletionItem): string {
@@ -29,19 +30,41 @@ export function Terminal({
     showResetButton = true,
     isPlaygroundMode = false,
     onResetClick,
+    sessionPath: sessionPathOverride,
+    syncCounts = "server",
+    autoFocus = true,
+    resetLabel,
+    session,
 }: TerminalProps) {
-    const {
-        terminalOutput,
-        handleCommand,
-        handleCommandLine,
-        resetCurrentLevel,
-        commandProcessor,
-        fileSystem,
-        gitRepository,
-        currentStage,
-        currentLevel,
-        isLevelCompleted,
-    } = useGameContext();
+    const game = useGameContext();
+    const { resetCurrentLevel, currentStage, currentLevel } = game;
+
+    // A session brings its own engine; otherwise the terminal plays the game's current level.
+    const terminalOutput = session?.output ?? game.terminalOutput;
+    const commandProcessor = session?.commandProcessor ?? game.commandProcessor;
+    const fileSystem = session?.fileSystem ?? game.fileSystem;
+    const gitRepository = session?.gitRepository ?? game.gitRepository;
+    const isLevelCompleted = session ? Boolean(session.solvedLabel) : game.isLevelCompleted;
+    const sessionRun = session?.run;
+    const sessionOpenEditor = session?.openFileEditor;
+    const gameHandleCommand = game.handleCommand;
+    const gameHandleCommandLine = game.handleCommandLine;
+    const handleCommand = useMemo(
+        () => (sessionRun ? (command: string) => sessionRun(command) : gameHandleCommand),
+        [sessionRun, gameHandleCommand],
+    );
+    // A typed line. The game runs it as one step the graph explains; a session runs each command of
+    // `a && b` on its own and opens the editor after a `nano <file>`.
+    const handleCommandLine = useMemo(() => {
+        if (!sessionRun) return gameHandleCommandLine;
+        return (line: string) => {
+            for (const typed of splitChainedCommands(line)) {
+                sessionRun(typed);
+                const args = normalizeCommandLine(typed).split(/\s+/);
+                if (args[0] === "nano" && args[1] && sessionOpenEditor) sessionOpenEditor(args[1]);
+            }
+        };
+    }, [sessionRun, sessionOpenEditor, gameHandleCommandLine]);
 
     const { t } = useLanguage();
 
@@ -108,11 +131,13 @@ export function Terminal({
         }
     }, []);
 
-    // Focus input field on mount (not on mobile devices)
+    // Focus input field on mount (not on mobile devices, and not when the page asks otherwise)
     useEffect(() => {
-        if (inputRef.current && !isMobileDevice()) {
+        if (autoFocus && inputRef.current && !isMobileDevice()) {
             inputRef.current.focus();
         }
+        // Only on mount: focusing again later would steal focus from wherever the player went.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Check if device is likely mobile
@@ -277,6 +302,9 @@ export function Terminal({
                 setInput("");
             }
         } else if (e.key === "Tab") {
+            // With nothing typed and no list open, Tab has nothing to complete: let it move focus
+            // on, so a keyboard user can always leave the terminal (Shift+Tab goes back).
+            if (!menuOpen && input.trim() === "") return;
             e.preventDefault();
 
             // If we have a command suggestion, use it
@@ -324,18 +352,36 @@ export function Terminal({
         // A file can be staged and modified at once ("MM"); it counts in both.
         const entries = isInRepository ? gitRepository.statusEntries() : [];
 
+        // `git status`'s view: ahead/behind the remote-tracking branch as last fetched.
+        const branchName = isInRepository && !gitRepository.isDetached() ? gitRepository.getCurrentBranch() : null;
+        const tracking = syncCounts === "tracking" && branchName ? gitRepository.aheadBehind(branchName) : null;
+
         return {
-            path: currentDir === "/" ? "~/" : `~${currentDir}`,
+            path: sessionPathOverride
+                ? currentDir === "/"
+                    ? sessionPathOverride
+                    : `${sessionPathOverride}${currentDir}`
+                : currentDir === "/"
+                  ? "~/"
+                  : `~${currentDir}`,
             isGitInitialized: isInRepository,
             branch: isInRepository ? gitRepository.getCurrentBranch() : "",
             stagedCount: entries.filter(e => e.index !== " " && e.index !== "U").length,
             modifiedCount: entries.filter(e => e.worktree === "M" || e.worktree === "D" || e.index === "U").length,
             untrackedCount: entries.filter(e => e.worktree === "?").length,
-            unpushedCommitsCount: isInRepository ? gitRepository.getUnpushedCommitCount() : 0,
-            unpulledCommitsCount: isInRepository ? gitRepository.getUnpulledCommitCount() : 0,
+            unpushedCommitsCount: !isInRepository
+                ? 0
+                : syncCounts === "tracking"
+                  ? (tracking?.ahead ?? 0)
+                  : gitRepository.getUnpushedCommitCount(),
+            unpulledCommitsCount: !isInRepository
+                ? 0
+                : syncCounts === "tracking"
+                  ? (tracking?.behind ?? 0)
+                  : gitRepository.getUnpulledCommitCount(),
         };
         // terminalOutput is the signal that a command ran and the repository may have moved on.
-    }, [commandProcessor, gitRepository, terminalOutput]);
+    }, [commandProcessor, gitRepository, terminalOutput, syncCounts, sessionPathOverride]);
 
     // The branch pill keeps the Git legend on the default theme (grape is `main`, cyan is any
     // other line of history) and hands the choice to a purchased theme, which owns its own
@@ -351,7 +397,10 @@ export function Terminal({
     }, [gitStatus.branch, currentTheme]);
 
     // The title bar shows the session you are in, the way a real shell shows its cwd.
-    const sessionPath = isPlaygroundMode ? "~/playground" : `~/${currentStage.toLowerCase()}/level-${currentLevel}`;
+    const sessionPath =
+        sessionPathOverride ??
+        session?.path ??
+        (isPlaygroundMode ? "~/playground" : `~/${currentStage.toLowerCase()}/level-${currentLevel}`);
 
     return (
         <>
@@ -403,12 +452,14 @@ export function Terminal({
                     handleShowHelp={handleShowHelp}
                     handleReset={handleReset}
                     handleShowThemes={handleShowThemes}
+                    resetLabel={resetLabel}
                     t={t}
                 />
 
                 <TerminalOutput
                     terminalOutput={terminalOutput}
                     isLevelCompleted={isLevelCompleted}
+                    completedLabel={session?.solvedLabel}
                     isPlaygroundMode={isPlaygroundMode}
                     scrollAreaRef={scrollAreaRef}
                     outputContainerRef={outputContainerRef}

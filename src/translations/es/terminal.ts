@@ -6,6 +6,7 @@ const terminal = {
         "Modo playground activado. Experimenta libremente con comandos de Git. Escribe 'help' para obtener ayuda.",
     "terminal.levelCompleted": "¡Nivel completado! 🎉 Escribe 'next' o haz clic en el botón \"Siguiente nivel\".",
     "terminal.enterCommand": "Escribe un comando...",
+    "terminal.help": "Ayuda",
     "terminal.typeNext": "Escribe 'next' o haz clic en el botón \"Siguiente nivel\" para continuar.",
     "terminal.fileSaved": "Archivo guardado: {path}",
     "terminal.fileRemoved": "Archivo eliminado: {path}",

@@ -1,18 +1,34 @@
-import { Heart, GitBranch, Github, BookCopy, Gamepad2, Download, HelpCircle, Home, Scale } from "lucide-react";
+import {
+    Heart,
+    GitBranch,
+    Github,
+    BookCopy,
+    Gamepad2,
+    Download,
+    HelpCircle,
+    Home,
+    LifeBuoy,
+    MessagesSquare,
+    Scale,
+    School,
+} from "lucide-react";
 import { useSponsor } from "../SponsorDialog";
 import Link from "next/link";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { ProTipDisplay } from "../ProTipDisplay";
+import { accountsEnabled } from "~/lib/accountApi";
 
 interface FooterProps {
     className?: string;
+    /** The final exam has no hints, and a purchased pro tip is one. */
+    hideProTips?: boolean;
 }
 
 /**
  * The footer is the second door into the app, not a legal afterthought: every destination
  * that the top bar collapses on a phone is reachable here, next to the repository link.
  */
-export function Footer({ className = "" }: FooterProps) {
+export function Footer({ className = "", hideProTips = false }: FooterProps) {
     const { t } = useLanguage();
     const { openSponsor } = useSponsor();
 
@@ -20,14 +36,18 @@ export function Footer({ className = "" }: FooterProps) {
         { href: "/", label: t("nav.home"), icon: Home },
         { href: "/playground", label: t("nav.playground"), icon: BookCopy },
         { href: "/arcade", label: t("nav.arcade"), icon: Gamepad2 },
+        { href: "/simulation", label: t("nav.simulation"), icon: MessagesSquare },
         { href: "/installation", label: t("nav.installation"), icon: Download },
         { href: "/faq", label: t("nav.faq"), icon: HelpCircle },
+        { href: "/rescue", label: t("nav.rescue"), icon: LifeBuoy },
+        // Classes need accounts, so the door exists only in builds that have them, as in the top bar.
+        ...(accountsEnabled() ? [{ href: "/classroom", label: t("classroom.nav"), icon: School }] : []),
     ];
 
     return (
         <footer className={`bg-gm-void mt-auto ${className}`}>
             {/* Pro Tips Bar - only shows if purchased */}
-            <ProTipDisplay />
+            {!hideProTips && <ProTipDisplay />}
 
             <div className="border-gm-line border-t-2">
                 <div className="container mx-auto grid gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3 lg:gap-12">

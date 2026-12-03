@@ -74,6 +74,7 @@ import {
     type CardTone,
     type GitCard,
 } from "~/lib/visualCards";
+import { ShareLevelButton } from "~/components/share/ShareButtons";
 import type { FileStatus } from "~/types";
 
 const CARD_ICONS: Record<CardIcon, LucideIcon> = {
@@ -598,6 +599,7 @@ export function VisualBoard({ className = "", onResetClick, onNextLevel, graphIn
                                 <span className="truncate">{t("level.nextLevel")}</span>
                             </Button>
                         )}
+                        {isLevelCompleted && <ShareLevelButton variant="ghost" iconOnly />}
                         <Button
                             variant="ghost"
                             size="icon"

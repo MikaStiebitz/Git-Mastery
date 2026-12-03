@@ -7,6 +7,7 @@ const terminal = {
     "terminal.levelCompleted":
         "Level abgeschlossen! 🎉 Tippe 'next' ein oder klicke auf 'Nächstes Level', um fortzufahren.",
     "terminal.enterCommand": "Gib einen Befehl ein...",
+    "terminal.help": "Hilfe",
     "terminal.typeNext": "Tippe 'next' ein oder klicke auf 'Nächstes Level', um fortzufahren.",
     "terminal.fileSaved": "Datei gespeichert: {path}",
     "terminal.fileRemoved": "Datei gelöscht: {path}",
