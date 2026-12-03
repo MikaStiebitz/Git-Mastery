@@ -1,4 +1,4 @@
-import type { UserProgress } from "../types";
+import type { DifficultyLevel, ExamRecord, UserProgress } from "../types";
 import { foldCompletedLevels, toStageId, toStageKey } from "../lib/stageIds";
 import { MAX_STARS, starKey } from "../lib/stars";
 
@@ -53,6 +53,7 @@ export class ProgressManager {
                 minigameScores: {},
                 doubleXpUntil: null,
                 levelStars: {},
+                examResults: {},
             };
             this.saveProgress();
         }
@@ -80,6 +81,9 @@ export class ProgressManager {
         }
         if (!this.progress.levelStars) {
             this.progress.levelStars = {};
+        }
+        if (!this.progress.examResults || typeof this.progress.examResults !== "object") {
+            this.progress.examResults = {};
         }
         if (!this.progress.coins) {
             // Migration: existing users get coins equal to their score
@@ -206,8 +210,11 @@ export class ProgressManager {
             doubleXpUntil: null,
             gitGudActivated: false,
             levelStars: {},
+            // An exam pass vouches for levels that a reset just threw away.
+            examResults: {},
         };
         this.clearOutbox();
+        this.replacingExamResults = true;
         this.saveProgress();
     }
 
@@ -301,10 +308,17 @@ export class ProgressManager {
      */
     public static readonly CHANGE_EVENT = "gitmastery:progress";
 
+    /** Set for the one save that is meant to throw exam results away (a reset). */
+    private replacingExamResults = false;
+
     // Save progress to localStorage
     private saveProgress(): void {
         if (typeof window !== "undefined") {
             try {
+                // Exam results exist nowhere but here, so a tab that loaded before an exam was passed
+                // in another one must not write them away with its older copy.
+                if (this.replacingExamResults) this.replacingExamResults = false;
+                else this.syncExamResults();
                 localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.progress));
                 window.dispatchEvent(new Event(ProgressManager.CHANGE_EVENT));
             } catch (error) {
@@ -581,6 +595,90 @@ export class ProgressManager {
         return key;
     }
 
+    // =============================================================================================
+    // Final exam
+    // =============================================================================================
+
+    /**
+     * Record a finished exam attempt and return the course's updated record.
+     *
+     * A pass is permanent and keeps the date it first happened; the best score and the fastest pass
+     * only ever improve. Exam results stay on this device for now: they are not part of the account
+     * sync (the server could not verify them any more than it can verify a level's stars), and the
+     * certificate gate also requires every level of the course, so a stale record grants nothing on
+     * its own.
+     */
+    public recordExamResult(result: {
+        course: DifficultyLevel;
+        solved: number;
+        total: number;
+        passed: boolean;
+        durationMs: number;
+        finishedAt: number;
+        taskIds: string[];
+    }): ExamRecord {
+        this.syncExamResults();
+        const results = (this.progress.examResults ??= {});
+        const previous = results[result.course];
+        const passedAt = previous?.passedAt ?? (result.passed ? new Date(result.finishedAt).toISOString() : null);
+        const bestPass =
+            result.passed && (previous?.bestPassDurationMs == null || result.durationMs < previous.bestPassDurationMs)
+                ? result.durationMs
+                : (previous?.bestPassDurationMs ?? null);
+
+        const record: ExamRecord = {
+            passed: Boolean(previous?.passed) || result.passed,
+            passedAt,
+            bestSolved: Math.max(previous?.bestSolved ?? 0, result.solved),
+            total: result.total,
+            bestPassDurationMs: bestPass,
+            attempts: (previous?.attempts ?? 0) + 1,
+            lastTaskIds: [...result.taskIds],
+            lastSolved: result.solved,
+            lastPassed: result.passed,
+        };
+        results[result.course] = record;
+        this.saveProgress();
+        return { ...record, lastTaskIds: [...record.lastTaskIds] };
+    }
+
+    /**
+     * Take in exam results another tab saved since this one loaded. They only ever improve, so
+     * combining the two copies loses nothing either tab recorded.
+     */
+    public syncExamResults(): void {
+        if (typeof window === "undefined") return;
+        try {
+            const raw = localStorage.getItem(this.STORAGE_KEY);
+            const stored = raw ? (JSON.parse(raw) as Partial<UserProgress>).examResults : undefined;
+            if (!stored || typeof stored !== "object") return;
+            const mine = (this.progress.examResults ??= {});
+            for (const [course, record] of Object.entries(stored) as [DifficultyLevel, unknown][]) {
+                if (!isExamRecord(record)) continue;
+                mine[course] = mergeExamRecords(mine[course], record);
+            }
+        } catch {
+            // Unreadable storage: keep what this tab has.
+        }
+    }
+
+    /** Forget every exam result, here and in storage (a reset of the progress the exams vouch for). */
+    public clearExamResults(): void {
+        this.progress.examResults = {};
+        this.replacingExamResults = true;
+        this.saveProgress();
+    }
+
+    /** The course's exam record, or null if it was never taken. A copy: changing it changes nothing. */
+    public getExamRecord(course: DifficultyLevel): ExamRecord | null {
+        const record = this.progress.examResults?.[course];
+        return record ? { ...record, lastTaskIds: [...record.lastTaskIds] } : null;
+    }
+
+    public hasPassedExam(course: DifficultyLevel): boolean {
+        return this.progress.examResults?.[course]?.passed === true;
+    }
+
     /** True when nothing has been played yet, so signing in can adopt the cloud save silently. */
     public isUntouched(): boolean {
         return (
@@ -592,4 +690,40 @@ export class ProgressManager {
             !this.progress.gitGudActivated
         );
     }
+}
+
+function isExamRecord(value: unknown): value is ExamRecord {
+    if (!value || typeof value !== "object") return false;
+    const record = value as Partial<ExamRecord>;
+    return (
+        typeof record.passed === "boolean" &&
+        typeof record.bestSolved === "number" &&
+        typeof record.total === "number" &&
+        typeof record.attempts === "number" &&
+        Array.isArray(record.lastTaskIds)
+    );
+}
+
+/**
+ * Two copies of a course's exam record combined: a pass, its first date, the best score and the
+ * fastest pass only ever improve; the last attempt is taken from the copy that has seen more of them.
+ */
+export function mergeExamRecords(mine: ExamRecord | undefined, theirs: ExamRecord): ExamRecord {
+    if (!mine) return { ...theirs, lastTaskIds: [...theirs.lastTaskIds] };
+    const latest = theirs.attempts > mine.attempts ? theirs : mine;
+    const passedAt = [mine.passedAt, theirs.passedAt].filter((date): date is string => Boolean(date)).sort()[0];
+    const passTimes = [mine.bestPassDurationMs, theirs.bestPassDurationMs].filter(
+        (ms): ms is number => typeof ms === "number",
+    );
+    return {
+        passed: mine.passed || theirs.passed,
+        passedAt: passedAt ?? null,
+        bestSolved: Math.max(mine.bestSolved, theirs.bestSolved),
+        total: latest.total,
+        bestPassDurationMs: passTimes.length > 0 ? Math.min(...passTimes) : null,
+        attempts: Math.max(mine.attempts, theirs.attempts),
+        lastTaskIds: [...latest.lastTaskIds],
+        lastSolved: latest.lastSolved,
+        lastPassed: latest.lastPassed,
+    };
 }

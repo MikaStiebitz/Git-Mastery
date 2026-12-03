@@ -156,9 +156,24 @@ export class DiffCommand implements Command {
             paths = paths.filter(p => selected.has(p));
         }
 
+        const stat = repo.treeStat(oldTree, newTree);
+        stat.files = stat.files.filter(f => paths.includes(f.path));
+
+        // --diff-filter: upper-case letters pick statuses, lower-case ones leave them out, in every
+        // output format. `U` is how a conflict is listed, so `--name-only --diff-filter=U` prints just
+        // the conflicted paths.
+        const filter = diffFilter(args.flags["diff-filter"]);
+        if (typeof filter === "string") return [filter];
+        const statusOf = new Map(
+            nameStatusLines(stat, oldTree, newTree).map(line => [line.split("\t").pop()!, line[0]!]),
+        );
+        for (const from of exactRenames(oldTree, newTree, paths).values()) statusOf.set(from, "R");
+        paths = paths.filter(p => filter(statusOf.get(p) ?? "M"));
+        stat.files = stat.files.filter(f => paths.includes(f.path));
+
         // Paths with a conflict get their own entries (working tree and index diffs only).
         const conflicted = new Set(
-            revs.length === 0
+            revs.length === 0 && filter("U")
                 ? pathArgs.length === 0
                     ? repo.getUnmergedPaths()
                     : pathArgs.flatMap(spec => matchPathspec(context, spec, repo.getUnmergedPaths()))
@@ -167,9 +182,6 @@ export class DiffCommand implements Command {
         const allPaths = [...new Set([...paths, ...conflicted])].sort();
         const quiet =
             args.flags.s !== undefined || args.flags.quiet !== undefined || args.flags["no-patch"] !== undefined;
-
-        const stat = repo.treeStat(oldTree, newTree);
-        stat.files = stat.files.filter(f => paths.includes(f.path));
 
         const output: string[] = [];
         if (args.flags["name-only"] !== undefined) {
@@ -219,7 +231,9 @@ export class DiffCommand implements Command {
 
         // Real Git prints nothing when there is nothing to compare, and that is kept — but silence
         // is indistinguishable from a broken command when you are learning, so a hint explains why.
-        if (output.length === 0 && !quiet && revs.length === 0 && pathArgs.length === 0) {
+        // A filter that left nothing out is an answer in itself, not something to explain.
+        const filtered = args.flags["diff-filter"] !== undefined;
+        if (output.length === 0 && !quiet && !filtered && revs.length === 0 && pathArgs.length === 0) {
             return this.explainEmptyDiff(repo, staged);
         }
         return output;
@@ -266,4 +280,21 @@ function sectionOf(patch: string[], path: string): string[] {
     let end = start + 1;
     while (end < patch.length && !patch[end]!.startsWith("diff --git ")) end++;
     return patch.slice(start, end);
+}
+
+/** The status letters `--diff-filter` knows, plus `*` (all-or-none). */
+const DIFF_FILTER_CLASSES = new Set([..."ACDMRTUXB*"]);
+
+/**
+ * Git's `--diff-filter`: a status letter is kept when it is listed in upper case, or when only
+ * lower-case letters are given and it is not one of them. Without the flag every status is kept.
+ * Returns Git's error line for a letter it does not know.
+ */
+function diffFilter(spec: string | boolean | undefined): ((status: string) => boolean) | string {
+    if (typeof spec !== "string" || spec === "") return () => true;
+    const unknown = [...spec].find(c => !DIFF_FILTER_CLASSES.has(c.toUpperCase()));
+    if (unknown !== undefined) return `error: unknown change class '${unknown}' in --diff-filter=${spec}`;
+    const include = new Set([...spec].filter(c => c >= "A" && c <= "Z"));
+    const exclude = new Set([...spec].filter(c => c >= "a" && c <= "z").map(c => c.toUpperCase()));
+    return status => !exclude.has(status) && (include.size === 0 || include.has(status));
 }
