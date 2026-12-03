@@ -12,6 +12,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "~/components/ui/accordion";
 import { TerminalSkeleton } from "~/components/ui/TerminalSkeleton";
 import { FileEditor } from "~/components/FileEditor";
+import { PatchDialog } from "~/components/PatchDialog";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -598,7 +599,10 @@ export default function Playground() {
                     onClose={() => setIsFileEditorOpen(false)}
                     fileName={currentFile.name}
                     initialContent={currentFile.content}
+                    mergetool={currentFile.mergetool}
                 />
+
+                <PatchDialog />
             </div>
         </PageLayout>
     );

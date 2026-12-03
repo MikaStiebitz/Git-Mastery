@@ -197,6 +197,8 @@ export class GitRepository {
     private editorRequest: { path: string; followUp: string } | null = null;
     /** A `git add -p` (or reset/restore -p) waiting for the hunk picker to answer it. */
     private patchSession: PatchSession | null = null;
+    /** The unmerged paths `git mergetool` still has to walk through, the current one first. */
+    private mergetoolQueue: string[] | null = null;
 
     constructor(fileSystem: FileSystem) {
         this.fileSystem = fileSystem;
@@ -269,6 +271,7 @@ export class GitRepository {
         this.setupMode = false;
         this.editorRequest = null;
         this.patchSession = null;
+        this.mergetoolQueue = null;
     }
 
     /** Clear history but stay initialized in place. */
@@ -3543,5 +3546,18 @@ export class GitRepository {
             }
         }
         return { transcript, applied: results.length > 0 };
+    }
+
+    // =================================================================================================
+    // git mergetool
+    // =================================================================================================
+
+    /** Start (or replace) a mergetool run over these paths. */
+    public setMergetoolQueue(paths: string[] | null): void {
+        this.mergetoolQueue = paths && paths.length > 0 ? [...paths] : null;
+    }
+
+    public getMergetoolQueue(): readonly string[] | null {
+        return this.mergetoolQueue;
     }
 }

@@ -12,6 +12,7 @@ import { BranchCommand } from "./git/BranchCommand";
 import { CheckoutCommand } from "./git/CheckoutCommand";
 import { SwitchCommand } from "./git/SwitchCommand";
 import { MergeCommand } from "./git/MergeCommand";
+import { MergetoolCommand } from "./git/MergetoolCommand";
 
 // Git File Operations
 import { MvCommand } from "./git/MvCommand";
@@ -72,6 +73,7 @@ registry.register(new BranchCommand());
 registry.register(new CheckoutCommand());
 registry.register(new SwitchCommand());
 registry.register(new MergeCommand());
+registry.register(new MergetoolCommand());
 
 // Register Git File Operations
 registry.register(new MvCommand());
