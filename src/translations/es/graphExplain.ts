@@ -1,9 +1,9 @@
 /**
- * Modo explicación del grafo vivo ("¿Qué pasó?"): una frase por cada tipo de paso.
+ * The living graph's explain mode ("What happened?"): one sentence per kind of step.
  *
- * Los `{marcadores}` se rellenan con tokens con estilo (un commit con su etiqueta `C4`, una rama como píldora, un
- * comando en monoespaciado), así que no se traducen. Las claves que terminan en `.one` / `.other` se eligen según
- * la cantidad (exactamente uno, cualquier otra); `.none` es el caso cero, donde la frase suena distinta.
+ * `{placeholders}` are filled with styled tokens (a commit as its `C4` label, a branch as a pill, a
+ * command in mono), so they stay untranslated. Keys ending in `.one` / `.other` are picked by count
+ * (exactly one, anything else); `.none` is the zero case where it reads differently.
  */
 const graphExplain = {
     "graph.explain.failed": "{command} no se completó, así que no cambió nada. La terminal te dice por qué.",
@@ -13,7 +13,7 @@ const graphExplain = {
     "graph.explain.clone.other":
         "Clonaste el repositorio con todos sus {count} commits: trabajas en {branch}, y {remote} recuerda en qué punto está el remoto.",
 
-    // Conflictos: Git se detuvo y te espera.
+    // Conflicts: Git stopped and waits for you.
     "graph.explain.conflict.merge.one":
         "Conflicto de fusión en {file}: Git pausó la fusión. Corrige el archivo, prepáralo y termina con {command}.",
     "graph.explain.conflict.merge.other":
@@ -39,7 +39,7 @@ const graphExplain = {
     "graph.explain.conflict.other":
         "Conflictos en {count} archivos: corrígelos y luego prepáralos para marcar los conflictos como resueltos.",
 
-    // Operaciones que empezaron o terminaron.
+    // Operations that started or ended.
     "graph.explain.rebaseTodo":
         "Rebase interactivo iniciado: en la lista de tareas, elige pick, reword, edit, squash, fixup o drop para cada commit y luego guarda.",
     "graph.explain.abort.merge": "Fusión abortada: {branch} y tus archivos vuelven a estar como antes de la fusión.",
@@ -57,7 +57,7 @@ const graphExplain = {
     "graph.explain.other.bisectStart":
         "Bisect iniciado: marca un commit bueno y uno malo, y Git hará checkout de los commits intermedios para que los pruebes.",
 
-    // Commits nuevos.
+    // New commits.
     "graph.explain.initialCommit":
         "Tu primer commit {commit}: la rama {branch} ya existe y apunta a él, y HEAD está en {branch}.",
     "graph.explain.commit.one":
@@ -86,14 +86,20 @@ const graphExplain = {
         "Cherry-pick de {count} commits a {branch}: cada uno es una copia con los mismos cambios, pero con un ID nuevo.",
     "graph.explain.cherryPick.unknown":
         "Cherry-pick hecho: {commit} en {branch} trae los cambios elegidos como un commit nuevo con un ID nuevo.",
+    "graph.explain.cherryPick.empty":
+        "El cherry-pick se detuvo: {branch} ya tiene estos cambios, así que la copia estaría vacía. Omítela con {first} o consérvala de todos modos con {second}.",
     "graph.explain.revert.one":
         "Revert de {source}: el nuevo commit {commit} deshace sus cambios. El historial sigue intacto, no se borró nada.",
     "graph.explain.revert.other":
         "{count} commits nuevos en {branch} deshacen cambios anteriores. El historial sigue intacto, no se borró nada.",
     "graph.explain.revert.unknown":
         "El nuevo commit {commit} en {branch} deshace un commit anterior. El historial sigue intacto, no se borró nada.",
+    "graph.explain.revert.empty":
+        "El revert se detuvo: esos cambios ya están deshechos en {branch}, así que el commit nuevo estaría vacío. Omítelo con {first} o consérvalo de todos modos con {second}.",
+    "graph.explain.revert.pending":
+        "El revert está listo, pero sin commit: los cambios que deshacen el commit están preparados y {command} los guarda.",
 
-    // Mover la rama en la que estás.
+    // Moving the branch you are on.
     "graph.explain.fastForward":
         "Fast-forward: {branch} simplemente avanzó de {from} a {to}. No hizo falta ningún commit nuevo.",
     "graph.explain.rebase.one":
@@ -108,6 +114,8 @@ const graphExplain = {
         "Rebase hecho: no quedaban commits por reaplicar, así que {branch} ahora apunta directamente a {to}.",
     "graph.explain.rebase.paused":
         "El rebase se pausó en {commit} en un HEAD desacoplado: cambia lo que necesites y luego continúa con {command}.",
+    "graph.explain.rebase.unchanged":
+        "Rebase hecho: todos los commits quedaron exactamente como estaban, así que {branch} sigue apuntando a {commit} y el historial no cambió.",
     "graph.explain.reset.soft.none":
         "Reset soft: {branch} se movió de {from} a {to}. Los cambios intermedios están preparados, no se perdió ningún commit.",
     "graph.explain.reset.soft.one":
@@ -132,7 +140,7 @@ const graphExplain = {
     "graph.explain.reset.other":
         "{branch} se movió de {from} a {to} sin un commit nuevo. {count} commits ya son inalcanzables, pero el reflog aún los tiene.",
 
-    // Remotos.
+    // Remotes.
     "graph.explain.pull.unborn.one":
         "Pull de {count} commit: {branch} aún no existía, así que Git la creó en {to}, en el mismo punto que {remote}.",
     "graph.explain.pull.unborn.other":
@@ -167,7 +175,7 @@ const graphExplain = {
     "graph.explain.other.remoteConfig":
         "Cambiaste la configuración de un remoto, así que Git también actualizó sus ramas de seguimiento remoto. En el remoto en sí no cambió nada.",
 
-    // Ramas, HEAD y etiquetas.
+    // Branches, HEAD and tags.
     "graph.explain.createSwitch":
         "Nueva rama {branch} en {commit}, y ya estás en ella: solo es un nombre nuevo, no se copió ningún commit.",
     "graph.explain.branchCreate":
@@ -179,9 +187,17 @@ const graphExplain = {
     "graph.explain.switch.unborn": "HEAD ahora apunta a {branch}, que aún no tiene commits: tu próximo commit la crea.",
     "graph.explain.switch.forced":
         "Cambiaste a {branch} y la moviste de {from} a {to}: HEAD y tus archivos la siguieron.",
+    "graph.explain.switch.lost.one":
+        "Cambiaste a {branch} y dejaste atrás {commit}: ninguna rama lleva a él, así que ya es inalcanzable. El reflog aún lo tiene.",
+    "graph.explain.switch.lost.other":
+        "Cambiaste a {branch} y dejaste atrás {count} commits: ninguna rama lleva a ellos, así que ya son inalcanzables. El reflog aún los tiene.",
     "graph.explain.detach":
         "HEAD ahora está desacoplado en {commit}: estás en un commit, no en una rama, así que los commits nuevos no pertenecerían a ninguna rama.",
     "graph.explain.detach.move": "HEAD se movió de {from} a {to} y sigue desacoplado: ninguna rama se mueve con él.",
+    "graph.explain.detach.move.lost.one":
+        "HEAD se movió de {from} a {to} y dejó atrás {commit}: ninguna rama lleva a él, así que ya es inalcanzable. El reflog aún lo tiene.",
+    "graph.explain.detach.move.lost.other":
+        "HEAD se movió de {from} a {to} y dejó atrás {count} commits: ninguna rama lleva a ellos, así que ya son inalcanzables. El reflog aún los tiene.",
     "graph.explain.detach.bisect":
         "Bisect hizo checkout de {commit} por ti: pruébalo y luego márcalo con {first} o {second}.",
     "graph.explain.branchForce":
@@ -210,7 +226,7 @@ const graphExplain = {
     "graph.explain.tagDelete.lost.other":
         "Etiqueta {tag} eliminada: nada más lleva a sus {count} commits, así que ahora son inalcanzables.",
 
-    // El stash.
+    // The stash.
     "graph.explain.stashPush":
         "Guardado en el stash: tus cambios sin confirmar quedan apartados y tus archivos vuelven a estar limpios. {command} los recupera.",
     "graph.explain.stashPop":
@@ -221,11 +237,15 @@ const graphExplain = {
     "graph.explain.stashDrop.other":
         "Se eliminaron {count} entradas del stash: los cambios que contenían se perdieron.",
 
-    // El área de preparación y el directorio de trabajo.
+    // The staging area and the working tree.
     "graph.explain.stage.one":
         "{file} ya está preparado: entrará en tu próximo commit. El historial aún no ha cambiado.",
     "graph.explain.stage.other":
         "{count} archivos ya están preparados: entrarán en tu próximo commit. El historial aún no ha cambiado.",
+    "graph.explain.stage.removed.one":
+        "La eliminación de {file} está preparada: tu próximo commit ya no contendrá el archivo, pero los commits anteriores sí.",
+    "graph.explain.stage.removed.other":
+        "La eliminación de {count} archivos está preparada: tu próximo commit ya no los contendrá, pero los commits anteriores sí.",
     "graph.explain.unstage.one":
         "{file} ya no está preparado: tus cambios siguen en el archivo, solo que no entrarán en el próximo commit.",
     "graph.explain.unstage.other":
@@ -243,9 +263,9 @@ const graphExplain = {
     "graph.explain.worktree.new.other":
         "Hay {count} archivos nuevos en tu directorio de trabajo: Git los ve, pero no les hace seguimiento hasta que los prepares.",
     "graph.explain.worktree.unchanged":
-        "{command} no cambió lo que Git ve: los mismos archivos cuentan como modificados que antes, y el historial sigue intacto.",
+        "{command} no cambió lo que Git ve: los mismos archivos que antes cuentan como modificados, y el historial sigue intacto.",
 
-    // Nada que ver, o nada para lo que tengamos una frase.
+    // Nothing to see, or nothing we have a sentence for.
     "graph.explain.readOnly": "{command} solo mira: te mostró algo y no cambió nada en el repositorio.",
     "graph.explain.readOnly.noop":
         "No cambió nada: {command} dejó los commits, las ramas y los archivos exactamente como estaban.",

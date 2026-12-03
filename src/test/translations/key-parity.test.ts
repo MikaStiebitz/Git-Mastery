@@ -9,6 +9,7 @@ import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
 import graphEn from "~/translations/en/graph";
 import graphExplainEn from "~/translations/en/graphExplain";
+import graphActionsEn from "~/translations/en/graphActions";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -19,6 +20,7 @@ import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
 import graphDe from "~/translations/de/graph";
 import graphExplainDe from "~/translations/de/graphExplain";
+import graphActionsDe from "~/translations/de/graphActions";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -29,6 +31,7 @@ import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
 import graphEs from "~/translations/es/graph";
 import graphExplainEs from "~/translations/es/graphExplain";
+import graphActionsEs from "~/translations/es/graphActions";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -39,6 +42,7 @@ import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
 import graphFa from "~/translations/fa/graph";
 import graphExplainFa from "~/translations/fa/graphExplain";
+import graphActionsFa from "~/translations/fa/graphActions";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -49,6 +53,7 @@ import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
 import graphHi from "~/translations/hi/graph";
 import graphExplainHi from "~/translations/hi/graphExplain";
+import graphActionsHi from "~/translations/hi/graphActions";
 
 import commonTr from "~/translations/tr/common";
 import levelsTr from "~/translations/tr/levels";
@@ -59,6 +64,7 @@ import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
 import graphTr from "~/translations/tr/graph";
 import graphExplainTr from "~/translations/tr/graphExplain";
+import graphActionsTr from "~/translations/tr/graphActions";
 
 type TranslationMap = Record<string, string>;
 
@@ -92,6 +98,14 @@ const files: Record<string, Record<string, TranslationMap>> = {
         fa: graphExplainFa,
         hi: graphExplainHi,
         tr: graphExplainTr,
+    },
+    graphActions: {
+        en: graphActionsEn,
+        de: graphActionsDe,
+        es: graphActionsEs,
+        fa: graphActionsFa,
+        hi: graphActionsHi,
+        tr: graphActionsTr,
     },
 };
 

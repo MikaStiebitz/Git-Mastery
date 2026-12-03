@@ -48,6 +48,7 @@ export function gestureFor(source: DragSource, target: DropKey, snapshot: RepoSn
     }
     const name = target.slice("branch:".length);
     if (source.type === "head") return { type: "moveHead", to: { kind: "branch", name } };
-    if (source.type === "branch") return source.name === name ? null : { type: "branchOntoBranch", source: source.name, target: name };
+    if (source.type === "branch")
+        return source.name === name ? null : { type: "branchOntoBranch", source: source.name, target: name };
     return name === current ? { type: "commitOntoHead", commit: source.id } : null;
 }

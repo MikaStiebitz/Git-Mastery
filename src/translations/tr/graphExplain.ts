@@ -1,9 +1,9 @@
 /**
- * Canlı grafiğin açıklama modu ("Ne oldu?"): her adım türü için bir cümle.
+ * The living graph's explain mode ("What happened?"): one sentence per kind of step.
  *
- * `{yer tutucular}` stilli öğelerle doldurulur (bir commit `C4` etiketiyle, bir branch hap biçiminde, bir
- * komut eş aralıklı yazıyla), bu yüzden çevrilmezler. `.one` / `.other` ile biten anahtarlar sayıya göre
- * seçilir (tam olarak bir, diğer her şey); `.none`, cümlenin farklı okunduğu sıfır durumudur.
+ * `{placeholders}` are filled with styled tokens (a commit as its `C4` label, a branch as a pill, a
+ * command in mono), so they stay untranslated. Keys ending in `.one` / `.other` are picked by count
+ * (exactly one, anything else); `.none` is the zero case where it reads differently.
  */
 const graphExplain = {
     "graph.explain.failed":
@@ -15,7 +15,7 @@ const graphExplain = {
     "graph.explain.clone.other":
         "Depoyu tüm {count} commit'iyle birlikte clone'ladın: {branch} üzerinde çalışıyorsun, {remote} ise uzak deponun nerede durduğunu hatırlıyor.",
 
-    // Çakışmalar: Git durdu ve seni bekliyor.
+    // Conflicts: Git stopped and waits for you.
     "graph.explain.conflict.merge.one":
         "{file} dosyasında merge çakışması: Git merge'ü duraklattı. Dosyayı düzelt, hazırla, sonra {command} ile bitir.",
     "graph.explain.conflict.merge.other":
@@ -41,7 +41,7 @@ const graphExplain = {
     "graph.explain.conflict.other":
         "{count} dosyada çakışma var: onları düzelt, sonra çakışmaları çözüldü olarak işaretlemek için hazırla.",
 
-    // Başlayan ya da biten işlemler.
+    // Operations that started or ended.
     "graph.explain.rebaseTodo":
         "Etkileşimli rebase başladı: yapılacaklar listesinde her commit için pick, reword, edit, squash, fixup ya da drop seç, sonra kaydet.",
     "graph.explain.abort.merge": "Merge iptal edildi: {branch} ve dosyaların merge'den önceki hâllerine döndü.",
@@ -59,7 +59,7 @@ const graphExplain = {
     "graph.explain.other.bisectStart":
         "Bisect başladı: çalışan bir commit'i ve bozuk bir commit'i işaretle, Git de test etmen için aradaki commit'lere sırayla geçer.",
 
-    // Yeni commit'ler.
+    // New commits.
     "graph.explain.initialCommit":
         "İlk commit'in {commit}: {branch} branch'i artık var ve onu gösteriyor, HEAD de {branch} üzerinde.",
     "graph.explain.commit.one":
@@ -101,7 +101,7 @@ const graphExplain = {
     "graph.explain.revert.pending":
         "Revert hazır ama henüz commit'lenmedi: commit'i geri alan değişiklikler hazırlandı ve onları {command} ile kaydedersin.",
 
-    // Üzerinde bulunduğun branch'i taşımak.
+    // Moving the branch you are on.
     "graph.explain.fastForward":
         "Fast-forward: {branch} sadece {from} commit'inden {to} commit'ine ilerledi. Yeni bir commit gerekmedi.",
     "graph.explain.rebase.one":
@@ -143,7 +143,7 @@ const graphExplain = {
     "graph.explain.reset.other":
         "{branch}, yeni bir commit olmadan {from} commit'inden {to} commit'ine taşındı. {count} commit artık erişilemez, ama reflog onları hâlâ tutuyor.",
 
-    // Uzak depolar.
+    // Remotes.
     "graph.explain.pull.unborn.one":
         "{count} commit pull'landı: {branch} henüz yoktu, bu yüzden Git onu {remote} ile aynı olacak şekilde {to} üzerinde oluşturdu.",
     "graph.explain.pull.unborn.other":
@@ -179,7 +179,7 @@ const graphExplain = {
     "graph.explain.other.remoteConfig":
         "Bir uzak deponun ayarlarını değiştirdin, bu yüzden Git onun uzak izleme branch'lerini de güncelledi. Uzak deponun kendisinde hiçbir şey değişmedi.",
 
-    // Branch'ler, HEAD ve etiketler.
+    // Branches, HEAD and tags.
     "graph.explain.createSwitch":
         "{commit} üzerinde yeni branch {branch} oluştu ve artık onun üzerindesin: yalnızca yeni bir etiket, hiçbir commit kopyalanmadı.",
     "graph.explain.branchCreate":
@@ -224,14 +224,14 @@ const graphExplain = {
     "graph.explain.tagCreate":
         "{tag} etiketi artık {commit} commit'ini işaretliyor: bir branch'in aksine, commit'lediğinde yerinden oynamaz.",
     "graph.explain.tagCreate.moved":
-        "{tag} etiketi artık {from} yerine {to} commit'ini işaretliyor: etiketler normalde hiç taşınmaz, bu yüzden bunun zorlanması gerekti.",
+        "{tag} etiketi artık {from} yerine {to} commit'ini işaretliyor: etiketler normalde hiç taşınmaz, bu yüzden zorla taşınması gerekti.",
     "graph.explain.tagDelete": "{tag} etiketi silindi: {commit} commit'inin kendisine dokunulmadı.",
     "graph.explain.tagDelete.lost.one":
         "{tag} etiketi silindi: {commit} commit'ine giden tek yol oydu, bu yüzden o commit artık erişilemez.",
     "graph.explain.tagDelete.lost.other":
         "{tag} etiketi silindi: onun {count} commit'ine giden başka bir yol yok, bu yüzden artık erişilemezler.",
 
-    // Stash.
+    // The stash.
     "graph.explain.stashPush":
         "Stash'lendi: commit'lenmemiş değişikliklerin kenara kondu ve dosyaların yeniden temiz. {command} onları geri getirir.",
     "graph.explain.stashPop": "Stash'lediğin değişiklikler dosyalarına geri döndü ve stash kaydı silindi.",
@@ -240,7 +240,7 @@ const graphExplain = {
     "graph.explain.stashDrop.one": "Bir stash kaydı silindi: içindeki değişiklikler gitti.",
     "graph.explain.stashDrop.other": "{count} stash kaydı silindi: içlerindeki değişiklikler gitti.",
 
-    // Hazırlık alanı ve çalışma dizini.
+    // The staging area and the working tree.
     "graph.explain.stage.one": "{file} dosyası artık hazırlandı: sonraki commit'ine girecek. Geçmiş henüz değişmedi.",
     "graph.explain.stage.other":
         "{count} dosya artık hazırlandı: hepsi sonraki commit'ine girecek. Geçmiş henüz değişmedi.",
@@ -267,7 +267,7 @@ const graphExplain = {
     "graph.explain.worktree.unchanged":
         "{command} komutu Git'in gördüğünü değiştirmedi: değişmiş sayılan dosyalar öncekiyle aynı ve geçmişe dokunulmadı.",
 
-    // Görülecek bir şey yok ya da bunun için bir cümlemiz yok.
+    // Nothing to see, or nothing we have a sentence for.
     "graph.explain.readOnly":
         "{command} komutu yalnızca bakar: sana bir şey gösterdi ve depoda hiçbir şeyi değiştirmedi.",
     "graph.explain.readOnly.noop":

@@ -83,6 +83,30 @@ const graph = {
         "کادر پیام را باز می‌کند، سپس اولین کامیت شما را ذخیره می‌کند. شاخهٔ {branch} از همان‌جا شروع می‌شود.",
     "graph.work.commit.hintDetached":
         "کادر پیام را باز می‌کند، سپس کامیت تازه‌ای پس از HEAD ذخیره می‌کند. هیچ شاخه‌ای همراه آن جلو نمی‌رود: HEAD جدا از شاخه است.",
+    "graph.work.commit.hintMerge":
+        "کادر پیام را باز می‌کند و ادغام را تمام می‌کند: یک کامیت ادغام با دو والد روی {branch} قرار می‌گیرد.",
+    "graph.work.addPatch.label": "استیج کردن بخش‌هایی از یک فایل",
+    "graph.work.addPatch.hint":
+        "انتخاب‌گر تکه‌ها را باز می‌کند: تکه به تکه انتخاب کنید کدام ویرایش‌ها در کامیت بعدی قرار بگیرند.",
+    "graph.work.mergetool.label": "حل کردن تعارض‌ها",
+    "graph.work.mergetool.hint":
+        "ویرایشگر تعارض را برای هر فایل دارای تعارض باز می‌کند. با ذخیرهٔ هر فایل، آن فایل حل‌شده علامت می‌خورد و استیج می‌شود.",
+    "graph.work.continueRebase.label": "ادامهٔ ریبیس",
+    "graph.work.continueRebase.hint":
+        "کامیت حل‌شده را ذخیره می‌کند و کامیت بعدی را دوباره اعمال می‌کند. اگر تعارض دیگری پیش بیاید، Git دوباره متوقف می‌شود.",
+    "graph.work.continueCherryPick.label": "تمام کردن cherry-pick",
+    "graph.work.continueCherryPick.hint": "کامیت کپی‌شده را همراه با حل تعارض شما روی {branch} ذخیره می‌کند.",
+    "graph.work.continueRevert.label": "تمام کردن revert",
+    "graph.work.continueRevert.hint": "کامیت خنثی‌کننده را همراه با حل تعارض شما روی {branch} ذخیره می‌کند.",
+    "graph.work.abortMerge.label": "لغو ادغام",
+    "graph.work.abortMerge.hint":
+        "ادغام را متوقف می‌کند و شاخه، ناحیهٔ استیجینگ و فایل‌های شما را به همان حالت قبل برمی‌گرداند.",
+    "graph.work.abortRebase.label": "لغو ریبیس",
+    "graph.work.abortRebase.hint": "ریبیس را متوقف می‌کند: شاخه به همان جایی برمی‌گردد که پیش از شروع ریبیس بود.",
+    "graph.work.abortCherryPick.label": "لغو cherry-pick",
+    "graph.work.abortCherryPick.hint": "کپی کردن کامیت را متوقف می‌کند و همه چیز را به حالت قبل برمی‌گرداند.",
+    "graph.work.abortRevert.label": "لغو revert",
+    "graph.work.abortRevert.hint": "عملیات revert را متوقف می‌کند و همه چیز را به حالت قبل برمی‌گرداند.",
     "graph.work.diff.label": "نمایش تغییرات",
     "graph.work.diff.hint": "ویرایش‌هایی را که هنوز استیج نشده‌اند، خط به خط فهرست می‌کند.",
     "graph.work.diffStaged.label": "نمایش آنچه استیج شده",

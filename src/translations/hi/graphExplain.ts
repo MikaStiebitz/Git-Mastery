@@ -1,9 +1,9 @@
 /**
- * जीवंत ग्राफ़ का एक्सप्लेन मोड ("क्या हुआ?"): हर तरह के कदम के लिए एक वाक्य।
+ * The living graph's explain mode ("What happened?"): one sentence per kind of step.
  *
- * `{placeholders}` स्टाइल वाले टोकन से भरे जाते हैं (commit अपने `C4` लेबल के रूप में, branch एक पिल के रूप में,
- * कमांड मोनो फ़ॉन्ट में), इसलिए इनका अनुवाद नहीं होता। `.one` / `.other` पर खत्म होने वाली keys गिनती से चुनी जाती हैं
- * (ठीक एक, बाकी कुछ भी); `.none` शून्य वाला मामला है, जहाँ वाक्य अलग तरह से पढ़ा जाता है।
+ * `{placeholders}` are filled with styled tokens (a commit as its `C4` label, a branch as a pill, a
+ * command in mono), so they stay untranslated. Keys ending in `.one` / `.other` are picked by count
+ * (exactly one, anything else); `.none` is the zero case where it reads differently.
  */
 const graphExplain = {
     "graph.explain.failed": "{command} से काम नहीं बना, इसलिए कुछ नहीं बदला। टर्मिनल बताता है कि क्यों।",
@@ -14,7 +14,7 @@ const graphExplain = {
     "graph.explain.clone.other":
         "आपने रिपॉज़िटरी को उसके सभी {count} commits के साथ clone किया: आप {branch} पर काम करते हैं, और {remote} याद रखती है कि रिमोट कहाँ तक पहुँचा है।",
 
-    // टकराव: Git रुक गया है और आपका इंतज़ार कर रहा है।
+    // Conflicts: Git stopped and waits for you.
     "graph.explain.conflict.merge.one":
         "{file} में merge टकराव: Git ने merge रोक दिया है। फ़ाइल ठीक करें, उसे stage करें, फिर {command} से merge पूरा करें।",
     "graph.explain.conflict.merge.other":
@@ -36,27 +36,27 @@ const graphExplain = {
     "graph.explain.conflict.stash.other":
         "Stash लागू करते समय {count} फ़ाइलों में टकराव: उन्हें ठीक करें और stage करें। Stash एंट्री बची हुई है, इसलिए कुछ भी नहीं खोया।",
     "graph.explain.conflict.one":
-        "{file} में टकराव: फ़ाइल ठीक करें, फिर टकराव को सुलझा हुआ दिखाने के लिए उसे stage करें।",
+        "{file} में टकराव: फ़ाइल ठीक करें, फिर टकराव को सुलझा हुआ चिह्नित करने के लिए उसे stage करें।",
     "graph.explain.conflict.other":
-        "{count} फ़ाइलों में टकराव: उन्हें ठीक करें, फिर टकरावों को सुलझा हुआ दिखाने के लिए उन्हें stage करें।",
+        "{count} फ़ाइलों में टकराव: उन्हें ठीक करें, फिर टकरावों को सुलझा हुआ चिह्नित करने के लिए उन्हें stage करें।",
 
-    // ऑपरेशन जो शुरू हुए या खत्म हुए।
+    // Operations that started or ended.
     "graph.explain.rebaseTodo":
-        "Interactive rebase शुरू हुआ: todo सूची में हर commit के लिए pick, reword, edit, squash, fixup या drop चुनें, फिर सहेजें।",
+        "इंटरैक्टिव rebase शुरू हुआ: todo सूची में हर commit के लिए pick, reword, edit, squash, fixup या drop चुनें, फिर सहेजें।",
     "graph.explain.abort.merge": "Merge रद्द हुआ: {branch} और आपकी फ़ाइलें वैसी ही हैं जैसी merge से पहले थीं।",
     "graph.explain.abort.rebase": "Rebase रद्द हुआ: {branch} वापस {commit} पर है, जैसे rebase कभी हुआ ही नहीं।",
     "graph.explain.abort.cherryPick":
         "Cherry-pick रद्द हुआ: {branch} वापस {commit} पर है, जैसे आपने इसे कभी शुरू ही नहीं किया।",
     "graph.explain.abort.revert": "Revert रद्द हुआ: {branch} वापस {commit} पर है, जैसे आपने इसे कभी शुरू ही नहीं किया।",
-    "graph.explain.abort.bisect": "Bisect खत्म हुआ: HEAD वापस {commit} पर है, ठीक वहीं जहाँ से आपने शुरू किया था।",
+    "graph.explain.abort.bisect": "Bisect ख़त्म हुआ: HEAD वापस {commit} पर है, ठीक वहीं जहाँ से आपने शुरू किया था।",
     "graph.explain.abort.quit":
         "Git ने अधूरा ऑपरेशन भुला दिया, लेकिन HEAD, आपकी branches और आपकी फ़ाइलों को ठीक वहीं छोड़ दिया जहाँ वे हैं।",
     "graph.explain.abort.skip":
         "वह commit छोड़ दिया गया: Git ने उसके बदलाव शामिल नहीं किए और काम पूरा किया, बाकी सब वैसा ही है।",
     "graph.explain.other.bisectStart":
-        "Bisect शुरू हुआ: एक सही और एक खराब commit बताएँ, फिर Git बीच के commits को टेस्ट करने के लिए आपके लिए checkout करता है।",
+        "Bisect शुरू हुआ: एक सही और एक खराब commit मार्क करें, फिर Git बीच के commits checkout करता है ताकि आप उन्हें टेस्ट कर सकें।",
 
-    // नए commits।
+    // New commits.
     "graph.explain.initialCommit":
         "आपका पहला commit {commit}: branch {branch} अब बन गई है और उसकी ओर इशारा करती है, और HEAD {branch} पर है।",
     "graph.explain.commit.one": "{branch} पर नया commit {commit}: branch {from} से {to} पर आ गई, और HEAD भी साथ आया।",
@@ -83,14 +83,20 @@ const graphExplain = {
         "{count} commits {branch} पर cherry-pick हुए: हर एक कॉपी है, जिसमें वही बदलाव हैं पर ID नई है।",
     "graph.explain.cherryPick.unknown":
         "Cherry-pick पूरा हुआ: {branch} पर {commit} चुने गए बदलावों को नई ID वाले नए commit के रूप में ले आता है।",
+    "graph.explain.cherryPick.empty":
+        "Cherry-pick रुक गया: {branch} में ये बदलाव पहले से हैं, इसलिए कॉपी खाली होगी। {first} से इसे छोड़ें, या {second} से इसे फिर भी रखें।",
     "graph.explain.revert.one":
         "{source} revert हुआ: नया commit {commit} उसके बदलावों को उलट देता है। इतिहास जस का तस रहता है, कुछ भी डिलीट नहीं हुआ।",
     "graph.explain.revert.other":
         "{branch} पर {count} नए commits पहले के बदलावों को उलट देते हैं। इतिहास जस का तस रहता है, कुछ भी डिलीट नहीं हुआ।",
     "graph.explain.revert.unknown":
         "{branch} पर नया commit {commit} पहले के एक commit को उलट देता है। इतिहास जस का तस रहता है, कुछ भी डिलीट नहीं हुआ।",
+    "graph.explain.revert.empty":
+        "Revert रुक गया: {branch} पर वे बदलाव पहले ही उलटे जा चुके हैं, इसलिए नया commit खाली होगा। {first} से इसे छोड़ें, या {second} से इसे फिर भी रखें।",
+    "graph.explain.revert.pending":
+        "Revert तैयार है, पर अभी commit नहीं हुआ: commit को उलटने वाले बदलाव staged हैं, और {command} उन्हें एक commit के रूप में सहेजेगा।",
 
-    // जिस branch पर आप हैं, उसका खिसकना।
+    // Moving the branch you are on.
     "graph.explain.fastForward":
         "Fast-forward: {branch} बस {from} से आगे बढ़कर {to} पर आ गई। किसी नए commit की ज़रूरत नहीं पड़ी।",
     "graph.explain.rebase.one":
@@ -131,7 +137,7 @@ const graphExplain = {
     "graph.explain.reset.other":
         "{branch} बिना नए commit के {from} से {to} पर चली गई। {count} commits अब पहुँच से बाहर हैं, पर reflog में वे अब भी हैं।",
 
-    // रिमोट।
+    // Remotes.
     "graph.explain.pull.unborn.one":
         "{count} commit pull हुआ: {branch} अभी मौजूद नहीं थी, इसलिए Git ने उसे {remote} के मुताबिक {to} पर बनाया।",
     "graph.explain.pull.unborn.other":
@@ -166,7 +172,7 @@ const graphExplain = {
     "graph.explain.other.remoteConfig":
         "आपने एक रिमोट की सेटिंग्स बदलीं, इसलिए Git ने उसकी रिमोट-ट्रैकिंग branches भी अपडेट कर दीं। रिमोट पर खुद कुछ नहीं बदला।",
 
-    // Branches, HEAD और टैग।
+    // Branches, HEAD and tags.
     "graph.explain.createSwitch":
         "{commit} पर नई branch {branch}, और आप उसी पर हैं: बस एक नया लेबल, कोई commit कॉपी नहीं हुआ।",
     "graph.explain.branchCreate":
@@ -217,7 +223,7 @@ const graphExplain = {
     "graph.explain.tagDelete.lost.other":
         "टैग {tag} डिलीट हुआ: उसके {count} commits तक और कुछ नहीं ले जाता, इसलिए वे अब पहुँच से बाहर हैं।",
 
-    // Stash।
+    // The stash.
     "graph.explain.stashPush":
         "Stash हुआ: आपके बिना commit किए बदलाव अलग रख दिए गए और आपकी फ़ाइलें फिर से साफ़ हैं। {command} से वे वापस आ जाते हैं।",
     "graph.explain.stashPop": "Stash किए गए आपके बदलाव फ़ाइलों में वापस आ गए, और उनकी stash एंट्री हट गई।",
@@ -226,7 +232,7 @@ const graphExplain = {
     "graph.explain.stashDrop.one": "एक stash एंट्री डिलीट हुई: उसके बदलाव चले गए।",
     "graph.explain.stashDrop.other": "{count} stash एंट्रियाँ डिलीट हुईं: उनके बदलाव चले गए।",
 
-    // स्टेजिंग एरिया और वर्किंग ट्री।
+    // The staging area and the working tree.
     "graph.explain.stage.one": "{file} अब staged है: यह आपके अगले commit में जाएगी। इतिहास अभी नहीं बदला।",
     "graph.explain.stage.other": "{count} फ़ाइलें अब staged हैं: ये आपके अगले commit में जाएँगी। इतिहास अभी नहीं बदला।",
     "graph.explain.stage.removed.one":
@@ -238,9 +244,9 @@ const graphExplain = {
     "graph.explain.unstage.other":
         "{count} फ़ाइलें अब staged नहीं हैं: आपके बदलाव फ़ाइलों में अब भी हैं, बस अगले commit में नहीं जाएँगे।",
     "graph.explain.discard.one":
-        "{file} में आपके बदलाव मिटा दिए गए: वह अपने आख़िरी staged या commit किए गए वर्शन पर वापस है। इसे undo नहीं किया जा सकता।",
+        "{file} में आपके बदलाव मिटा दिए गए: वह अपने आख़िरी staged या commit किए गए वर्शन पर वापस है। ये बदलाव वापस नहीं आ सकते।",
     "graph.explain.discard.other":
-        "{count} फ़ाइलों में आपके बदलाव मिटा दिए गए: वे अपने आख़िरी staged या commit किए गए वर्शन पर वापस हैं। इसे undo नहीं किया जा सकता।",
+        "{count} फ़ाइलों में आपके बदलाव मिटा दिए गए: वे अपने आख़िरी staged या commit किए गए वर्शन पर वापस हैं। ये बदलाव वापस नहीं आ सकते।",
     "graph.explain.worktree.one":
         "आपके वर्किंग ट्री में {file} बदली: Git इसे देखता है, पर अभी कुछ भी staged या commit नहीं हुआ।",
     "graph.explain.worktree.other":
@@ -252,7 +258,7 @@ const graphExplain = {
     "graph.explain.worktree.unchanged":
         "{command} से Git को दिखने वाली चीज़ें नहीं बदलीं: पहले जैसी ही फ़ाइलें बदली हुई गिनी जाती हैं, और इतिहास जस का तस है।",
 
-    // देखने को कुछ नहीं, या ऐसा कुछ जिसके लिए हमारे पास कोई वाक्य नहीं।
+    // Nothing to see, or nothing we have a sentence for.
     "graph.explain.readOnly": "{command} सिर्फ़ देखने के लिए है: इससे आपको कुछ दिखा, पर रिपॉज़िटरी में कुछ नहीं बदला।",
     "graph.explain.readOnly.noop":
         "कुछ नहीं बदला: {command} के बाद commits, branches और फ़ाइलें ठीक वैसी ही हैं जैसी पहले थीं।",

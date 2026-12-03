@@ -9,13 +9,13 @@ const graph = {
     "graph.panel.before": "पहले",
     "graph.panel.after": "बाद में",
     "graph.panel.viewLabel": "कमांड से पहले या बाद का ग्राफ़ दिखाएँ",
-    "graph.panel.replay": "बदलाव फिर से चलाएँ",
+    "graph.panel.replay": "बदलाव फिर से दिखाएँ",
     "graph.panel.changes": "क्या बदला",
     "graph.panel.moreChanges": "सभी बदलाव दिखाएँ",
-    "graph.panel.toggle": "एक्सप्लेन मोड",
+    "graph.panel.toggle": "समझाने वाला मोड",
 
     // Change chips
-    "graph.chip.copyOf": "इसकी कॉपी:",
+    "graph.chip.copyOf": "कॉपी, मूल:",
     "graph.chip.unreachable": "पहुँच से बाहर",
     "graph.chip.staged": "staged",
     "graph.chip.unstaged": "unstaged",
@@ -33,7 +33,7 @@ const graph = {
     "graph.canvas.branch": "Branch {name}, {commit} पर",
     "graph.canvas.tag": "टैग {name}, {commit} पर",
     "graph.canvas.remote": "रिमोट branch {name}, {commit} पर",
-    "graph.canvas.wasHere": "{name} पहले यहाँ था",
+    "graph.canvas.wasHere": "{name} की पिछली जगह",
     "graph.canvas.copyOf": "{label} की कॉपी",
     "graph.canvas.new": "नया",
 
@@ -83,6 +83,30 @@ const graph = {
         "मैसेज बॉक्स खोलता है, फिर आपका सबसे पहला commit सहेजता है। Branch {branch} वहीं से शुरू होती है।",
     "graph.work.commit.hintDetached":
         "मैसेज बॉक्स खोलता है, फिर HEAD के बाद एक नया commit सहेजता है। कोई branch साथ नहीं बढ़ती: HEAD detached है।",
+    "graph.work.commit.hintMerge":
+        "मैसेज बॉक्स खोलता है और merge पूरा करता है: दो पैरेंट वाला एक merge commit {branch} पर आ जाता है।",
+    "graph.work.addPatch.label": "फ़ाइल के कुछ हिस्से stage करें",
+    "graph.work.addPatch.hint": "हंक पिकर खोलता है: हिस्सा दर हिस्सा चुनें कि कौन-से बदलाव अगले commit में जाएँ।",
+    "graph.work.mergetool.label": "टकराव सुलझाएँ",
+    "graph.work.mergetool.hint":
+        "टकराव वाली हर फ़ाइल के लिए टकराव एडिटर खोलता है। फ़ाइल सहेजने पर वह सुलझी हुई मानी जाती है और stage हो जाती है।",
+    "graph.work.continueRebase.label": "Rebase जारी रखें",
+    "graph.work.continueRebase.hint":
+        "सुलझाया हुआ commit सहेजता है और अगला commit दोबारा लगाता है। अगर फिर कोई टकराव आया, तो Git फिर से रुक जाएगा।",
+    "graph.work.continueCherryPick.label": "Cherry-pick पूरा करें",
+    "graph.work.continueCherryPick.hint": "कॉपी किए गए commit को आपके सुलझाए हुए बदलावों के साथ {branch} पर सहेजता है।",
+    "graph.work.continueRevert.label": "Revert पूरा करें",
+    "graph.work.continueRevert.hint":
+        "बदलाव उलटने वाले commit को आपके सुलझाए हुए बदलावों के साथ {branch} पर सहेजता है।",
+    "graph.work.abortMerge.label": "Merge रद्द करें",
+    "graph.work.abortMerge.hint":
+        "Merge रोक देता है और branch, स्टेजिंग एरिया और आपकी फ़ाइलों को पहले जैसा कर देता है।",
+    "graph.work.abortRebase.label": "Rebase रद्द करें",
+    "graph.work.abortRebase.hint": "Rebase रोक देता है: branch वहीं लौट जाती है जहाँ वह rebase शुरू होने से पहले थी।",
+    "graph.work.abortCherryPick.label": "Cherry-pick रद्द करें",
+    "graph.work.abortCherryPick.hint": "Commit की कॉपी बनाना रोक देता है और सब कुछ पहले जैसा कर देता है।",
+    "graph.work.abortRevert.label": "Revert रद्द करें",
+    "graph.work.abortRevert.hint": "Revert रोक देता है और सब कुछ पहले जैसा कर देता है।",
     "graph.work.diff.label": "देखें कि क्या बदला",
     "graph.work.diff.hint": "वे बदलाव लाइन दर लाइन दिखाता है जो अभी staged नहीं हैं।",
     "graph.work.diffStaged.label": "देखें कि क्या staged है",

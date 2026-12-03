@@ -29,6 +29,7 @@ import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
 import graphFa from "./fa/graph";
 import graphExplainFa from "./fa/graphExplain";
+import graphActionsFa from "./fa/graphActions";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -39,6 +40,7 @@ import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
 import graphHi from "./hi/graph";
 import graphExplainHi from "./hi/graphExplain";
+import graphActionsHi from "./hi/graphActions";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -49,6 +51,7 @@ import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
 import graphTr from "./tr/graph";
 import graphExplainTr from "./tr/graphExplain";
+import graphActionsTr from "./tr/graphActions";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -59,6 +62,7 @@ import installationEs from "./es/installation";
 import faqEs from "./es/faq";
 import graphEs from "./es/graph";
 import graphExplainEs from "./es/graphExplain";
+import graphActionsEs from "./es/graphActions";
 
 export const translations = {
     en: {
@@ -95,6 +99,7 @@ export const translations = {
         ...faqFa,
         ...graphFa,
         ...graphExplainFa,
+        ...graphActionsFa,
     },
     hi: {
         ...commonHi,
@@ -106,6 +111,7 @@ export const translations = {
         ...faqHi,
         ...graphHi,
         ...graphExplainHi,
+        ...graphActionsHi,
     },
     tr: {
         ...commonTr,
@@ -117,6 +123,7 @@ export const translations = {
         ...faqTr,
         ...graphTr,
         ...graphExplainTr,
+        ...graphActionsTr,
     },
     es: {
         ...commonEs,
@@ -128,5 +135,6 @@ export const translations = {
         ...faqEs,
         ...graphEs,
         ...graphExplainEs,
+        ...graphActionsEs,
     },
 };

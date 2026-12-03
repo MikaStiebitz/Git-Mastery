@@ -1,7 +1,7 @@
-// Canlı commit grafiği: açıklama kartı, grafik etiketleri, eylem menüsü ve sürükle bırak.
-// Bir komutu açıklayan cümleler graphExplain.ts içinde, eylem etiketleri graphActions.ts içinde.
+// The living commit graph: explain card, canvas labels, action sheet and drag and drop.
+// Sentences that explain a command live in graphExplain.ts, action labels in graphActions.ts.
 const graph = {
-    // Açıklama kartı
+    // Explain card
     "graph.panel.title": "Ne oldu?",
     "graph.panel.empty":
         "Bir komut çalıştır ya da HEAD'i veya bir branch etiketini bir commit'in üzerine sürükle. Grafik neyin değiştiğini ve nedenini gösterir.",
@@ -14,7 +14,7 @@ const graph = {
     "graph.panel.moreChanges": "Tüm değişiklikleri göster",
     "graph.panel.toggle": "Açıklama modu",
 
-    // Değişiklik etiketleri
+    // Change chips
     "graph.chip.copyOf": "şunun kopyası:",
     "graph.chip.unreachable": "erişilemez",
     "graph.chip.staged": "hazırlanan",
@@ -24,7 +24,7 @@ const graph = {
     "graph.chip.stash": "stash",
     "graph.chip.conflict": "çakışma",
 
-    // Grafik (ekran okuyucu adları)
+    // Canvas (screen reader names)
     "graph.canvas.label": "Commit grafiği",
     "graph.canvas.commit": "Commit {label}, {sha}: {message}",
     "graph.canvas.ghostCommit": "Erişilemez commit {label}, {sha}: {message}",
@@ -37,7 +37,7 @@ const graph = {
     "graph.canvas.copyOf": "{label} kopyası",
     "graph.canvas.new": "yeni",
 
-    // HEAD'in üstündeki çalışma dizini düğümü: bir şey hazırlandığında sonraki commit
+    // The working directory node above HEAD: the next commit once something is staged
     "graph.draft.title": "Sonraki commit",
     "graph.draft.detail.one": "1 dosya hazırlandı",
     "graph.draft.detail.other": "{count} dosya hazırlandı",
@@ -55,7 +55,7 @@ const graph = {
     "graph.work.state.new": "yeni",
     "graph.work.state.conflict": "çakışma",
 
-    // Çalışma dizininin, HEAD'in ve boş grafiğin sunduğu eylemler (workActions.ts)
+    // What the working directory, HEAD and the empty graph offer (workActions.ts)
     "graph.work.init.label": "Burada bir depo oluştur",
     "graph.work.init.hint": "Bu klasörü bir Git deposuna dönüştürür. Geçmişi boş başlar ve ilk commit'i bekler.",
     "graph.work.clone.label": "Depoyu clone'la",
@@ -82,6 +82,30 @@ const graph = {
         "Mesaj kutusunu açar, ardından ilk commit'ini kaydeder. {branch} branch'i orada başlar.",
     "graph.work.commit.hintDetached":
         "Mesaj kutusunu açar, ardından HEAD'den sonra yeni bir commit kaydeder. Hiçbir branch ilerlemez: HEAD ayrık.",
+    "graph.work.commit.hintMerge":
+        "Mesaj kutusunu açar ve merge'ü tamamlar: {branch} üzerine iki ebeveynli bir merge commit'i gelir.",
+    "graph.work.addPatch.label": "Bir dosyanın parçalarını hazırla",
+    "graph.work.addPatch.hint":
+        "Parça seçiciyi açar: sonraki commit'e hangi düzenlemelerin gireceğini parça parça seç.",
+    "graph.work.mergetool.label": "Çakışmaları çöz",
+    "graph.work.mergetool.hint":
+        "Çakışması olan her dosyada çakışma düzenleyicisini açar. Kaydettiğin dosya çözüldü olarak işaretlenir ve hazırlanır.",
+    "graph.work.continueRebase.label": "Rebase'e devam et",
+    "graph.work.continueRebase.hint":
+        "Çözülen commit'i kaydeder ve sıradakini yeniden oynatır. Başka bir çakışma çıkarsa Git yine durur.",
+    "graph.work.continueCherryPick.label": "Cherry-pick'i tamamla",
+    "graph.work.continueCherryPick.hint": "Kopyalanan commit'i senin çözümünle birlikte {branch} üzerine kaydeder.",
+    "graph.work.continueRevert.label": "Revert'ü tamamla",
+    "graph.work.continueRevert.hint": "Geri alan commit'i senin çözümünle birlikte {branch} üzerine kaydeder.",
+    "graph.work.abortMerge.label": "Merge'ü iptal et",
+    "graph.work.abortMerge.hint":
+        "Merge'ü durdurur ve branch'i, hazırlık alanını ve dosyalarını eski hâllerine döndürür.",
+    "graph.work.abortRebase.label": "Rebase'i iptal et",
+    "graph.work.abortRebase.hint": "Rebase'i durdurur: branch, rebase başlamadan önce olduğu yere döner.",
+    "graph.work.abortCherryPick.label": "Cherry-pick'i iptal et",
+    "graph.work.abortCherryPick.hint": "Commit'in kopyalanmasını durdurur ve her şeyi eski hâline döndürür.",
+    "graph.work.abortRevert.label": "Revert'ü iptal et",
+    "graph.work.abortRevert.hint": "Revert'ü durdurur ve her şeyi eski hâline döndürür.",
     "graph.work.diff.label": "Neyin değiştiğini göster",
     "graph.work.diff.hint": "Henüz hazırlanmamış düzenlemeleri satır satır listeler.",
     "graph.work.diffStaged.label": "Neyin hazırlandığını göster",
@@ -93,7 +117,7 @@ const graph = {
         "{file} dosyasının son kaydedilen sürümünü geri getirir. Hazırlanmamış düzenlemeler kalıcı olarak kaybolur.",
     "graph.start.title": "Buradan dene",
 
-    // Eylem menüsü
+    // Action sheet
     "graph.menu.close": "Kapat",
     "graph.menu.empty": "Şu an burada yapılacak bir şey yok.",
     "graph.menu.confirm": "Çalıştırmak için tekrar bas",
@@ -117,13 +141,13 @@ const graph = {
     "graph.menu.headDetached": "{commit} üzerinde ayrık: commit'lediğinde hiçbir branch ilerlemez.",
     "graph.menu.dropHint": "Bırakınca ne olsun?",
 
-    // Sürükle bırak
+    // Drag and drop
     "graph.drag.hint": "Bir commit'in ya da branch'in üzerine bırak",
     "graph.drag.notHere": "Burada yapılacak bir şey yok",
     "graph.drag.choices.one": "1 seçenek: seçmek için bırak",
     "graph.drag.choices.other": "{count} seçenek: seçmek için bırak",
 
-    // Grafiğin çevresi
+    // Around the canvas
     "graph.toolbar.commits.one": "1 commit",
     "graph.toolbar.commits.other": "{count} commit",
     "graph.hint":

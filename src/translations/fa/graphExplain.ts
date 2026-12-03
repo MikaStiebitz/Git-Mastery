@@ -1,9 +1,9 @@
 /**
- * حالت توضیح گراف زنده ("چه اتفاقی افتاد؟"): برای هر نوع گام یک جمله.
+ * The living graph's explain mode ("What happened?"): one sentence per kind of step.
  *
- * `{placeholders}` با توکن‌های سبک‌دار پر می‌شوند (یک کامیت با برچسب `C4`، یک شاخه به شکل قرص، یک
- * فرمان با فونت mono)، پس ترجمه نمی‌شوند. کلیدهایی که به `.one` / `.other` ختم می‌شوند بر اساس تعداد
- * انتخاب می‌شوند (دقیقاً یک، هر تعداد دیگر)؛ `.none` حالت صفر است، جایی که جمله شکل دیگری دارد.
+ * `{placeholders}` are filled with styled tokens (a commit as its `C4` label, a branch as a pill, a
+ * command in mono), so they stay untranslated. Keys ending in `.one` / `.other` are picked by count
+ * (exactly one, anything else); `.none` is the zero case where it reads differently.
  */
 const graphExplain = {
     "graph.explain.failed": "{command} انجام نشد، پس چیزی تغییر نکرد. ترمینال دلیلش را به شما می‌گوید.",
@@ -14,7 +14,7 @@ const graphExplain = {
     "graph.explain.clone.other":
         "مخزن را با همهٔ {count} کامیتش کلون کردید: روی {branch} کار می‌کنید و {remote} به یاد دارد مخزن راه دور در چه وضعیتی است.",
 
-    // تعارض‌ها: Git متوقف شده و منتظر شماست.
+    // Conflicts: Git stopped and waits for you.
     "graph.explain.conflict.merge.one":
         "تعارض ادغام در {file}: Git ادغام را متوقف کرد. فایل را درست کنید، آن را استیج کنید، سپس با {command} ادغام را تمام کنید.",
     "graph.explain.conflict.merge.other":
@@ -32,15 +32,15 @@ const graphExplain = {
     "graph.explain.conflict.revert.other":
         "عملیات revert به تعارض‌هایی در {count} فایل برخورد و متوقف شد: آن‌ها را درست کنید، استیج کنید، سپس با {command} ادامه دهید.",
     "graph.explain.conflict.stash.one":
-        "هنگام اعمال stash در {file} تعارض پیش آمد: فایل را درست کنید و آن را استیج کنید. مورد stash نگه داشته شد، پس چیزی از دست نرفته است.",
+        "تعارض در {file} هنگام اعمال stash: فایل را درست کنید و آن را استیج کنید. مورد stash نگه داشته شد، پس چیزی از دست نرفته است.",
     "graph.explain.conflict.stash.other":
-        "هنگام اعمال stash در {count} فایل تعارض پیش آمد: آن‌ها را درست کنید و استیج کنید. مورد stash نگه داشته شد، پس چیزی از دست نرفته است.",
+        "تعارض در {count} فایل هنگام اعمال stash: آن‌ها را درست کنید و استیج کنید. مورد stash نگه داشته شد، پس چیزی از دست نرفته است.",
     "graph.explain.conflict.one":
         "تعارض در {file}: فایل را درست کنید، سپس آن را استیج کنید تا تعارض حل‌شده علامت بخورد.",
     "graph.explain.conflict.other":
         "تعارض در {count} فایل: آن‌ها را درست کنید، سپس استیج کنید تا تعارض‌ها حل‌شده علامت بخورند.",
 
-    // عملیاتی که شروع شدند یا پایان یافتند.
+    // Operations that started or ended.
     "graph.explain.rebaseTodo":
         "ریبیس تعاملی شروع شد: در فهرست کارها (todo) برای هر کامیت یکی از pick، reword، edit، squash، fixup یا drop را انتخاب کنید، سپس ذخیره کنید.",
     "graph.explain.abort.merge": "ادغام لغو شد: {branch} و فایل‌های شما به همان حالت پیش از ادغام برگشتند.",
@@ -53,11 +53,11 @@ const graphExplain = {
     "graph.explain.abort.quit":
         "Git عملیات نیمه‌تمام را فراموش کرد، اما HEAD، شاخه‌ها و فایل‌های شما را دقیقاً همان‌طور که هستند نگه داشت.",
     "graph.explain.abort.skip":
-        "آن کامیت نادیده گرفته شد: Git تغییراتش را کنار گذاشت و کار را تمام کرد. بقیهٔ چیزها همان‌طور که هست می‌ماند.",
+        "آن کامیت نادیده گرفته شد: Git تغییراتش را کنار گذاشت و کار را تمام کرد. بقیهٔ چیزها همان‌طور که بودند می‌مانند.",
     "graph.explain.other.bisectStart":
         "جستجوی bisect شروع شد: یک کامیت سالم و یک کامیت خراب را علامت بزنید تا Git کامیت‌های بین آن‌ها را برای آزمایش شما checkout کند.",
 
-    // کامیت‌های تازه.
+    // New commits.
     "graph.explain.initialCommit":
         "اولین کامیت شما {commit}: شاخهٔ {branch} حالا وجود دارد و به آن اشاره می‌کند، و HEAD روی {branch} است.",
     "graph.explain.commit.one": "کامیت تازهٔ {commit} روی {branch}: شاخه از {from} به {to} رفت و HEAD هم همراهش آمد.",
@@ -83,14 +83,20 @@ const graphExplain = {
         "{count} کامیت با cherry-pick روی {branch} کپی شدند: هر کدام یک کپی با همان تغییرات اما شناسهٔ جدید است.",
     "graph.explain.cherryPick.unknown":
         "عملیات cherry-pick انجام شد: {commit} روی {branch} تغییرات انتخاب‌شده را به‌شکل کامیتی تازه با شناسهٔ جدید می‌آورد.",
+    "graph.explain.cherryPick.empty":
+        "عملیات cherry-pick متوقف شد: {branch} این تغییرات را از قبل دارد، پس کپی خالی می‌شد. با {first} از آن بگذرید، یا با {second} آن را در هر حال نگه دارید.",
     "graph.explain.revert.one":
         "{source} خنثی شد (revert): کامیت تازهٔ {commit} تغییرات آن را برمی‌گرداند. تاریخچه دست‌نخورده می‌ماند و چیزی حذف نشد.",
     "graph.explain.revert.other":
         "{count} کامیت تازه روی {branch} تغییرات قبلی را خنثی می‌کنند. تاریخچه دست‌نخورده می‌ماند و چیزی حذف نشد.",
     "graph.explain.revert.unknown":
         "کامیت تازهٔ {commit} روی {branch} یک کامیت قبلی را خنثی می‌کند. تاریخچه دست‌نخورده می‌ماند و چیزی حذف نشد.",
+    "graph.explain.revert.empty":
+        "عملیات revert متوقف شد: آن تغییرات روی {branch} از قبل خنثی شده‌اند، پس کامیت تازه خالی می‌شد. با {first} از آن بگذرید، یا با {second} آن را در هر حال نگه دارید.",
+    "graph.explain.revert.pending":
+        "عملیات revert آماده است اما هنوز کامیت نشده: تغییراتی که کامیت را خنثی می‌کنند استیج شده‌اند و {command} آن‌ها را ثبت می‌کند.",
 
-    // جابه‌جا کردن شاخه‌ای که روی آن هستید.
+    // Moving the branch you are on.
     "graph.explain.fastForward":
         "پیش‌روی سریع (fast-forward): {branch} به‌سادگی از {from} به {to} جلو رفت. به کامیت تازه‌ای نیازی نبود.",
     "graph.explain.rebase.one":
@@ -105,6 +111,8 @@ const graphExplain = {
         "ریبیس انجام شد: کامیتی برای اعمال دوباره نماند، پس {branch} حالا مستقیم به {to} اشاره می‌کند.",
     "graph.explain.rebase.paused":
         "ریبیس روی {commit} با HEAD جدا از شاخه متوقف شد: هر چه لازم است تغییر دهید، سپس با {command} ادامه دهید.",
+    "graph.explain.rebase.unchanged":
+        "ریبیس انجام شد: همهٔ کامیت‌ها دقیقاً همان‌طور که بودند ماندند، پس {branch} هنوز به {commit} اشاره می‌کند و تاریخچه تغییری نکرد.",
     "graph.explain.reset.soft.none":
         "ریست soft: {branch} از {from} به {to} رفت. تغییرات بین آن‌ها استیج شده‌اند و هیچ کامیتی از دست نرفت.",
     "graph.explain.reset.soft.one":
@@ -129,7 +137,7 @@ const graphExplain = {
     "graph.explain.reset.other":
         "{branch} بدون کامیت تازه از {from} به {to} رفت. {count} کامیت حالا دسترس‌ناپذیرند، اما reflog هنوز آن‌ها را دارد.",
 
-    // مخزن‌های راه دور.
+    // Remotes.
     "graph.explain.pull.unborn.one":
         "{count} کامیت با pull دریافت شد: {branch} هنوز وجود نداشت، پس Git آن را روی {to} ساخت، مطابق با {remote}.",
     "graph.explain.pull.unborn.other":
@@ -166,7 +174,7 @@ const graphExplain = {
     "graph.explain.other.remoteConfig":
         "تنظیمات یک مخزن راه دور را تغییر دادید، پس Git شاخه‌های ردیاب راه دور آن را هم به‌روز کرد. در خود مخزن راه دور چیزی تغییر نکرد.",
 
-    // شاخه‌ها، HEAD و برچسب‌ها.
+    // Branches, HEAD and tags.
     "graph.explain.createSwitch":
         "شاخهٔ تازهٔ {branch} روی {commit}، و شما روی آن هستید: فقط یک نام تازه است و هیچ کامیتی کپی نشد.",
     "graph.explain.branchCreate":
@@ -179,10 +187,18 @@ const graphExplain = {
         "HEAD حالا به {branch} اشاره می‌کند که هنوز هیچ کامیتی ندارد: کامیت بعدی شما آن را می‌سازد.",
     "graph.explain.switch.forced":
         "به {branch} رفتید و آن را از {from} به {to} بردید: HEAD و فایل‌های شما هم دنبالش آمدند.",
+    "graph.explain.switch.lost.one":
+        "به {branch} رفتید و {commit} را جا گذاشتید: هیچ شاخه‌ای به آن نمی‌رسد، پس حالا دسترس‌ناپذیر است. البته reflog هنوز آن را دارد.",
+    "graph.explain.switch.lost.other":
+        "به {branch} رفتید و {count} کامیت را جا گذاشتید: هیچ شاخه‌ای به آن‌ها نمی‌رسد، پس حالا دسترس‌ناپذیرند. البته reflog هنوز آن‌ها را دارد.",
     "graph.explain.detach":
         "HEAD حالا روی {commit} جدا از شاخه است: شما روی یک کامیت هستید، نه یک شاخه، پس کامیت‌های تازه به هیچ شاخه‌ای تعلق نخواهند داشت.",
     "graph.explain.detach.move":
         "HEAD از {from} به {to} رفت و هنوز جدا از شاخه است: هیچ شاخه‌ای همراه آن جابه‌جا نمی‌شود.",
+    "graph.explain.detach.move.lost.one":
+        "HEAD از {from} به {to} رفت و {commit} را جا گذاشت: هیچ شاخه‌ای به آن نمی‌رسد، پس حالا دسترس‌ناپذیر است. البته reflog هنوز آن را دارد.",
+    "graph.explain.detach.move.lost.other":
+        "HEAD از {from} به {to} رفت و {count} کامیت را جا گذاشت: هیچ شاخه‌ای به آن‌ها نمی‌رسد، پس حالا دسترس‌ناپذیرند. البته reflog هنوز آن‌ها را دارد.",
     "graph.explain.detach.bisect":
         "Git در جستجوی bisect کامیت {commit} را برای شما checkout کرد: آن را آزمایش کنید، سپس با {first} یا {second} علامتش بزنید.",
     "graph.explain.branchForce":
@@ -209,7 +225,7 @@ const graphExplain = {
     "graph.explain.tagDelete.lost.other":
         "برچسب {tag} حذف شد: هیچ چیز دیگری به {count} کامیت آن نمی‌رسد، پس حالا دسترس‌ناپذیرند.",
 
-    // stash.
+    // The stash.
     "graph.explain.stashPush":
         "تغییرات کامیت‌نشدهٔ شما با stash کنار گذاشته شدند و فایل‌هایتان دوباره تمیز است. {command} آن‌ها را برمی‌گرداند.",
     "graph.explain.stashPop": "تغییرات stash‌شدهٔ شما به فایل‌هایتان برگشتند و مورد stash آن‌ها حذف شد.",
@@ -217,11 +233,15 @@ const graphExplain = {
     "graph.explain.stashDrop.one": "یک مورد stash حذف شد: تغییرات داخل آن از بین رفتند.",
     "graph.explain.stashDrop.other": "{count} مورد stash حذف شدند: تغییرات داخل آن‌ها از بین رفتند.",
 
-    // ناحیهٔ استیجینگ و پوشهٔ کاری.
+    // The staging area and the working tree.
     "graph.explain.stage.one":
         "{file} حالا استیج شده است: در کامیت بعدی شما قرار می‌گیرد. تاریخچه هنوز تغییری نکرده است.",
     "graph.explain.stage.other":
         "{count} فایل حالا استیج شده‌اند: در کامیت بعدی شما قرار می‌گیرند. تاریخچه هنوز تغییری نکرده است.",
+    "graph.explain.stage.removed.one":
+        "حذف {file} استیج شده است: کامیت بعدی شما دیگر این فایل را ندارد، اما کامیت‌های قبلی هنوز آن را دارند.",
+    "graph.explain.stage.removed.other":
+        "حذف {count} فایل استیج شده است: کامیت بعدی شما دیگر آن‌ها را ندارد، اما کامیت‌های قبلی هنوز آن‌ها را دارند.",
     "graph.explain.unstage.one":
         "{file} دیگر استیج‌شده نیست: تغییرات شما هنوز در فایل هستند، فقط در کامیت بعدی قرار نمی‌گیرند.",
     "graph.explain.unstage.other":
@@ -241,7 +261,7 @@ const graphExplain = {
     "graph.explain.worktree.unchanged":
         "{command} چیزی را که Git می‌بیند تغییر نداد: همان فایل‌های قبلی تغییریافته به حساب می‌آیند و تاریخچه دست‌نخورده است.",
 
-    // چیزی برای دیدن نیست، یا جمله‌ای برایش نداریم.
+    // Nothing to see, or nothing we have a sentence for.
     "graph.explain.readOnly": "{command} فقط نگاه می‌کند: چیزی را به شما نشان داد و هیچ چیزی را در مخزن تغییر نداد.",
     "graph.explain.readOnly.noop":
         "چیزی تغییر نکرد: {command} کامیت‌ها، شاخه‌ها و فایل‌ها را دقیقاً همان‌طور که بودند باقی گذاشت.",

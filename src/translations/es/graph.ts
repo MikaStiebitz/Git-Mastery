@@ -1,7 +1,7 @@
-// El grafo de commits vivo: tarjeta de explicación, etiquetas del lienzo, menú de acciones y arrastrar y soltar.
-// Las frases que explican un comando están en graphExplain.ts, las acciones en graphActions.ts.
+// The living commit graph: explain card, canvas labels, action sheet and drag and drop.
+// Sentences that explain a command live in graphExplain.ts, action labels in graphActions.ts.
 const graph = {
-    // Tarjeta de explicación
+    // Explain card
     "graph.panel.title": "¿Qué pasó?",
     "graph.panel.empty":
         "Ejecuta un comando o arrastra HEAD o el nombre de una rama sobre un commit. El grafo muestra qué cambió y por qué.",
@@ -14,7 +14,7 @@ const graph = {
     "graph.panel.moreChanges": "Mostrar todos los cambios",
     "graph.panel.toggle": "Modo explicación",
 
-    // Chips de cambios
+    // Change chips
     "graph.chip.copyOf": "copia de",
     "graph.chip.unreachable": "inalcanzable",
     "graph.chip.staged": "preparado",
@@ -24,7 +24,7 @@ const graph = {
     "graph.chip.stash": "stash",
     "graph.chip.conflict": "conflicto",
 
-    // Lienzo (nombres para lectores de pantalla)
+    // Canvas (screen reader names)
     "graph.canvas.label": "Grafo de commits",
     "graph.canvas.commit": "Commit {label}, {sha}: {message}",
     "graph.canvas.ghostCommit": "Commit inalcanzable {label}, {sha}: {message}",
@@ -37,7 +37,7 @@ const graph = {
     "graph.canvas.copyOf": "copia de {label}",
     "graph.canvas.new": "nuevo",
 
-    // El nodo del directorio de trabajo sobre HEAD: el próximo commit en cuanto haya algo preparado
+    // The working directory node above HEAD: the next commit once something is staged
     "graph.draft.title": "Próximo commit",
     "graph.draft.detail.one": "1 archivo preparado",
     "graph.draft.detail.other": "{count} archivos preparados",
@@ -55,7 +55,7 @@ const graph = {
     "graph.work.state.new": "nuevo",
     "graph.work.state.conflict": "conflicto",
 
-    // Lo que ofrecen el directorio de trabajo, HEAD y el grafo vacío (workActions.ts)
+    // What the working directory, HEAD and the empty graph offer (workActions.ts)
     "graph.work.init.label": "Crea un repositorio aquí",
     "graph.work.init.hint":
         "Convierte esta carpeta en un repositorio Git. Su historial empieza vacío, esperando el primer commit.",
@@ -82,6 +82,31 @@ const graph = {
         "Abre el editor del mensaje y luego guarda tu primer commit. La rama {branch} empieza ahí.",
     "graph.work.commit.hintDetached":
         "Abre el editor del mensaje y luego guarda un nuevo commit después de HEAD. Ninguna rama avanza: HEAD está desacoplado.",
+    "graph.work.commit.hintMerge":
+        "Abre el editor del mensaje y termina la fusión: se crea en {branch} un commit de fusión con dos padres.",
+    "graph.work.addPatch.label": "Prepara partes de un archivo",
+    "graph.work.addPatch.hint":
+        "Abre el selector de fragmentos: elige pieza a pieza qué cambios entran en el próximo commit.",
+    "graph.work.mergetool.label": "Resuelve los conflictos",
+    "graph.work.mergetool.hint":
+        "Abre el editor de conflictos en cada archivo con conflicto. Al guardar un archivo, se marca como resuelto y se prepara.",
+    "graph.work.continueRebase.label": "Continúa el rebase",
+    "graph.work.continueRebase.hint":
+        "Guarda el commit resuelto y reaplica el siguiente. Git se detiene otra vez si surge otro conflicto.",
+    "graph.work.continueCherryPick.label": "Termina el cherry-pick",
+    "graph.work.continueCherryPick.hint": "Guarda en {branch} el commit copiado, con los conflictos que resolviste.",
+    "graph.work.continueRevert.label": "Termina el revert",
+    "graph.work.continueRevert.hint":
+        "Guarda en {branch} el commit que deshace los cambios, con los conflictos que resolviste.",
+    "graph.work.abortMerge.label": "Aborta la fusión",
+    "graph.work.abortMerge.hint":
+        "Detiene la fusión y deja la rama, el área de preparación y tus archivos como estaban.",
+    "graph.work.abortRebase.label": "Aborta el rebase",
+    "graph.work.abortRebase.hint": "Detiene el rebase: la rama vuelve a donde estaba antes de empezar.",
+    "graph.work.abortCherryPick.label": "Aborta el cherry-pick",
+    "graph.work.abortCherryPick.hint": "Detiene la copia del commit y lo deja todo como estaba.",
+    "graph.work.abortRevert.label": "Aborta el revert",
+    "graph.work.abortRevert.hint": "Detiene el revert y lo deja todo como estaba.",
     "graph.work.diff.label": "Mira qué cambió",
     "graph.work.diff.hint": "Lista, línea por línea, los cambios que aún no están preparados.",
     "graph.work.diffStaged.label": "Mira qué está preparado",
@@ -93,7 +118,7 @@ const graph = {
         "Recupera la última versión guardada de {file}. Los cambios sin preparar se pierden para siempre.",
     "graph.start.title": "Prueba desde aquí",
 
-    // Menú de acciones
+    // Action sheet
     "graph.menu.close": "Cerrar",
     "graph.menu.empty": "Ahora mismo no hay nada que hacer aquí.",
     "graph.menu.confirm": "Presiona de nuevo para ejecutarlo",
@@ -118,13 +143,13 @@ const graph = {
     "graph.menu.headDetached": "Desacoplado en {commit}: ninguna rama se mueve al hacer commit.",
     "graph.menu.dropHint": "¿Qué debe pasar al soltarlo?",
 
-    // Arrastrar y soltar
+    // Drag and drop
     "graph.drag.hint": "Suéltalo sobre un commit o una rama",
     "graph.drag.notHere": "Aquí no hay nada que hacer",
     "graph.drag.choices.one": "1 opción: suelta para elegir",
     "graph.drag.choices.other": "{count} opciones: suelta para elegir",
 
-    // Alrededor del lienzo
+    // Around the canvas
     "graph.toolbar.commits.one": "1 commit",
     "graph.toolbar.commits.other": "{count} commits",
     "graph.hint":
