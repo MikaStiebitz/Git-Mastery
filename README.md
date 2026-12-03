@@ -69,28 +69,31 @@ and it goes on the list.
 
 ### Learn by doing
 
-|                          |                                                                            |
-| ------------------------ | -------------------------------------------------------------------------- |
-| 🖥️ **Real terminal**     | A simulated Git environment that answers like the real thing               |
-| 🌳 **Live commit graph** | Every level draws your repository as you type — tap a node for details     |
-| 🃏 **Visual mode**       | Prefer clicking to typing? Play Git commands as cards, like Oh My Git!     |
-| 🎯 **Structured path**   | Stages that build on each other, from `git init` to `rebase` and `bisect`  |
-| 🎮 **Playground**        | A free sandbox with no level goals, plus a printable cheat sheet           |
-| 📈 **Progress tracking** | Points, completed levels and your current stage, saved locally             |
-| ⭐ **Stars and ranks**   | Up to three stars per level for clean solves, and a rank that follows XP   |
-| 🏅 **Achievements**      | Sixteen milestones with progress bars, shown on a leaderboard for accounts |
-| 🎓 **Final exams**       | Four timed tasks per course, no hints, graded on the repository you leave  |
-| 🌍 **Six languages**     | English, German, Spanish, Persian, Hindi and Turkish                       |
+|                                 |                                                                                   |
+| ------------------------------- | --------------------------------------------------------------------------------- |
+| 🖥️ **Real terminal**            | A simulated Git environment that answers like the real thing                      |
+| 🌳 **Live commit graph**        | Every level draws your repository as you type — tap a node for details            |
+| 🃏 **Visual mode**              | Prefer clicking to typing? Play Git commands as cards, like Oh My Git!            |
+| 🎯 **Structured path**          | Stages that build on each other, from `git init` to `rebase` and `bisect`         |
+| 🎮 **Playground**               | A free sandbox with no level goals, plus a printable cheat sheet                  |
+| 📈 **Progress tracking**        | Points, completed levels and your current stage, saved locally                    |
+| ⭐ **Stars and ranks**          | Up to three stars per level for clean solves, and a rank that follows XP          |
+| 🏅 **Achievements**             | Sixteen milestones with progress bars, shown on a leaderboard for accounts        |
+| 🎓 **Final exams**              | Four timed tasks per course, no hints, graded on the repository you leave         |
+| 🌍 **Six languages**            | English, German, Spanish, Persian, Hindi and Turkish                              |
+| ♿ **Graph as text**            | The commit graph in words, for screen readers and anyone who wants it spelled out |
+| 📲 **Install and play offline** | Add it to your home screen; levels keep working on the train, progress included   |
 
 ### Play for it
 
-|                        |                                                                             |
-| ---------------------- | --------------------------------------------------------------------------- |
-| 🏪 **Shop**            | Spend earned coins on terminal themes, a mascot and power-ups               |
-| 🎨 **Terminal themes** | Matrix green, Golden luxury and Dark blue — they repaint the whole terminal |
-| 🎲 **Mini games**      | Branch Master, Graph Puzzle, Commit Champion and Merge Master               |
-| 🏆 **Badges**          | Achievement tokens that show up in the navbar                               |
-| ⚡ **Double XP**       | A weekend multiplier, if you buy it                                         |
+|                        |                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------- |
+| 🏪 **Shop**            | Spend earned coins on terminal themes, a mascot and power-ups                               |
+| 🎨 **Terminal themes** | Matrix green, Golden luxury and Dark blue — they repaint the whole terminal                 |
+| 🎉 **Seasonal events** | Code Freeze, Git Birthday and Open Source October pay double coins and sell a limited theme |
+| 🎲 **Mini games**      | Branch Master, Graph Puzzle, Commit Champion, Merge Master and Reflog Rescue                |
+| 🏆 **Badges**          | Achievement tokens that show up in the navbar                                               |
+| ⚡ **Double XP**       | A weekend multiplier, if you buy it                                                         |
 
 ## 🛠️ Tech stack
 
@@ -99,7 +102,8 @@ and it goes on the list.
 from scratch, and React Context plus `localStorage` holding the state. The only backend is an
 optional account API (a Cloudflare Worker with a D1 database, in [`worker/`](./worker)) that carries
 progress between devices and feeds the leaderboard; the game plays fully without it. No tracking
-beyond privacy-friendly analytics.
+beyond privacy-friendly analytics and an anonymous level funnel that stores no ids and stays off
+under Do Not Track or Global Privacy Control.
 
 The visual system is documented in [DESIGN.md](./DESIGN.md); the product decisions behind it
 live in [PRODUCT.md](./PRODUCT.md).
