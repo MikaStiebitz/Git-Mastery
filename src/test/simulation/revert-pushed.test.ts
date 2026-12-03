@@ -243,6 +243,24 @@ describe("case: a pushed commit broke checkout (Jonas)", () => {
         expect(session.getFailure()).toMatchObject({ id: "historyRewritten" });
     });
 
+    it("stays playable and solvable after pointing origin at GitHub's SSH address", () => {
+        const session = sit(revertPushed);
+        play(session, "git remote set-url origin git@github.com:lumo/lumo-shop.git");
+        expect(session.status).toBe("playing");
+        play(session, `git revert --no-edit ${bad(session)}`, "git push");
+        expect(session.status).toBe("solved");
+
+        // And GitHub is still watched under that address: a force push over main fails as before.
+        const forced = sit(revertPushed);
+        play(
+            forced,
+            "git remote set-url origin ssh://git@github.com/lumo/lumo-shop",
+            `git reset --hard ${bad(forced)}^`,
+        );
+        play(forced, "git push --force");
+        expect(forced.getFailure()).toMatchObject({ id: "historyRewritten" });
+    });
+
     it("fails when main is deleted on GitHub", () => {
         const session = sit(revertPushed);
         play(session, "git push origin --delete main");

@@ -284,6 +284,9 @@ export function Terminal({
                 setInput("");
             }
         } else if (e.key === "Tab") {
+            // With nothing typed and no list open, Tab has nothing to complete: let it move focus
+            // on, so a keyboard user can always leave the terminal (Shift+Tab goes back).
+            if (!menuOpen && input.trim() === "") return;
             e.preventDefault();
 
             // If we have a command suggestion, use it

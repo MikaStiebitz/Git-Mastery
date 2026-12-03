@@ -1,13 +1,15 @@
 import { teamIdentity } from "../builder";
 import {
     contains,
+    fetchedTip,
     fileAt,
+    gitHubBranches,
+    gitHubTip,
     isClean,
     isLinear,
     justFailed,
     justRan,
     localTip,
-    originTip,
     printed,
     workingFile,
 } from "../checks";
@@ -145,7 +147,7 @@ const JONAS_HOTFIX = {
 };
 
 function originMain(state: SimState): string | null {
-    return originTip(state.repo, "main");
+    return gitHubTip(state, "main");
 }
 
 /** True if every one of `files` is in `commit` with exactly this content. */
@@ -203,11 +205,11 @@ function mainIsLinear(state: SimState): boolean {
 }
 
 /**
- * `main` on GitHub no longer has `commit` (a force push over it, or `main` deleted). Judged only while
- * the laptop knows `origin`: `git remote remove` is local config and leaves GitHub as it was.
+ * `main` on GitHub no longer has `commit` (a force push over it, or `main` deleted). GitHub is read
+ * by URL: `git remote remove` or `set-url` to the SSH address changes this laptop, not GitHub.
  */
 function gitHubLost(state: SimState, commit: string): boolean {
-    return "origin" in state.repo.getRemotes() && !contains(state.repo, originMain(state), commit);
+    return !contains(state.repo, originMain(state), commit);
 }
 
 /** Aylin's work is on a branch or HEAD here, so the next push could go through: Jonas beats it to it. */
@@ -256,7 +258,7 @@ function unpushedMergeCommit(state: SimState): boolean {
 
 /** What this laptop last heard from GitHub about `main` (`origin/main`), or null. */
 function lastFetchedMain(state: SimState): string | null {
-    return state.repo.getRemoteTrackingRefs()["origin/main"] ?? null;
+    return fetchedTip(state, "main");
 }
 
 function fetchedSinceYesterday(state: SimState): boolean {
@@ -270,13 +272,13 @@ function fetchedJonasHotfix(state: SimState): boolean {
 /** A push that asked for force: `-f`, `--force`, `--force-with-lease` or a `+` refspec. */
 const FORCE_PUSH = /^git push\b.*\s(-[a-z]*f[a-z]*|--force(-with-lease)?(=\S+)?|\+\S+)(\s|$)/;
 
-/** The last command was one this Git does not have (the colleague answers those himself). */
 /**
- * `git config` that changes a setting (a key and a value, like `git config pull.rebase true`), not
- * one that only reads it: Malik would rather keep his laptop's setup as it is.
+ * `git config` that changes a setting (a key and a value, like `git config pull.rebase true`, or Git
+ * 2.46's `set` and `unset`), not one that only reads it (`--get*`, `--list`, `-l`, or the `get` and
+ * `list` subcommands): Malik would rather keep his laptop's setup as it is.
  */
 const SETS_CONFIG =
-    /^git config\s+(?:--(?:global|local|system)\s+)?(?:--add\s+)?\w[\w.-]*\s+\S|^git config\b.*\s--(?:unset|unset-all|replace-all|remove-section|rename-section)\b/;
+    /^git config(?!.*\s(?:--get\S*|--list|-l)(?:\s|$))(?!(?:\s+-\S+)*\s+(?:get|list)(?:\s|$))(?:\s+(?:--(?:global|local|system)\s+)?(?:--add\s+)?\w[\w.-]*\s+\S|.*\s--(?:unset|unset-all|replace-all|remove-section|rename-section)\b)/;
 
 export const pushRejected: Scenario = {
     id: "push-rejected",
@@ -405,9 +407,12 @@ export const pushRejected: Scenario = {
             when: (state, command) =>
                 /^git push\b/.test(command) && aylinsWorkIsHere(state) && !rateLimitIsOnGitHub(state),
             apply: state => {
-                state.repo.setRemoteCommits("main", [
-                    { id: "", ...JONAS_HOTFIX, author: teamIdentity("Jonas"), date: new Date() },
-                ]);
+                // Jonas pushes to the team's GitHub, whatever this laptop calls its remote.
+                state.repo.setRemoteCommits(
+                    "main",
+                    [{ id: "", ...JONAS_HOTFIX, author: teamIdentity("Jonas"), date: new Date() }],
+                    { url: state.gitHub },
+                );
                 remember(state, "jonasTip", originMain(state));
             },
             lines: [{ from: "teammate", who: "jonas", key: "sim.pushRejected.jonasHotfix" }],
@@ -456,7 +461,7 @@ export const pushRejected: Scenario = {
         },
         {
             id: "otherBranch",
-            when: state => Object.keys(state.repo.getRemoteBranches("origin")).some(name => name !== "main"),
+            when: state => Object.keys(gitHubBranches(state)).some(name => name !== "main"),
             lines: [{ from: "colleague", key: "sim.pushRejected.r.otherBranch" }],
         },
         {

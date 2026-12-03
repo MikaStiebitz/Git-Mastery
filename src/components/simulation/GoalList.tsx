@@ -60,11 +60,13 @@ export function GoalList({ name, goals, bonusKey, defaultOpen = false, className
                     />
                 </button>
             </h2>
-            {/* Folded, the next thing to do stays in view: one line, so the chat keeps its room. */}
+            {/* Folded, the next thing to do stays in view: two lines at most, so the chat keeps its room. */}
             {!open && nextGoal && (
-                <p className="text-gm-ink-soft flex items-center gap-2.5 pb-1 text-sm" aria-hidden="true">
-                    <span className="border-gm-line bg-gm-night h-[1.05rem] w-[1.05rem] shrink-0 rounded-[0.35rem] border-2" />
-                    <span className="min-w-0 truncate">{t(nextGoal.labelKey).replace(/`/g, "")}</span>
+                <p className="text-gm-ink-soft flex items-start gap-2.5 pb-1 text-sm leading-snug" aria-hidden="true">
+                    <span className="border-gm-line bg-gm-night mt-0.5 h-[1.05rem] w-[1.05rem] shrink-0 rounded-[0.35rem] border-2" />
+                    <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">
+                        <ChatText text={t(nextGoal.labelKey)} />
+                    </span>
                 </p>
             )}
             <div id="sim-goals-body" className={cn("mt-1 pb-1", open ? "block" : "hidden")}>

@@ -37,6 +37,11 @@ export interface SimState {
     repo: GitRepository;
     fs: FileSystem;
     /**
+     * The URL of the colleague's repository on GitHub. Checks read GitHub through it, not through the
+     * remote name `origin`: the laptop may rename that remote or point it elsewhere, GitHub stays.
+     */
+    gitHub: string;
+    /**
      * Ids and names written down for the checks ("the commit Lena made", …): by the setup, and by an
      * event's `apply` for what it creates (a teammate's commit). Checks only read them.
      */

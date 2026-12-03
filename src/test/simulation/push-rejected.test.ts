@@ -185,6 +185,32 @@ describe("case: push rejected (Malik)", () => {
         expect(session.status).toBe("playing");
     });
 
+    it("stays playable and solvable after pointing origin at GitHub's SSH address", () => {
+        const session = sit(pushRejected);
+        play(session, "git remote set-url origin git@github.com:lumo/lumo-api.git");
+        expect(session.status).toBe("playing");
+        expect(said(play(session, "git pull --rebase", "git push"))).toContain("sim.pushRejected.jonasHotfix");
+        expect(said(play(session, "git pull --rebase"))).toContain("sim.pushRejected.r.fetchedAgain");
+        play(session, "git push");
+        expect(session.status).toBe("solved");
+    });
+
+    it("lets Jonas's push count when origin goes by another name", () => {
+        const session = sit(pushRejected);
+        play(session, "git remote rename origin gh", "git pull --rebase");
+        const rejected = play(session, "git push");
+        expect(said(rejected)).toEqual(["sim.pushRejected.jonasHotfix", "sim.pushRejected.r.rejectedAgain"]);
+        const repo = session.gitRepository;
+        expect(repo.getCommit(repo.getRemoteBranches("gh").main!)?.author).toMatch(/^Jonas/);
+        expect(said(play(session, "git pull --rebase"))).toContain("sim.pushRejected.r.fetchedAgain");
+        play(session, "git push");
+        expect(session.status).toBe("solved");
+
+        const forced = sit(pushRejected);
+        play(forced, "git remote rename origin gh", "git pull --rebase", "git push --force");
+        expect(forced.getFailure()?.id).toBe("jonasLost");
+    });
+
     it("fails when a force push after integrating Aylin's work drops Jonas's hotfix", () => {
         const session = sit(pushRejected);
         const events = play(session, "git pull --rebase", "git push -f");
@@ -237,14 +263,29 @@ describe("case: push rejected (Malik)", () => {
     });
 
     it("answers a change to his git config itself, and looks first on status or log", () => {
-        const reading = sit(pushRejected);
-        expect(said(play(reading, "git config --get user.name", "git config --list"))).not.toContain(
-            "sim.pushRejected.r.config",
-        );
+        // Reading the config is fine, in every spelling, Git 2.46's `get` and `list` included.
+        for (const command of [
+            "git config --get user.name",
+            "git config --global --get-all user.name",
+            "git config --get-regexp user",
+            "git config --list",
+            "git config -l",
+            "git config --global --list",
+            "git config get user.name",
+            "git config get --global user.name",
+            "git config list",
+            "git config list --global",
+            "git config user.name",
+        ]) {
+            expect(said(play(sit(pushRejected), command)), command).not.toContain("sim.pushRejected.r.config");
+        }
         for (const command of [
             "git config pull.rebase true",
             "git config --global pull.rebase true",
             "git config --unset pull.rebase",
+            "git config set pull.rebase true",
+            "git config set --global pull.rebase true",
+            "git config unset pull.rebase",
         ]) {
             expect(said(play(sit(pushRejected), command)), command).toContain("sim.pushRejected.r.config");
         }

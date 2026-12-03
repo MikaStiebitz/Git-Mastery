@@ -1,4 +1,16 @@
-import { commitsSince, contains, fileAt, isClean, justRan, localTip, originTip, printed, workingFile } from "../checks";
+import {
+    commitsSince,
+    contains,
+    fileAt,
+    gitHubBranches,
+    gitHubTags,
+    gitHubTip,
+    isClean,
+    justRan,
+    localTip,
+    printed,
+    workingFile,
+} from "../checks";
 import { GitRepository } from "~/models/GitRepository";
 import type { Scenario, SimState } from "../types";
 
@@ -154,10 +166,10 @@ function commitsOnTheLaptop(repo: GitRepository): string[] {
     return repo.revList(starts.filter(id => repo.hasCommit(id)));
 }
 
-/** Every commit GitHub has: on any branch or tag of origin. */
-function commitsOnGitHub(repo: GitRepository): string[] {
-    const starts = [...Object.values(repo.getRemoteBranches("origin")), ...Object.values(repo.getRemoteTags("origin"))];
-    return repo.revList(starts.filter(id => repo.hasCommit(id)));
+/** Every commit GitHub has: on any of its branches or tags. */
+function commitsOnGitHub(state: SimState): string[] {
+    const starts = [...Object.values(gitHubBranches(state)), ...Object.values(gitHubTags(state))];
+    return state.repo.revList(starts.filter(id => state.repo.hasCommit(id)));
 }
 
 /** Goal 1: no commit that a push could send still has the key. */
@@ -167,7 +179,7 @@ function keyIsInNoCommit(state: SimState): boolean {
 
 /** The failure: some commit on GitHub has the key. From then on it counts as public. */
 function keyIsOnGitHub(state: SimState): boolean {
-    return commitsOnGitHub(state.repo).some(id => hasKey(state.repo, id));
+    return commitsOnGitHub(state).some(id => hasKey(state.repo, id));
 }
 
 /** The branch's own history (everything its tip reaches) still has the key. */
@@ -218,7 +230,7 @@ function localEnvStaysLocal(state: SimState): boolean {
 /** Goal 5: GitHub has the branch as it is here, with nothing left half done, so she can open the PR. */
 function branchIsOnGitHub(state: SimState): boolean {
     const tip = branchTip(state);
-    return tip !== null && originTip(state.repo, BRANCH) === tip && isClean(state);
+    return tip !== null && gitHubTip(state, BRANCH) === tip && isClean(state);
 }
 
 /** A commit has this subject, compared loosely: retyped with another case or a full stop, it still counts. */

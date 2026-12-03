@@ -1,10 +1,10 @@
 import {
     contains,
+    gitHubTip,
     isClean,
     justFailed,
     justRan,
     localTip,
-    originTip,
     printed,
     sameTree,
     workSurvives,
@@ -72,7 +72,7 @@ function workOnABranch(state: SimState, except: string[] = ["main"]): string | n
 
 /** Lena's work is still somewhere a ref points (a branch, HEAD, origin) — not only in the reflog. */
 function workIsSafe(state: SimState): boolean {
-    return workSurvives(state.repo, state.facts.lenaTip!);
+    return workSurvives(state, state.facts.lenaTip!);
 }
 
 /** Lena's commits, or an identical copy of them, are at or below `tip`. */
@@ -86,7 +86,7 @@ function hasWork(state: SimState, tip: string | null): boolean {
  */
 function branchHasWork(state: SimState): boolean {
     const local = localTip(state.repo, BRANCH);
-    return hasWork(state, local ?? originTip(state.repo, BRANCH));
+    return hasWork(state, local ?? gitHubTip(state, BRANCH));
 }
 
 /** `main` is back where GitHub has it, with nothing of Lena's left staged or changed. */
@@ -96,7 +96,7 @@ function mainIsClean(state: SimState): boolean {
 
 /** GitHub has the branch with her work, and a local twin (if there is one) has nothing unpushed. */
 function branchIsPushed(state: SimState): boolean {
-    const remote = originTip(state.repo, BRANCH);
+    const remote = gitHubTip(state, BRANCH);
     const local = localTip(state.repo, BRANCH);
     return hasWork(state, remote) && (local === null || local === remote);
 }

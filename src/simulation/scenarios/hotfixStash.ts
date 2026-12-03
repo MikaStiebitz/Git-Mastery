@@ -1,5 +1,16 @@
 import type { GitRepository } from "~/models/GitRepository";
-import { commitsSince, contains, fileAt, isOn, justRan, localTip, originTip, printed, workingFile } from "../checks";
+import {
+    commitsSince,
+    contains,
+    fileAt,
+    gitHubRemotes,
+    gitHubTip,
+    isOn,
+    justRan,
+    localTip,
+    printed,
+    workingFile,
+} from "../checks";
 import type { Scenario, SimState } from "../types";
 
 /**
@@ -111,7 +122,7 @@ const STYLES_WIP = `.wishlist {
 `;
 
 function originMain(state: SimState): string | null {
-    return originTip(state.repo, "main");
+    return gitHubTip(state, "main");
 }
 
 function headCommit(state: SimState): string | null {
@@ -245,9 +256,14 @@ function workIsLost(state: SimState): boolean {
     return !survives(state, WISHLIST_WIP) || !survives(state, STYLES_WIP);
 }
 
-/** Every commit GitHub's `main` has had: what was live, and everything pushed there since. */
+/**
+ * Every commit GitHub's `main` has had: what was live, and everything pushed there since (read from
+ * the tracking ref of each remote that points at GitHub, so a push to some other URL never counts).
+ */
 function everOnGitHubMain(state: SimState): string[] {
-    const pushed = state.repo.getRefLog("refs/remotes/origin/main").map(entry => entry.newId);
+    const pushed = gitHubRemotes(state).flatMap(name =>
+        state.repo.getRefLog(`refs/remotes/${name}/main`).map(entry => entry.newId),
+    );
     return [state.facts.liveMain!, ...pushed].filter(id => state.repo.hasCommit(id));
 }
 

@@ -30,6 +30,11 @@ export class ScenarioBuilder {
     readonly scrollback: string[] = [];
 
     private remoteUrl = "";
+
+    /** The colleague's repository on GitHub, the one `origin` points at after `clone()`. */
+    get gitHubUrl(): string {
+        return this.remoteUrl;
+    }
     private readonly startedAt = Date.now();
 
     constructor(
@@ -131,8 +136,9 @@ export class ScenarioBuilder {
                 author: teamIdentity(commit.author),
                 date: new Date(this.startedAt - (commit.hoursAgo ?? 0) * HOUR),
             })),
+            { url: this.remoteUrl },
         );
-        const tip = this.repo.getRemoteBranches("origin")[branch];
+        const tip = this.repo.getServerBranches(this.remoteUrl)[branch];
         if (!tip) throw new Error(`Scenario setup could not push to origin/${branch}`);
         return tip;
     }

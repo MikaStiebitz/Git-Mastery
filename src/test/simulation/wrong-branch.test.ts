@@ -53,6 +53,27 @@ describe("case: committed to the wrong branch (Lena)", () => {
         expect(session.status).toBe("solved");
     });
 
+    it("is not solved by pushing the branch to some other repository", () => {
+        const session = sit(wrongBranch);
+        play(
+            session,
+            "git remote set-url origin https://github.com/someone-else/lumo-web.git",
+            "git branch fix/newsletter-form",
+            "git reset --hard origin/main",
+            "git push -u origin fix/newsletter-form",
+        );
+        expect(session.gitRepository.getRemoteBranches("origin")["fix/newsletter-form"]).toBeDefined();
+        expect(session.status).toBe("playing");
+
+        // Pointing origin back at GitHub and pushing again is the fix.
+        play(
+            session,
+            "git remote set-url origin git@github.com:lumo/lumo-web.git",
+            "git push -u origin fix/newsletter-form",
+        );
+        expect(session.status).toBe("solved");
+    });
+
     it("does not take a direct push to main (it is protected)", () => {
         const session = sit(wrongBranch);
         const events = play(session, "git push --force origin main");

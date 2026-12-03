@@ -19,8 +19,8 @@ export const CASE_GRID =
     "grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 lg:[--case-h:clamp(30rem,calc(100svh-11.5rem),46rem)]";
 /** Stacked on a phone, the laptop card fills most of a screen, so the chat is readable without scrolling inside it. */
 export const CASE_CARD_HEIGHT = "h-[clamp(27rem,calc(100svh-8.5rem),38rem)] lg:h-(--case-h)";
-/** Stacked, the terminal stays shorter than the screen, so its prompt and its output fit together. */
-export const CASE_TERMINAL_HEIGHT = "h-[min(28rem,calc(100svh-6rem))] lg:h-(--case-h)";
+/** Stacked, the terminal fits below the navigation bar and the chat line riding along, so its prompt and its output fit together. */
+export const CASE_TERMINAL_HEIGHT = "h-[min(28rem,calc(100svh-10rem))] lg:h-(--case-h)";
 
 export function CaseHeader({ scenario }: { scenario: Scenario }) {
     const t = useSimT();

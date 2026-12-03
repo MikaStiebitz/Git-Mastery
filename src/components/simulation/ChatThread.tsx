@@ -95,6 +95,19 @@ export function ChatThread({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [active]);
 
+    // The box changes size too (the goals fold open, the quick replies run out, the window turns),
+    // and so does what is in it (a long line wraps anew): someone following stays on the newest.
+    useEffect(() => {
+        const box = scrollRef.current;
+        if (!box || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(() => {
+            if (following.current) box.scrollTop = box.scrollHeight;
+        });
+        observer.observe(box);
+        if (box.firstElementChild) observer.observe(box.firstElementChild);
+        return () => observer.disconnect();
+    }, []);
+
     // A fresh conversation (restart) starts at the top of the thread, following again.
     useEffect(() => {
         if (items.length === 0) {

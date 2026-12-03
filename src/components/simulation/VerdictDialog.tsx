@@ -2,7 +2,7 @@
 
 import { useRef, type KeyboardEvent, type RefObject } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, Check, LayoutList, RotateCcw, Star, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronRight, LayoutList, RotateCcw, Star, X } from "lucide-react";
 import {
     Dialog,
     DialogContent,
@@ -114,7 +114,8 @@ export function VerdictDialog({
                         titleRef.current?.focus();
                     }}
                     onCloseAutoFocus={returnFocus}>
-                    <DialogHeader>
+                    {/* The close button sits beside the icon, so the text below can use the full width. */}
+                    <DialogHeader className="pe-0">
                         <span
                             aria-hidden="true"
                             className="border-gm-coral-edge bg-gm-coral text-gm-void mb-2 inline-flex h-12 w-12 items-center justify-center rounded-[0.9rem] border-2 shadow-[0_4px_0_var(--color-gm-coral-edge)]">
@@ -256,7 +257,11 @@ export function VerdictDialog({
                         <p className="text-gm-ink-dim mt-2 text-xs leading-relaxed">{t("sim.otherRoutes")}</p>
                         {result.route.length > 0 && (
                             <details className="group mt-2">
-                                <summary className="text-gm-ink-soft hover:text-gm-ink focus-visible:outline-gm-cyan inline-flex min-h-9 cursor-pointer items-center rounded-[0.5rem] text-xs font-semibold focus-visible:outline-3 focus-visible:outline-offset-2">
+                                <summary className="text-gm-ink-soft hover:text-gm-ink focus-visible:outline-gm-cyan inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-[0.5rem] text-xs font-semibold focus-visible:outline-3 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                                    <ChevronRight
+                                        className="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none rtl:rotate-180 rtl:group-open:rotate-90"
+                                        aria-hidden="true"
+                                    />
                                     {t("sim.yourRoute").replace("{n}", String(result.route.length))}
                                 </summary>
                                 <ol

@@ -8,6 +8,8 @@ import type { FileStatus } from "~/types";
 interface FileListProps {
     files: { name: string; path: string }[];
     statusOf: (path: string) => FileStatus | undefined;
+    /** Paths a merge left with conflict markers (relative, like `src/app.ts`). */
+    conflicted?: readonly string[];
     onEdit: (path: string) => void;
 }
 
@@ -18,6 +20,8 @@ const TONE: Partial<Record<FileStatus, string>> = {
     deleted: "border-gm-coral-edge text-gm-coral",
     untracked: "border-gm-line text-gm-ink-dim",
 };
+
+const CONFLICT_TONE = "border-gm-coral-edge bg-gm-coral text-gm-void";
 
 const LABEL: Partial<Record<FileStatus, string>> = {
     staged: "level.staged",
@@ -30,9 +34,10 @@ const LABEL: Partial<Record<FileStatus, string>> = {
 /**
  * The colleague's files, with where each stands with Git and a way to open it in the editor. The
  * same vocabulary as a level's file tree: a clean file carries no chip, so the ones that need
- * attention are the only ones that speak.
+ * attention are the only ones that speak. A file a merge left in conflict says so first, in coral:
+ * that is the one to open.
  */
-export function FileList({ files, statusOf, onEdit }: FileListProps) {
+export function FileList({ files, statusOf, conflicted = [], onEdit }: FileListProps) {
     const { t } = useLanguage();
 
     if (files.length === 0) return <p className="text-gm-ink-dim p-3 text-sm">{t("sim.files.empty")}</p>;
@@ -41,8 +46,9 @@ export function FileList({ files, statusOf, onEdit }: FileListProps) {
         <ul className="gm-inset divide-gm-line divide-y-2 overflow-hidden">
             {files.map(file => {
                 const status = statusOf(file.path);
-                const tone = status ? TONE[status] : undefined;
-                const label = status ? LABEL[status] : undefined;
+                const inConflict = conflicted.includes(file.path.replace(/^\//, ""));
+                const tone = inConflict ? CONFLICT_TONE : status ? TONE[status] : undefined;
+                const label = inConflict ? "visual.conflict" : status ? LABEL[status] : undefined;
                 return (
                     <li key={file.path} className="flex min-h-11 items-center justify-between gap-2 ps-3 pe-1">
                         <span

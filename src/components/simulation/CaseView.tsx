@@ -35,6 +35,7 @@ import { ChatThread } from "./ChatThread";
 import { ColleagueAvatar } from "./ColleagueAvatar";
 import { FileList } from "./FileList";
 import { GoalList } from "./GoalList";
+import { QUICK_REPLY_CLASS, QuickReplies } from "./QuickReplies";
 import { VerdictDialog } from "./VerdictDialog";
 import { useSimulation } from "./useSimulation";
 import { useSimT } from "./useSimT";
@@ -50,10 +51,6 @@ const PANELS: Panel[] = ["chat", "graph", "files"];
 
 const TAB_CLASS =
     "focus-visible:outline-gm-cyan relative flex min-h-10 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[0.7rem] px-2.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3";
-
-/** Quick replies, like a chat app offers them: grape, because they are how you act in the conversation. */
-const QUESTION_CLASS =
-    "border-gm-grape bg-gm-void text-gm-ink hover:bg-gm-grape focus-visible:outline-gm-cyan inline-flex min-h-9 shrink-0 cursor-pointer whitespace-nowrap sm:max-w-full sm:shrink sm:whitespace-normal items-center rounded-[1rem] rounded-ee-[0.35rem] border-2 px-3.5 py-1.5 text-start text-sm leading-snug font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2";
 
 /** Matches a media query once, when the case opens. Layout choices made from it never flip mid-case. */
 function matchesOnce(query: string): boolean {
@@ -77,8 +74,9 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
     // the page past the colleague's opening words, so there the player starts at the top.
     const [sideBySide] = useState(() => matchesOnce("(min-width: 1024px)"));
     // The goals start open where the screen is tall enough to leave the chat room to breathe
-    // (measured: below about 1000px a case with long goals squeezes the chat to a few lines).
-    const [roomForGoals] = useState(() => matchesOnce("(min-width: 640px) and (min-height: 1000px)"));
+    // (measured: below about 1000px a case with long goals squeezes the chat to a few lines), and
+    // side by side, where the card has the full height; stacked, the terminal still waits below.
+    const [roomForGoals] = useState(() => matchesOnce("(min-width: 1024px) and (min-height: 1000px)"));
     const seen = useRef(0);
     const cardRef = useRef<HTMLDivElement>(null);
     const tabRefs = useRef<Record<Panel, HTMLButtonElement | null>>({ chat: null, graph: null, files: null });
@@ -169,18 +167,12 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
         { id: "files", icon: FolderOpen, label: t("sim.tab.files") },
     ];
 
-    // A modal dialog (the editor, the commit message, the hunk picker) hides everything behind it
-    // from screen readers, this log included, and what changed there would never be read. So the
-    // log holds still while one is open and catches up, in order, when it closes.
-    const modalOpen = sim.editor.open || sim.context.isCommitDialogOpen || sim.context.patchSession !== null;
-    const [heardAnnouncements, setHeardAnnouncements] = useState(sim.announcements);
-    if (!modalOpen && heardAnnouncements !== sim.announcements) setHeardAnnouncements(sim.announcements);
-
     return (
         <GameContextOverride value={sim.context}>
-            {/* Everyone who speaks is heard once, wherever the eyes are (the graph, the terminal). */}
+            {/* Everyone who speaks is heard once, wherever the eyes are (the graph, the terminal, an
+                open editor: a modal dialog hides the page from screen readers, but not a live region). */}
             <div role="log" aria-live="polite" className="sr-only">
-                {heardAnnouncements.map(item => (
+                {sim.announcements.map(item => (
                     <p key={item.id}>{item.text}</p>
                 ))}
             </div>
@@ -237,7 +229,8 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                                             ? "bg-gm-grape text-gm-ink"
                                             : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep",
                                     )}>
-                                    <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                    {/* Below 360px the three labels need the icons' room. */}
+                                    <Icon className="h-4 w-4 shrink-0 max-[359px]:hidden" aria-hidden="true" />
                                     <span className="truncate">{label}</span>
                                     {id === "chat" && unread > 0 && (
                                         <span className="bg-gm-ink text-gm-void ms-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] leading-none font-bold tabular-nums">
@@ -268,26 +261,22 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
 
                             <div ref={actionsRef} className="border-gm-line shrink-0 border-t-2 pt-2.5">
                                 {sim.shown === "playing" ? (
-                                    // On a phone the replies sit in one row that scrolls sideways, as
-                                    // chat apps do, so they never squeeze the conversation itself.
-                                    <div className="-mx-3 -my-1.5 flex [scrollbar-width:none] items-center gap-2 overflow-x-auto px-3 py-1.5 sm:mx-0 sm:my-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:py-0">
+                                    <div className="flex items-center gap-2">
                                         {remainingQuestions.length > 0 && (
-                                            <div
-                                                role="group"
-                                                aria-label={t("sim.ask").replace("{name}", name)}
-                                                className="contents">
+                                            <QuickReplies label={t("sim.ask").replace("{name}", name)}>
                                                 {remainingQuestions.map((question, index) => (
                                                     <button
                                                         key={question.id}
                                                         type="button"
                                                         data-sim-action
-                                                        className={QUESTION_CLASS}
+                                                        className={QUICK_REPLY_CLASS}
                                                         onClick={() => ask(question.id, index)}>
                                                         <ChatText text={t(question.askKey)} />
                                                     </button>
                                                 ))}
-                                            </div>
+                                            </QuickReplies>
                                         )}
+                                        {/* Outside the scrolling row, so the hint is always in reach. */}
                                         <Button
                                             variant="outline"
                                             size="sm"
@@ -313,8 +302,18 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                                             ) : (
                                                 <>
                                                     {t("sim.hint")}
-                                                    <span className="text-gm-ink-dim text-xs font-normal">
+                                                    {/* Spelled out where there is room; on a phone, a minus star. */}
+                                                    <span className="text-gm-ink-dim hidden text-xs font-normal sm:inline">
                                                         · {t("sim.hintCostShort")}
+                                                    </span>
+                                                    <span className="text-gm-ink-dim inline-flex items-center text-xs font-semibold tabular-nums sm:hidden">
+                                                        <span aria-hidden="true">−1</span>
+                                                        <Star
+                                                            className="fill-gm-gold text-gm-gold-edge ms-px h-3 w-3"
+                                                            strokeWidth={2.25}
+                                                            aria-hidden="true"
+                                                        />
+                                                        <span className="sr-only">{t("sim.hintCostShort")}</span>
                                                     </span>
                                                 </>
                                             )}
@@ -384,7 +383,13 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                             hidden={panel !== "graph"}
                             className="flex min-h-0 flex-1 flex-col [&[hidden]]:hidden">
                             {panel === "graph" && (
-                                <LevelVisualizer className="min-h-0 flex-1" realAuthors showRemoteRefs />
+                                <LevelVisualizer
+                                    className="min-h-0 flex-1"
+                                    realAuthors
+                                    showRemoteRefs
+                                    followHead
+                                    compactToolbar
+                                />
                             )}
                         </div>
 
@@ -400,6 +405,7 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                                     <FileList
                                         files={sim.context.getEditableFiles()}
                                         statusOf={path => workingTree[path.replace(/^\//, "")]}
+                                        conflicted={sim.session.gitRepository.getUnmergedPaths()}
                                         onEdit={sim.openFileEditor}
                                     />
                                 </>
@@ -408,9 +414,10 @@ export function CaseView({ scenario }: { scenario: Scenario }) {
                     </section>
 
                     {/* Stacked on a phone, the conversation is a screen away from the terminal: its
-                        newest line rides along above the prompt, one tap from the full chat. */}
+                        newest line rides along under the navigation bar while you type, one tap from
+                        the full chat. */}
                     {lastWord && (
-                        <div className="gm-inset order-2 flex min-w-0 items-center gap-2.5 px-3 py-2 lg:hidden">
+                        <div className="gm-inset sticky top-[calc(4rem+2px)] z-20 order-2 flex min-w-0 items-center gap-2.5 px-3 py-2 lg:hidden">
                             <p
                                 className="text-gm-ink-soft line-clamp-2 min-w-0 flex-1 text-sm leading-snug"
                                 aria-hidden="true">

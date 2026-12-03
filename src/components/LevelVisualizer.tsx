@@ -7,6 +7,8 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { buildCommitGraph, type GraphNode } from "~/lib/buildCommitGraph";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
+import { ScrollRow } from "~/components/ui/ScrollRow";
+import { cn } from "~/lib/utils";
 import { GitBranch, GitCommit, ZoomIn, ZoomOut, Maximize2, X, Sparkles } from "lucide-react";
 
 // ── Layout constants ────────────────────────────────────────────────────────
@@ -60,6 +62,10 @@ interface LevelVisualizerProps {
     realAuthors?: boolean;
     /** Label remote-tracking refs (`origin/main`) too, for when what the server has matters. */
     showRemoteRefs?: boolean;
+    /** Keep HEAD in view as the graph grows, for long histories where it would sit below the fold. */
+    followHead?: boolean;
+    /** Branches in one row that scrolls sideways, next to the zoom controls, for a short panel. */
+    compactToolbar?: boolean;
 }
 
 /** Drag-and-drop props for a pick target: accept the dragged card, and pick on drop. */
@@ -90,6 +96,8 @@ export function LevelVisualizer({
     hideHint = false,
     realAuthors = false,
     showRemoteRefs = false,
+    followHead = false,
+    compactToolbar = false,
 }: LevelVisualizerProps) {
     const { gitRepository, terminalOutput, currentStage, currentLevel } = useGameContext();
     const { t } = useLanguage();
@@ -245,8 +253,10 @@ export function LevelVisualizer({
         gsap.fromTo(detailRef.current, { y: 16, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35, ease: "power3.out" });
     }, [selected]);
 
+    const zoomedByHand = useRef(false);
     const applyZoom = (next: number) => {
         const clamped = Math.min(1.6, Math.max(0.45, next));
+        zoomedByHand.current = true;
         setZoom(clamped);
     };
 
@@ -261,6 +271,26 @@ export function LevelVisualizer({
             setZoom(Math.min(1, Math.max(0.45, (el.clientWidth - 24) / svgWidth)));
         }
     }, [svgWidth]);
+
+    // When a command changed the graph (and after the first fit), bring HEAD into view: just
+    // enough to show it, and only inside the canvas, never by scrolling the page. A zoom by hand
+    // leaves the view where the player put it.
+    const followedGraph = useRef<typeof graph | null>(null);
+    useEffect(() => {
+        if (!followHead) return;
+        if (followedGraph.current === graph && zoomedByHand.current) return;
+        followedGraph.current = graph;
+        const el = containerRef.current;
+        const head = graph.nodes.find(node => node.isHead);
+        if (!el || !head) return;
+        const top = (yOf(head) - ROW_H * 0.75) * zoom;
+        const bottom = (yOf(head) + ROW_H * 0.75) * zoom;
+        if (top < el.scrollTop) el.scrollTop = Math.max(0, top);
+        else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight;
+        const right = (xOf(head) + COL_W) * zoom;
+        if (right > el.scrollLeft + el.clientWidth) el.scrollLeft = right - el.clientWidth;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [graph, zoom, followHead]);
 
     const fitToView = () => {
         const el = containerRef.current;
@@ -346,48 +376,58 @@ export function LevelVisualizer({
         );
     }
 
+    const branchList = (
+        <ul className={cn("flex items-center gap-1.5", compactToolbar ? "flex-nowrap" : "flex-wrap")}>
+            {Object.keys(branchHeads).map(branch => {
+                const isCurrent = branch === currentBranch;
+                const isHighlighted = branch === highlightBranch;
+                return (
+                    <li key={branch} className="shrink-0">
+                        {/* The branch HEAD sits on is lime, like every other "you are
+                            here" marker in the game; an active filter reads as a
+                            pressed keycap rather than as a second colour. */}
+                        <button
+                            type="button"
+                            aria-pressed={pickBranches ? undefined : isHighlighted}
+                            onClick={() => activateBranch(branch)}
+                            {...dropProps(pickBranches, () => activateBranch(branch))}
+                            className={`focus-visible:outline-gm-cyan flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 [font-family:var(--font-code)] text-[11px] transition-[transform,box-shadow,border-color,color,filter] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-4 motion-reduce:transition-none ${
+                                pickBranches ? "outline-gm-cyan outline-2 outline-offset-2 outline-dashed" : ""
+                            } ${
+                                isCurrent
+                                    ? "border-gm-lime-edge bg-gm-lime text-gm-void hover:brightness-105"
+                                    : "border-gm-line bg-gm-void text-gm-ink-soft hover:border-gm-grape-hi hover:text-gm-ink"
+                            } ${
+                                isHighlighted
+                                    ? isCurrent
+                                        ? "translate-y-[3px] shadow-[0_1px_0_var(--color-gm-lime-edge)]"
+                                        : "translate-y-[3px] shadow-[0_1px_0_var(--color-gm-line)]"
+                                    : isCurrent
+                                      ? "shadow-[0_4px_0_var(--color-gm-lime-edge)]"
+                                      : "shadow-[0_4px_0_var(--color-gm-line)]"
+                            }`}
+                            title={pickBranches ? t("visual.pickThis") : t("visualizer.branchFilterHint")}>
+                            <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
+                            {branch}
+                            {isCurrent && <Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />}
+                        </button>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+
     return (
         <div className={`flex h-full flex-col ${className}`}>
             {/* Toolbar: branch chips + zoom controls */}
-            <div className="mb-2 flex flex-wrap items-center gap-2">
-                <ul className="flex flex-wrap items-center gap-1.5">
-                    {Object.keys(branchHeads).map(branch => {
-                        const isCurrent = branch === currentBranch;
-                        const isHighlighted = branch === highlightBranch;
-                        return (
-                            <li key={branch}>
-                                {/* The branch HEAD sits on is lime, like every other "you are
-                                    here" marker in the game; an active filter reads as a
-                                    pressed keycap rather than as a second colour. */}
-                                <button
-                                    type="button"
-                                    aria-pressed={pickBranches ? undefined : isHighlighted}
-                                    onClick={() => activateBranch(branch)}
-                                    {...dropProps(pickBranches, () => activateBranch(branch))}
-                                    className={`focus-visible:outline-gm-cyan flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-2 px-3 [font-family:var(--font-code)] text-[11px] transition-[transform,box-shadow,border-color,color,filter] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-4 motion-reduce:transition-none ${
-                                        pickBranches ? "outline-gm-cyan outline-2 outline-offset-2 outline-dashed" : ""
-                                    } ${
-                                        isCurrent
-                                            ? "border-gm-lime-edge bg-gm-lime text-gm-void hover:brightness-105"
-                                            : "border-gm-line bg-gm-void text-gm-ink-soft hover:border-gm-grape-hi hover:text-gm-ink"
-                                    } ${
-                                        isHighlighted
-                                            ? isCurrent
-                                                ? "translate-y-[3px] shadow-[0_1px_0_var(--color-gm-lime-edge)]"
-                                                : "translate-y-[3px] shadow-[0_1px_0_var(--color-gm-line)]"
-                                            : isCurrent
-                                              ? "shadow-[0_4px_0_var(--color-gm-lime-edge)]"
-                                              : "shadow-[0_4px_0_var(--color-gm-line)]"
-                                    }`}
-                                    title={pickBranches ? t("visual.pickThis") : t("visualizer.branchFilterHint")}>
-                                    <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
-                                    {branch}
-                                    {isCurrent && <Sparkles className="h-2.5 w-2.5 shrink-0" aria-hidden="true" />}
-                                </button>
-                            </li>
-                        );
-                    })}
-                </ul>
+            <div className={cn("mb-2 flex items-center gap-2", !compactToolbar && "flex-wrap")}>
+                {compactToolbar ? (
+                    // Room for the keycap shadow and the focus ring, which the scroll box would clip.
+                    <ScrollRow className="-mx-2 -my-2 min-w-0 flex-1 px-2 pt-2 pb-2.5">{branchList}</ScrollRow>
+                ) : (
+                    branchList
+                )}
+
                 <div className="ms-auto flex items-center gap-1">
                     <span className="text-gm-ink-dim me-1 hidden items-center gap-1 [font-family:var(--font-code)] text-[11px] tabular-nums sm:flex">
                         <GitCommit className="h-3 w-3" aria-hidden="true" />

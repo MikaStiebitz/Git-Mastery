@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { CommandProcessor } from "~/models/CommandProcessor";
 import { FileSystem } from "~/models/FileSystem";
-import { GitRepository } from "~/models/GitRepository";
+import { GitRepository, serverKey } from "~/models/GitRepository";
 import { ProgressManager } from "~/models/ProgressManager";
 
 /**
@@ -117,6 +117,57 @@ describe("a bare push that Git refuses sends nothing", () => {
     });
 });
 
+describe("tags travel with the branches", () => {
+    it("sends no tag when a refspec matches nothing (`--tags` and `--follow-tags`)", () => {
+        run("git tag -a v1.0.0 -m 'Release 1.0.0'");
+        for (const flag of ["--tags", "--follow-tags"]) {
+            const output = run(`git push ${flag} origin nosuch`).join("\n");
+            expect(output, flag).toContain("error: src refspec nosuch does not match any");
+            expect(repo.getRemoteTags("origin"), flag).toEqual({});
+        }
+    });
+
+    it("sends no branch either when a later refspec matches nothing", () => {
+        const before = repo.getRemoteBranches("origin").main;
+        commitFile("a.txt", "a\n", "Add a");
+        run("git tag v1.0.0");
+        expect(run("git push origin main v1.0.0 nosuch").join("\n")).toContain("src refspec nosuch does not match any");
+        expect(repo.getRemoteBranches("origin").main).toBe(before);
+        expect(repo.getRemoteTags("origin")).toEqual({});
+    });
+
+    it("`--follow-tags` sends the annotated tags in the pushed history, after the branch", () => {
+        commitFile("a.txt", "a\n", "Add a");
+        run("git tag -a v1.1.0 -m 'Release 1.1.0'");
+        run("git tag local-note");
+        run("git switch -c side");
+        commitFile("b.txt", "b\n", "Add b");
+        run("git tag -a v9.0.0 -m 'Not on main'");
+        run("git switch main");
+
+        const output = run("git push --follow-tags");
+        expect(Object.keys(repo.getRemoteTags("origin"))).toEqual(["v1.1.0"]);
+        const table = output.slice(output.findIndex(line => line.startsWith("To ")) + 1);
+        expect(table[0]).toMatch(/main -> main$/);
+        expect(table[1]).toBe(" * [new tag]         v1.1.0 -> v1.1.0");
+    });
+
+    it("`--follow-tags` also sends an annotated tag on a commit the server already has", () => {
+        run("git tag -a v1.0.0 -m 'Release 1.0.0'");
+        expect(run("git push --follow-tags").join("\n")).toContain("[new tag]         v1.0.0 -> v1.0.0");
+        expect(Object.keys(repo.getRemoteTags("origin"))).toEqual(["v1.0.0"]);
+    });
+
+    it("`--tags` with a branch sends the branch and every tag", () => {
+        commitFile("a.txt", "a\n", "Add a");
+        run("git tag v1.0.0");
+        run("git tag -a v1.1.0 -m 'Release 1.1.0'");
+        run("git push --tags origin main");
+        expect(repo.getRemoteBranches("origin").main).toBe(repo.getHeadCommitId());
+        expect(Object.keys(repo.getRemoteTags("origin"))).toEqual(["v1.0.0", "v1.1.0"]);
+    });
+});
+
 describe("remotes are settings, servers outlive them", () => {
     it("`git remote remove` and adding the same URL back finds the server as it was", () => {
         const pushed = repo.getRemoteBranches("origin").main;
@@ -159,6 +210,46 @@ describe("remotes are settings, servers outlive them", () => {
         expect(repo.getRemoteBranches("origin")).toEqual({});
         run("git remote set-url origin https://github.com/lumo/shop.git");
         expect(repo.getRemoteBranches("origin").main).toBe(pushed);
+    });
+
+    it("knows GitHub's HTTPS and SSH addresses as one repository", () => {
+        const key = serverKey("https://github.com/lumo/shop.git");
+        for (const url of [
+            "https://github.com/lumo/shop",
+            "https://github.com/lumo/shop/",
+            "https://GitHub.com/lumo/shop.git",
+            "https://user@github.com:443/lumo/shop.git",
+            "git@github.com:lumo/shop.git",
+            "ssh://git@github.com/lumo/shop.git",
+            "ssh://git@github.com:22/lumo/shop",
+        ]) {
+            expect(serverKey(url), url).toBe(key);
+        }
+        expect(serverKey("git@github.com:lumo/other.git")).not.toBe(key);
+        expect(serverKey("https://gitlab.com/lumo/shop.git")).not.toBe(key);
+        // The path keeps its case: on most hosts `Lumo/Shop` is another repository.
+        expect(serverKey("https://github.com/Lumo/Shop.git")).not.toBe(key);
+    });
+
+    it("`git remote set-url` to the SSH address keeps the server, and pushes land on it", () => {
+        const pushed = repo.getRemoteBranches("origin").main;
+        run("git remote set-url origin git@github.com:lumo/shop.git");
+        expect(repo.getRemoteBranches("origin").main).toBe(pushed);
+        commitFile("a.txt", "a\n", "Add a");
+        run("git push");
+        expect(repo.getServerBranches("https://github.com/lumo/shop.git").main).toBe(repo.getHeadCommitId());
+    });
+
+    it("lands a teammate's push on the server by its URL, whatever this machine calls it", () => {
+        run("git remote rename origin gh");
+        repo.setRemoteCommits("main", [{ id: "t1", message: "Hotfix", files: { "fix.txt": "fix\n" } }], {
+            url: "git@github.com:lumo/shop.git",
+        });
+        const tip = repo.getServerBranches("https://github.com/lumo/shop.git").main!;
+        expect(repo.getCommit(tip)?.message).toBe("Hotfix");
+        expect(repo.getRemoteBranches("gh").main).toBe(tip);
+        run("git fetch gh");
+        expect(repo.getRemoteTrackingRefs()["gh/main"]).toBe(tip);
     });
 
     it("keeps the protection with the server", () => {

@@ -153,6 +153,35 @@ type RemoteServer = {
 
 const ZERO_ID = "0000000000000000000000000000000000000000";
 
+/**
+ * Which server a remote URL names, whatever way it is written: `https://github.com/lumo/shop.git`,
+ * `git@github.com:lumo/shop.git` and `ssh://git@GitHub.com/lumo/shop/` are one repository.
+ */
+export function serverKey(url: string): string {
+    let rest = url.trim();
+    const scheme = /^[a-z][a-z0-9+.-]*:\/\//i.exec(rest);
+    if (scheme) rest = rest.substring(scheme[0].length);
+    else {
+        // scp-like syntax: [user@]host:path (a colon before the first slash).
+        const scp = /^([^/:]+):(?!\/)(.*)$/.exec(rest);
+        if (scp) rest = `${scp[1]}/${scp[2]}`;
+    }
+    rest = rest.replace(/^[^@/]*@/, "");
+    rest = rest
+        .replace(/\/+$/, "")
+        .replace(/\.git$/i, "")
+        .replace(/\/+$/, "");
+    const slash = rest.indexOf("/");
+    if (slash === -1) return rest.toLowerCase();
+    // A port belongs to the host; the host is case-insensitive, the path is not.
+    return (
+        rest
+            .substring(0, slash)
+            .toLowerCase()
+            .replace(/:(22|443|80)$/, "") + rest.substring(slash)
+    );
+}
+
 /** The subject Git gives a revert: reverting a revert reapplies the original (Git 2.43+). */
 function revertSubject(subject: string): string {
     if (subject.startsWith('Revert "') && !subject.startsWith('Revert "Revert "') && subject.endsWith('"')) {
@@ -3187,7 +3216,7 @@ export class GitRepository {
     public addRemote(name: string, url: string): boolean {
         if (!this.initialized || this.remotes[name] || !name) return false;
         this.remotes[name] = url;
-        this.servers[url] ??= { branches: {}, tags: {} };
+        this.servers[serverKey(url)] ??= { branches: {}, tags: {} };
         return true;
     }
 
@@ -3222,14 +3251,24 @@ export class GitRepository {
     public setRemoteUrl(name: string, url: string): boolean {
         if (!this.remotes[name]) return false;
         this.remotes[name] = url;
-        this.servers[url] ??= { branches: {}, tags: {} };
+        this.servers[serverKey(url)] ??= { branches: {}, tags: {} };
         return true;
     }
 
     /** The server a remote name points at now, if the remote exists. */
     private serverOf(remote: string): RemoteServer | undefined {
         const url = this.remotes[remote];
-        return url === undefined ? undefined : this.servers[url];
+        return url === undefined ? undefined : this.servers[serverKey(url)];
+    }
+
+    /** What the server at `url` has (branch → commit), however this machine's remotes name it. */
+    public getServerBranches(url: string): Record<string, string> {
+        return { ...(this.servers[serverKey(url)]?.branches ?? {}) };
+    }
+
+    /** The tags on the server at `url` (tag → commit). */
+    public getServerTags(url: string): Record<string, string> {
+        return { ...(this.servers[serverKey(url)]?.tags ?? {}) };
     }
 
     public getRemotes(): Record<string, string> {
@@ -3481,9 +3520,10 @@ export class GitRepository {
      * local branch tracks it, and the reflogs start with the clone, as they do after `git clone`.
      */
     public finishClone(remote: string, url: string): void {
-        this.addRemote(remote, url);
+        if (!this.addRemote(remote, url)) return;
+        const server = this.serverOf(remote)!;
         for (const [branch, id] of Object.entries(this.branches)) {
-            this.serverOf(remote)!.branches[branch] = id;
+            server.branches[branch] = id;
             this.trackingRefs[`${remote}/${branch}`] = id;
             this.upstreams[branch] = { remote, branch };
         }
@@ -3525,17 +3565,32 @@ export class GitRepository {
             author?: { name: string; email: string };
             date?: Date;
         }>,
+        /**
+         * The server to push to, by URL; by default the first remote's. A teammate pushes to the
+         * team's repository, whatever this machine calls it or whether it still has a remote for it.
+         */
+        options: { url?: string } = {},
     ): void {
-        const remote = Object.keys(this.remotes)[0];
-        if (!remote) return;
-        const server = this.serverOf(remote)!;
+        let remote: string | undefined;
+        let server: RemoteServer | undefined;
+        if (options.url !== undefined) {
+            const key = serverKey(options.url);
+            server = this.servers[key];
+            remote = Object.keys(this.remotes).find(name => serverKey(this.remotes[name]!) === key);
+        } else {
+            remote = Object.keys(this.remotes)[0];
+            server = remote === undefined ? undefined : this.serverOf(remote);
+        }
+        if (!server) return;
         const localTip = this.branches[branch] ?? null;
         let parent = server.branches[branch] ?? localTip;
         if (localTip && !server.branches[branch]) {
             // The remote already has everything the level set up locally.
             server.branches[branch] = localTip;
-            this.trackingRefs[`${remote}/${branch}`] = localTip;
-            this.upstreams[branch] ??= { remote, branch };
+            if (remote !== undefined) {
+                this.trackingRefs[`${remote}/${branch}`] = localTip;
+                this.upstreams[branch] ??= { remote, branch };
+            }
         }
 
         for (const commit of commits) {

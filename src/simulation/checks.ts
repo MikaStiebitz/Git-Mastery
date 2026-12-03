@@ -1,14 +1,45 @@
-import type { GitRepository } from "~/models/GitRepository";
+import { serverKey, type GitRepository } from "~/models/GitRepository";
 import type { SimState } from "./types";
 
 /**
  * Small, readable predicates for case checks. Every case states its goals in these terms — branch
- * tips, ancestry, file contents, what origin has — so a check reads like the sentence it implements.
+ * tips, ancestry, file contents, what GitHub has — so a check reads like the sentence it implements.
  */
 
-/** Where a branch points on origin (the server), or null. */
-export function originTip(repo: GitRepository, branch: string): string | null {
-    return repo.getRemoteBranches("origin")[branch] ?? null;
+/**
+ * The colleague's repository on GitHub (branch → commit). Read by URL, not through `origin`: a
+ * renamed remote, or one pointed at the SSH address, still reaches the same GitHub.
+ */
+export function gitHubBranches(state: SimState): Record<string, string> {
+    return state.repo.getServerBranches(state.gitHub);
+}
+
+/** The tags on the colleague's GitHub repository (tag → commit). */
+export function gitHubTags(state: SimState): Record<string, string> {
+    return state.repo.getServerTags(state.gitHub);
+}
+
+/** Where a branch points on GitHub, or null. */
+export function gitHubTip(state: SimState, branch: string): string | null {
+    return gitHubBranches(state)[branch] ?? null;
+}
+
+/** The names this laptop has for the colleague's GitHub repository right now (usually just `origin`). */
+export function gitHubRemotes(state: SimState): string[] {
+    const key = serverKey(state.gitHub);
+    return Object.entries(state.repo.getRemotes())
+        .filter(([, url]) => serverKey(url) === key)
+        .map(([name]) => name);
+}
+
+/** What this laptop last heard from GitHub about `branch` (`origin/<branch>` under any name), or null. */
+export function fetchedTip(state: SimState, branch: string): string | null {
+    const refs = state.repo.getRemoteTrackingRefs();
+    for (const name of gitHubRemotes(state)) {
+        const id = refs[`${name}/${branch}`];
+        if (id) return id;
+    }
+    return null;
 }
 
 /** Where a local branch points, or null. */
@@ -70,13 +101,14 @@ export function reachableFromLocal(repo: GitRepository): string[] {
 
 /**
  * Every commit something still points at: local branches, HEAD (even detached), tags, and what is
- * on origin. Not the reflog, ORIG_HEAD or the stash: work that only lives there is work you had to
+ * on GitHub. Not the reflog, ORIG_HEAD or the stash: work that only lives there is work you had to
  * dig out again.
  */
-export function reachableFromAnyRef(repo: GitRepository): string[] {
+export function reachableFromAnyRef(state: SimState): string[] {
+    const { repo } = state;
     const starts = [
         ...Object.values(repo.getBranchHeads()),
-        ...Object.values(repo.getRemoteBranches("origin")),
+        ...Object.values(gitHubBranches(state)),
         ...repo.getTags().values(),
     ];
     const head = repo.getHeadCommitId();
@@ -88,8 +120,9 @@ export function reachableFromAnyRef(repo: GitRepository): string[] {
  * True if `commit`'s work survives somewhere a ref points: the commit itself, or a copy of it (a
  * cherry-pick or rebase makes a new commit with the same files).
  */
-export function workSurvives(repo: GitRepository, commit: string): boolean {
-    const reachable = reachableFromAnyRef(repo);
+export function workSurvives(state: SimState, commit: string): boolean {
+    const { repo } = state;
+    const reachable = reachableFromAnyRef(state);
     return reachable.includes(commit) || reachable.some(id => sameTree(repo, id, commit));
 }
 

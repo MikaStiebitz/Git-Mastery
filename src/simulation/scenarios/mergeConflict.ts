@@ -1,11 +1,12 @@
 import {
     contains,
     fileAt,
+    gitHubBranches,
+    gitHubTip,
     hasConflictMarkers,
     isClean,
     justRan,
     localTip,
-    originTip,
     printed,
     workingFile,
 } from "../checks";
@@ -130,7 +131,7 @@ function commitHasMarkers(state: SimState, commit: string | null): boolean {
 
 /** Some commit on GitHub, on any branch, has conflict markers in it. */
 function markersOnGitHub(state: SimState): boolean {
-    const tips = Object.values(state.repo.getRemoteBranches("origin")).filter(id => state.repo.hasCommit(id));
+    const tips = Object.values(gitHubBranches(state)).filter(id => state.repo.hasCommit(id));
     return state.repo.revList(tips).some(id => commitHasMarkers(state, id));
 }
 
@@ -170,7 +171,7 @@ function bannerHasBoth(state: SimState): boolean {
 /** Goal 3: GitHub's copy of the branch is the merged one, so the pull request has no conflicts left. */
 function branchIsPushed(state: SimState): boolean {
     const local = localTip(state.repo, BRANCH);
-    return hasMain(state, local) && originTip(state.repo, BRANCH) === local;
+    return hasMain(state, local) && gitHubTip(state, BRANCH) === local;
 }
 
 /** The banner script in the working tree, as Sofia would see it in the editor. */

@@ -394,7 +394,7 @@ export function useSimulation(scenario: Scenario) {
             const next = lines.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
             append(lines.filter(line => !isUiMarker(line)));
             if (next) openMergetoolEditor(next.substring(OPEN_MERGETOOL_MARKER.length));
-            handleEvents(session.afterEdit());
+            handleEvents(session.afterEdit("git mergetool"));
         },
         [append, handleEvents, mergetoolPathFor, openMergetoolEditor, session],
     );
@@ -417,7 +417,7 @@ export function useSimulation(scenario: Scenario) {
             if (!pending || session.gitRepository.getPatchSession() !== pending) return;
             const { transcript, applied } = session.gitRepository.finishPatchSession(answers);
             append(transcript);
-            if (applied) handleEvents(session.afterEdit());
+            if (applied) handleEvents(session.afterEdit(pending.command));
         },
         [append, handleEvents, patchSession, session],
     );

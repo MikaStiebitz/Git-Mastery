@@ -38,6 +38,8 @@ export class SimulationSession {
 
     private readonly facts: Record<string, string>;
     private readonly history: CommandRecord[] = [];
+    /** The colleague's GitHub repository, by URL (see `SimState.gitHub`). */
+    private readonly gitHub: string;
     private readonly fired = new Set<string>();
     private readonly marks = new Set<string>();
     private readonly hintsGiven = new Set<string>();
@@ -55,6 +57,7 @@ export class SimulationSession {
         const builder = new ScenarioBuilder(this.fileSystem, this.gitRepository, this.commandProcessor);
         scenario.setup(builder);
         this.facts = { ...builder.facts };
+        this.gitHub = builder.gitHubUrl;
         this.scrollback = [...builder.scrollback];
         this.commandProcessor.setCurrentDirectory("/");
         this.lastGoals = this.evaluateGoals(this.state());
@@ -149,9 +152,13 @@ export class SimulationSession {
      * Something changed the repository without a command of its own: a file saved in the editor,
      * the hunks picked for `git add -p`, a file `git mergetool` marked resolved (the page did the
      * change). Each is a step of its own, so it is judged like a command.
+     *
+     * `cause` is the command that asked for the change (`git restore -p`, `git mergetool`): a case
+     * that fails here names it, the way a failing command does. It is not a step of the history and
+     * no check sees it as the last command, so nothing reacts to it twice.
      */
-    afterEdit(): SimEvent[] {
-        return this.evaluate(undefined);
+    afterEdit(cause?: string): SimEvent[] {
+        return this.evaluate(undefined, cause);
     }
 
     /** Ask the colleague one of the case's questions. */
@@ -187,6 +194,7 @@ export class SimulationSession {
         return {
             repo: this.gitRepository,
             fs: this.fileSystem,
+            gitHub: this.gitHub,
             facts: this.facts,
             history: this.history,
             last,
@@ -203,7 +211,7 @@ export class SimulationSession {
         }));
     }
 
-    private evaluate(last: CommandRecord | undefined): SimEvent[] {
+    private evaluate(last: CommandRecord | undefined, cause?: string): SimEvent[] {
         if (this.currentStatus !== "playing") return [];
         const events: SimEvent[] = [];
         const state = this.state(last);
@@ -221,7 +229,7 @@ export class SimulationSession {
                 id: failure.id,
                 explanationKey: failure.explanationKey,
                 rescueKey: failure.rescueKey,
-                command: last?.command,
+                command: last?.command ?? cause,
             };
             events.push(...failure.lines.map(line => chat(line)));
             events.push({

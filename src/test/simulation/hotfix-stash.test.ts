@@ -276,6 +276,21 @@ describe("case: hotfix in the middle of a feature (Kenji)", () => {
         expect(said(events)).toContain("sim.hotfixStash.f.workLost.line1");
     });
 
+    it("fails when the hunk picker of `git restore -p` discards the wishlist, and names that command", () => {
+        const session = sit(hotfixStash);
+        const command = `git restore -p ${WISHLIST}`;
+        play(session, command);
+        expect(session.status).toBe("playing");
+        const pending = session.gitRepository.getPatchSession()!;
+        expect(pending.command).toBe(command);
+        const answers = pending.files.flatMap(file => file.hunks.map(() => "y" as const));
+        const { applied } = session.gitRepository.finishPatchSession(answers);
+        expect(applied).toBe(true);
+        const events = session.afterEdit(pending.command);
+        expect(session.getFailure()).toMatchObject({ id: "workLost", command });
+        expect(said(events)).toContain("sim.hotfixStash.f.workLost.line1");
+    });
+
     it("fails when the stash is dropped or cleared before it was popped", () => {
         const dropped = sit(hotfixStash);
         play(dropped, "git stash -u", "git stash drop");

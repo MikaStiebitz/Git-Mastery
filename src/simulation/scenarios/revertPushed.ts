@@ -1,4 +1,4 @@
-import { commitsSince, contains, fileAt, isClean, justRan, localTip, originTip, printed, workingFile } from "../checks";
+import { commitsSince, contains, fileAt, gitHubTip, isClean, justRan, localTip, printed, workingFile } from "../checks";
 import type { Scenario, SimState } from "../types";
 
 /**
@@ -158,7 +158,7 @@ function restUnchanged(state: SimState, commit: string | null): boolean {
 }
 
 function gitHubMain(state: SimState): string | null {
-    return originTip(state.repo, "main");
+    return gitHubTip(state, "main");
 }
 
 /** The history everyone has pulled is still all there on GitHub, with something new on top. */
@@ -203,10 +203,10 @@ function cleanRevert(state: SimState): boolean {
 
 /**
  * GitHub's `main` lost commits everyone has pulled (a force push over them, or `main` deleted).
- * Judged only while the laptop knows `origin`: `git remote remove` is local and leaves GitHub as it was.
+ * GitHub is read by URL: `git remote remove` or `set-url` changes this laptop, not GitHub.
  */
 function historyRewritten(state: SimState): boolean {
-    return "origin" in state.repo.getRemotes() && !contains(state.repo, gitHubMain(state), state.facts.mainBefore!);
+    return !contains(state.repo, gitHubMain(state), state.facts.mainBefore!);
 }
 
 /** Nothing has happened yet: both `main`s where they were, nothing changed in the files. */

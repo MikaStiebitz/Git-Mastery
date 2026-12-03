@@ -143,16 +143,19 @@ export class PushCommand implements Command {
         const updates: RefUpdate[] = [];
         const tracked: string[] = [];
         let objects = 0;
+        /** The local commits this push names, whether the server took them or not (for `--follow-tags`). */
+        const pushedTips: string[] = [];
+
+        const noSuchSource = (src: string): string[] => [
+            `error: src refspec ${src} does not match any`,
+            `error: failed to push some refs to '${url}'`,
+            ...refSuggestionHints(src, repo.getBornBranches()),
+        ];
 
         const pushBranch = (src: string, dst: string, forced: boolean): string[] | null => {
             const localId = repo.resolveCommit(src);
-            if (!localId) {
-                return [
-                    `error: src refspec ${src} does not match any`,
-                    `error: failed to push some refs to '${url}'`,
-                    ...refSuggestionHints(src, repo.getBornBranches()),
-                ];
-            }
+            if (!localId) return noSuchSource(src);
+            pushedTips.push(localId);
             if (dryRun) {
                 updates.push({ line: ` * [new branch]      ${src} -> ${dst}`, ok: true });
                 return null;
@@ -263,8 +266,18 @@ export class PushCommand implements Command {
             if (problem) return problem;
         }
 
-        if (flags.tags !== undefined || flags["follow-tags"] !== undefined) {
+        // Tags go out with the branches, so they are sent only once every branch ref got through
+        // without an error: when Git aborts the push (a refspec that matches nothing), no tag leaves
+        // either. `--tags` sends every tag; `--follow-tags` only the annotated ones that point into
+        // the history this push names.
+        const pushTags = (): void => {
+            if (flags.tags === undefined && flags["follow-tags"] === undefined) return;
+            const followed = flags.tags === undefined ? new Set(repo.revList(pushedTips)) : null;
             for (const tag of repo.getTagsList()) {
+                if (followed) {
+                    const object = repo.getTagObject(tag);
+                    if (!object?.annotation || !followed.has(object.target)) continue;
+                }
                 const result = dryRun ? "new" : repo.pushTag(remote, tag, force);
                 if (result === "new") updates.push({ line: ` * [new tag]         ${tag} -> ${tag}`, ok: true });
                 if (result === "rejected")
@@ -274,8 +287,11 @@ export class PushCommand implements Command {
                         rejected: "already exists",
                     });
             }
-            if (flags.tags !== undefined && refspecs.length === 0)
-                return this.report(repo, url, updates, tracked, objects, quiet);
+        };
+
+        if (flags.tags !== undefined && refspecs.length === 0) {
+            pushTags();
+            return this.report(repo, url, updates, tracked, objects, quiet);
         }
 
         if (deleteMode) {
@@ -303,6 +319,7 @@ export class PushCommand implements Command {
                 const error = pushBranch(name, name, false);
                 if (error) return error;
             }
+            pushTags();
             return this.report(repo, url, updates, tracked, objects, quiet);
         }
 
@@ -311,7 +328,15 @@ export class PushCommand implements Command {
             if (!branch) return barePushProblem() ?? [];
             const error = pushBranch(branch, branch, false);
             if (error) return error;
+            pushTags();
             return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        // Git matches every refspec before it sends anything: one that names nothing aborts the push.
+        for (const spec of refspecs) {
+            const src = spec.replace(/^\+/, "").split(":")[0] ?? "";
+            const resolved = src === "HEAD" ? (branch ?? "HEAD") : src;
+            if (src !== "" && !repo.resolveCommit(resolved)) return noSuchSource(resolved);
         }
 
         for (const spec of refspecs) {
@@ -344,6 +369,7 @@ export class PushCommand implements Command {
             const error = pushBranch(resolvedSrc, dst, forced);
             if (error) return error;
         }
+        pushTags();
         return this.report(repo, url, updates, tracked, objects, quiet);
     }
 
