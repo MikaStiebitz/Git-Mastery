@@ -93,11 +93,13 @@ export function JoinInvite({ code }: { code: string }) {
     };
 
     const preview = load.state === "ready" ? load.preview : null;
-    const canAutoJoin = awaiting && signedIn && preview !== null && preview.joinOpen && role !== "teacher";
+    const canAutoJoin = awaiting && signedIn && preview !== null && role !== "teacher";
 
-    // Finish what "Create account & join" started, the moment the dialog produces a session. The
-    // ref makes it one request per visit, whatever re-renders (or a strict-mode replay) follow. A
-    // closed class or a teacher account never gets here, and the page explains why instead.
+    // Finish what "Create account & join" (or "Sign in & open") started, the moment the dialog
+    // produces a session. The ref makes it one request per visit, whatever re-renders (or a
+    // strict-mode replay) follow. A teacher account never gets here, and the page explains why
+    // instead. A closed class still gets the request: its members are let back in, and anyone else
+    // is told they are not in it.
     useEffect(() => {
         if (!canAutoJoin || autoJoinSent.current) return;
         autoJoinSent.current = true;
@@ -168,10 +170,12 @@ export function JoinInvite({ code }: { code: string }) {
                 <span>{t("classroom.join.privacy")}</span>
             </p>
 
-            {!joinOpen && (
-                <p className="text-gm-coral mt-6 flex items-start gap-2 text-sm leading-relaxed" role="status">
-                    <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    {t("classroom.error.class_closed")}
+            {/* Closed to newcomers only: someone already in the class can still open it from
+                here, so the way in stays, and the Worker decides who that is. */}
+            {!joinOpen && role !== "teacher" && (
+                <p className="text-gm-ink-soft mt-6 flex items-start gap-2 text-sm leading-relaxed" role="status">
+                    <Lock className="text-gm-coral mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    {t("classroom.join.closedNotice")}
                 </p>
             )}
 
@@ -193,54 +197,64 @@ export function JoinInvite({ code }: { code: string }) {
                         </div>
                     </div>
                 ) : signedIn ? (
-                    joinOpen && (
-                        <>
-                            <Button
-                                size="lg"
-                                onClick={() => void joinNow()}
-                                disabled={busy}
-                                className="w-full sm:w-auto">
-                                {busy ? (
-                                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-                                ) : (
-                                    <LogIn className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
-                                )}
-                                {busy ? t("classroom.join.joining") : t("classroom.join.joinClass")}
-                            </Button>
-                            <p className="text-gm-ink-dim mt-3 text-sm">
-                                {fillTemplate(t("classroom.join.asUser"), { name: username ?? "" })}{" "}
-                                <button
-                                    type="button"
-                                    onClick={() => openAccount()}
-                                    className="text-gm-ink-soft hover:text-gm-lime focus-visible:outline-gm-cyan cursor-pointer rounded font-semibold underline underline-offset-4 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2">
-                                    {t("classroom.join.notYou")}
-                                </button>
-                            </p>
-                        </>
-                    )
+                    <>
+                        <Button
+                            size="lg"
+                            variant={joinOpen ? "default" : "outline"}
+                            onClick={() => void joinNow()}
+                            disabled={busy}
+                            className="w-full sm:w-auto">
+                            {busy ? (
+                                <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                            ) : (
+                                <LogIn className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
+                            )}
+                            {!joinOpen
+                                ? t("classroom.join.openClass")
+                                : busy
+                                  ? t("classroom.join.joining")
+                                  : t("classroom.join.joinClass")}
+                        </Button>
+                        <p className="text-gm-ink-dim mt-3 text-sm">
+                            {fillTemplate(t(joinOpen ? "classroom.join.asUser" : "classroom.join.signedInAs"), {
+                                name: username ?? "",
+                            })}{" "}
+                            <button
+                                type="button"
+                                onClick={() => openAccount()}
+                                className="text-gm-ink-soft hover:text-gm-lime focus-visible:outline-gm-cyan cursor-pointer rounded font-semibold underline underline-offset-4 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2">
+                                {t("classroom.join.notYou")}
+                            </button>
+                        </p>
+                    </>
+                ) : !joinOpen ? (
+                    <Button size="lg" variant="outline" onClick={() => startAccount("signIn")}>
+                        <LogIn className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
+                        {t("classroom.join.signInOpen")}
+                    </Button>
                 ) : (
-                    joinOpen && (
-                        <>
-                            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                                <Button size="lg" onClick={() => startAccount("register")}>
-                                    <UserPlus className="h-5 w-5" aria-hidden="true" />
-                                    {t("classroom.join.register")}
-                                </Button>
-                                <Button size="lg" variant="outline" onClick={() => startAccount("signIn")}>
-                                    <LogIn className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
-                                    {t("classroom.join.signIn")}
-                                </Button>
-                            </div>
-                            <p className="text-gm-ink-dim mt-4 text-sm leading-relaxed">
-                                {t("classroom.join.accountNote")}
-                            </p>
-                        </>
-                    )
+                    <>
+                        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                            <Button size="lg" onClick={() => startAccount("register")}>
+                                <UserPlus className="h-5 w-5" aria-hidden="true" />
+                                {t("classroom.join.register")}
+                            </Button>
+                            <Button size="lg" variant="outline" onClick={() => startAccount("signIn")}>
+                                <LogIn className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />
+                                {t("classroom.join.signIn")}
+                            </Button>
+                        </div>
+                        <p className="text-gm-ink-dim mt-4 text-sm leading-relaxed">
+                            {t("classroom.join.accountNote")}
+                        </p>
+                    </>
                 )}
 
                 {joinFailure && (
                     <p role="alert" className="text-gm-coral mt-4 text-sm">
-                        {describe(joinFailure)}
+                        {/* On a closed class the notice above already says why; what is new is
+                            that this account is not one of its members. */}
+                        {joinFailure.code === "class_closed" ? t("classroom.join.notMember") : describe(joinFailure)}
                     </p>
                 )}
             </div>

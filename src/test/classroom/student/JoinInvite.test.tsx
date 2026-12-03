@@ -159,12 +159,59 @@ describe("the invite, signed in", () => {
         expect(screen.queryByRole("button", { name: en("classroom.join.joinClass") })).not.toBeInTheDocument();
     });
 
-    it("says a closed class is closed instead of offering to join", async () => {
+});
+
+describe("a class that is closed to new students", () => {
+    beforeEach(() => {
         mocks.previewClass.mockResolvedValue(preview({ joinOpen: false }));
+    });
+
+    it("says so, and still lets a member open it", async () => {
         mocks.auth = { signedIn: true, role: "student", username: "ada" };
         await renderInvite();
-        expect(screen.getByText(en("classroom.error.class_closed"))).toBeInTheDocument();
+        expect(screen.getByRole("status")).toHaveTextContent(en("classroom.join.closedNotice"));
         expect(screen.queryByRole("button", { name: en("classroom.join.joinClass") })).not.toBeInTheDocument();
+        expect(screen.getByText(en("classroom.join.signedInAs", { name: "ada" }))).toBeInTheDocument();
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: en("classroom.join.openClass") }));
+        });
+
+        expect(mocks.joinClass).toHaveBeenCalledWith("student-token", CODE);
+        expect(mocks.push).toHaveBeenCalledWith(classHref(12));
+    });
+
+    it("tells someone who is not in it that this account is not a member", async () => {
+        mocks.joinClass.mockResolvedValue({ ok: false, code: "class_closed", status: 403, retryable: false });
+        mocks.auth = { signedIn: true, role: "student", username: "ada" };
+        await renderInvite();
+
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: en("classroom.join.openClass") }));
+        });
+
+        expect(screen.getByRole("alert")).toHaveTextContent(en("classroom.join.notMember"));
+        expect(mocks.push).not.toHaveBeenCalled();
+    });
+
+    it("offers no new account, only signing in, and opens the class once signed in", async () => {
+        const { rerenderInvite } = await renderInvite();
+        expect(screen.queryByRole("button", { name: en("classroom.join.register") })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: en("classroom.join.signInOpen") }));
+        expect(mocks.openAccount).toHaveBeenCalledWith({ tab: "signIn" });
+
+        mocks.auth = { signedIn: true, role: "student", username: "ada" };
+        await rerenderInvite();
+
+        expect(mocks.joinClass).toHaveBeenCalledTimes(1);
+        expect(mocks.push).toHaveBeenCalledWith(classHref(12));
+    });
+
+    it("shows a teacher only why they cannot join", async () => {
+        mocks.auth = { signedIn: true, role: "teacher", username: "frau_berg" };
+        await renderInvite();
+        expect(screen.queryByText(en("classroom.join.closedNotice"))).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: en("classroom.join.openClass") })).not.toBeInTheDocument();
     });
 });
 

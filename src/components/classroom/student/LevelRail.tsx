@@ -58,14 +58,14 @@ function Station({
     last: boolean;
     onStart: (ref: LevelRef) => void;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const level = catalogLevel(state.ref);
     const name = level ? t(level.nameKey) : state.ref;
     const stage = level ? t(level.stageNameKey) : "";
     const locked = !state.unlocked;
 
     const spoken = state.completed
-        ? fillTemplate(t("classroom.rail.done"), { stars })
+        ? fillTemplate(t("classroom.rail.done"), { stars }, language)
         : state.isNext
           ? t("classroom.rail.next")
           : locked

@@ -75,6 +75,52 @@ export function useUnsavedChangesWarning(active: boolean): void {
     }, [active]);
 }
 
+/**
+ * While `active`, a click on any link that would take the page somewhere else in the site (the top
+ * bar, the footer, the dashboard's own links) is held back and handed to `onAttempt`, which asks
+ * first. Client-side navigation never fires `beforeunload`, so without this only reloads and closed
+ * tabs would ask. `onAttempt` gets a `proceed` that follows the very same link, so a Next.js link
+ * stays a client-side navigation with the right base path.
+ *
+ * Captured on the document, ahead of React's own listeners, so a link's handler never runs for a
+ * click that was held back. New-tab clicks, downloads, other origins and same-page anchors pass.
+ */
+export function useLeaveGuard(active: boolean, onAttempt: (proceed: () => void) => void): void {
+    const attempt = useRef(onAttempt);
+    useLayoutEffect(() => {
+        attempt.current = onAttempt;
+    }, [onAttempt]);
+
+    useEffect(() => {
+        if (!active) return;
+        let bypass = false;
+        const onClick = (event: MouseEvent) => {
+            if (bypass || event.defaultPrevented || event.button !== 0) return;
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
+            if (!(anchor instanceof HTMLAnchorElement)) return;
+            if ((anchor.target && anchor.target !== "_self") || anchor.hasAttribute("download")) return;
+            const to = new URL(anchor.href, window.location.href);
+            if (to.origin !== window.location.origin) return;
+            if (to.pathname === window.location.pathname && to.search === window.location.search) return;
+
+            event.preventDefault();
+            event.stopPropagation();
+            attempt.current(() => {
+                bypass = true;
+                try {
+                    if (anchor.isConnected) anchor.click();
+                    else window.location.assign(to.href);
+                } finally {
+                    bypass = false;
+                }
+            });
+        };
+        document.addEventListener("click", onClick, true);
+        return () => document.removeEventListener("click", onClick, true);
+    }, [active]);
+}
+
 export type CopyState = { key: string; ok: boolean } | null;
 
 /**

@@ -118,6 +118,13 @@ const classroom = {
     "classroom.join.joinClass": "क्लास में शामिल हों",
     "classroom.join.asUser": "आप {name} के रूप में शामिल होंगे।",
     "classroom.join.notYou": "यह आप नहीं हैं?",
+    "classroom.join.closedNotice":
+        "यह क्लास अभी नए विद्यार्थी नहीं ले रही है। अगर आप पहले से इसमें हैं, तो इसे यहीं से खोल सकते हैं।",
+    "classroom.join.openClass": "क्लास खोलें",
+    "classroom.join.signInOpen": "साइन इन करें और खोलें",
+    "classroom.join.signedInAs": "आप {name} के रूप में साइन इन हैं।",
+    "classroom.join.notMember":
+        "यह खाता इस क्लास में नहीं है, और क्लास अभी नए विद्यार्थी नहीं ले रही है। अपने शिक्षक से जुड़ना चालू करने को कहें।",
     "classroom.join.teacherTitle": "शिक्षक खाते क्लास में शामिल नहीं हो सकते",
     "classroom.join.teacherBody":
         "आप शिक्षक खाते से साइन इन हैं। शिक्षार्थी के रूप में जुड़ने के लिए शिक्षार्थी खाते से साइन इन करें, या खाता सेटिंग्स में इस खाते की भूमिका बदलें।",

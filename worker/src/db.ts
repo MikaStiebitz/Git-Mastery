@@ -888,7 +888,12 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
         db.prepare(CLASS_COMPLETIONS_SQL).bind(classId, JSON.stringify(levels)),
     ]);
 
+    // Where a student is and when they were last active count only on this class's levels: the
+    // join page promises the teacher sees their progress on those and nothing else, and the cursor
+    // is the student's bookmark across the whole game (a late evening in another stage included).
+    const classLevels = new Set(levels);
     const byUser = new Map<number, MemberProgress>();
+    const lastActive = new Map<number, number>();
     const ordered: MemberProgress[] = [];
     for (const row of (members?.results ?? []) as {
         user_id: number;
@@ -898,13 +903,16 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
         level: number | null;
         updated_at: number | null;
     }[]) {
+        const ref = row.stage === null || row.level === null ? null : `${row.stage.toLowerCase()}/${row.level}`;
+        const inClass = ref !== null && classLevels.has(ref);
         const member: MemberProgress = {
             username: row.username,
             joinedAt: isoSeconds(row.joined_at),
-            lastActiveAt: row.updated_at === null ? null : isoSeconds(row.updated_at),
-            current: row.stage === null || row.level === null ? null : `${row.stage}/${row.level}`,
+            lastActiveAt: null,
+            current: inClass ? ref : null,
             completed: {},
         };
+        if (inClass && row.updated_at !== null) lastActive.set(row.user_id, row.updated_at);
         byUser.set(row.user_id, member);
         ordered.push(member);
     }
@@ -916,7 +924,14 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
         stars: number;
     }[]) {
         const member = byUser.get(row.user_id);
-        if (member) member.completed[row.subject] = { at: isoSeconds(row.occurred_at), stars: row.stars };
+        if (!member) continue;
+        member.completed[row.subject] = { at: isoSeconds(row.occurred_at), stars: row.stars };
+        lastActive.set(row.user_id, Math.max(lastActive.get(row.user_id) ?? 0, row.occurred_at));
+    }
+
+    for (const [userId, seconds] of lastActive) {
+        const member = byUser.get(userId);
+        if (member) member.lastActiveAt = isoSeconds(seconds);
     }
 
     return ordered;

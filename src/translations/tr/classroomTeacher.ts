@@ -112,7 +112,7 @@ const classroomTeacher = {
     "classroom.teacher.matrix.studentLabel":
         "{name}: {total} seviyeden {done} tanesini tamamladı · {active}. Ayrıntıları göster",
     "classroom.teacher.matrix.active": "Son etkinlik: {time}",
-    "classroom.teacher.matrix.neverActive": "Henüz eşitlenmedi",
+    "classroom.teacher.matrix.neverActive": "Bu sınıfta henüz etkinlik yok",
     "classroom.teacher.matrix.cellDone": "{date} tarihinde tamamlandı, {stars}",
     "classroom.teacher.matrix.cellOpen": "henüz tamamlanmadı",
     "classroom.teacher.matrix.cellHead": "şu an oynuyor (HEAD)",
@@ -173,6 +173,7 @@ const classroomTeacher = {
     "classroom.teacher.plan.inPlan.one": "Planda {count} seviye",
     "classroom.teacher.plan.inPlan.other": "Planda {count} seviye",
     "classroom.teacher.plan.handle": "{level} seviyesini taşı ({total} içinden {position}. sırada)",
+    "classroom.teacher.plan.handleRole": "sürükleme tutamacı",
     "classroom.teacher.plan.moveUp": "{level} seviyesini yukarı taşı",
     "classroom.teacher.plan.moveDown": "{level} seviyesini aşağı taşı",
     "classroom.teacher.plan.remove": "{level} seviyesini plandan çıkar",

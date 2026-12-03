@@ -1,8 +1,7 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, BarChart3, CalendarClock, Eye, ListOrdered, Settings2, Users } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -13,7 +12,7 @@ import type { TeacherClassDetail } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { formatDate } from "./format";
-import { useNow, usePlural, useUnsavedChangesWarning } from "./hooks";
+import { useLeaveGuard, useNow, usePlural, useUnsavedChangesWarning } from "./hooks";
 import { InvitePanel } from "./InvitePanel";
 import { LevelsTab } from "./LevelsTab";
 import { samePlan, type Plan } from "./planList";
@@ -31,6 +30,56 @@ interface Drafts {
     id: number;
     plan: Plan | null;
     settings: SettingsValues | null;
+}
+
+const DRAFTS_KEY = (id: number) => `gm-class-drafts:${id}`;
+
+function isSettingsValues(value: unknown): value is SettingsValues {
+    if (typeof value !== "object" || value === null) return false;
+    const v = value as Record<string, unknown>;
+    return (
+        typeof v.name === "string" &&
+        typeof v.note === "string" &&
+        typeof v.due === "string" &&
+        typeof v.sequential === "boolean" &&
+        typeof v.joinOpen === "boolean" &&
+        typeof v.graphVisible === "boolean" &&
+        typeof v.graphInteractive === "boolean"
+    );
+}
+
+/**
+ * Unsaved edits kept for this tab, so the browser's Back button (which nothing can hold back in a
+ * client-side app) and an accidental trip elsewhere cost nothing: coming back to the class brings
+ * the draft back, with the save bar showing it. sessionStorage, so it never outlives the tab.
+ */
+function readStoredDrafts(id: number): Drafts {
+    const empty: Drafts = { id, plan: null, settings: null };
+    try {
+        const raw = sessionStorage.getItem(DRAFTS_KEY(id));
+        if (!raw) return empty;
+        const parsed = JSON.parse(raw) as { plan?: unknown; settings?: unknown };
+        const plan =
+            Array.isArray(parsed.plan) && parsed.plan.every(ref => typeof ref === "string")
+                ? cleanLevelRefs(parsed.plan as string[])
+                : null;
+        return { id, plan, settings: isSettingsValues(parsed.settings) ? parsed.settings : null };
+    } catch {
+        return empty;
+    }
+}
+
+function storeDrafts(drafts: Drafts): void {
+    try {
+        if (drafts.plan === null && drafts.settings === null) sessionStorage.removeItem(DRAFTS_KEY(drafts.id));
+        else
+            sessionStorage.setItem(
+                DRAFTS_KEY(drafts.id),
+                JSON.stringify({ plan: drafts.plan, settings: drafts.settings }),
+            );
+    } catch {
+        // Without storage the drafts live as long as the page, as before.
+    }
 }
 
 /**
@@ -52,16 +101,15 @@ export function ClassDashboard({
 }) {
     const { t, language } = useLanguage();
     const plural = usePlural();
-    const router = useRouter();
     const now = useNow(60_000);
     const baseId = useId();
 
     const [tab, setTab] = useState<Tab>(initialTab ?? "progress");
     const triggers = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
     const [sort, setSort] = useState<MemberSort>("name");
-    const [leaveTo, setLeaveTo] = useState<string | null>(null);
+    const [leave, setLeave] = useState<{ proceed: () => void } | null>(null);
 
-    const [stored, setDrafts] = useState<Drafts>({ id: detail.id, plan: null, settings: null });
+    const [stored, setDrafts] = useState<Drafts>(() => readStoredDrafts(detail.id));
     const drafts: Drafts = stored.id === detail.id ? stored : { id: detail.id, plan: null, settings: null };
     const updateDrafts = (patch: Partial<Omit<Drafts, "id">>) =>
         setDrafts(current => ({
@@ -76,6 +124,26 @@ export function ClassDashboard({
     const dirty = planDirty || settingsDirty;
 
     useUnsavedChangesWarning(dirty);
+
+    // When the class shown was last read from the Worker: every new `detail` is a fresh read (the
+    // first load, a refresh, or a save, which answers with the whole class again).
+    const [loadedAt, setLoadedAt] = useState(() => Date.now());
+    const shownDetail = useRef(detail);
+    useEffect(() => {
+        if (shownDetail.current === detail) return;
+        shownDetail.current = detail;
+        setLoadedAt(Date.now());
+    }, [detail]);
+    // Every in-site link while edits are pending (the top bar, the footer, "All classes", the
+    // student view) asks first, the same way.
+    useLeaveGuard(dirty, proceed => setLeave({ proceed }));
+
+    // Only what is really unsaved is kept: a draft that matches the saved class is no draft.
+    const keepPlan = planDirty ? drafts.plan : null;
+    const keepSettings = settingsDirty ? drafts.settings : null;
+    useEffect(() => {
+        storeDrafts({ id: detail.id, plan: keepPlan, settings: keepSettings });
+    }, [detail.id, keepPlan, keepSettings]);
 
     /** Switch tabs from inside a panel ("pick levels"): the same path as a click on the tab itself. */
     const goTo = (next: Tab) => {
@@ -103,13 +171,6 @@ export function ClassDashboard({
         goTo(TABS[(target + TABS.length) % TABS.length]!);
     };
 
-    /** In-app links skip `beforeunload`, so the dashboard's own links ask before dropping edits. */
-    const guard = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-        if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-        event.preventDefault();
-        setLeaveTo(href);
-    };
-
     const due = dueState(detail.dueAt, new Date(now));
     const memberCount = detail.members.length;
 
@@ -119,7 +180,6 @@ export function ClassDashboard({
                 <div className="min-w-0">
                     <Link
                         href="/classroom"
-                        onClick={guard("/classroom")}
                         className="text-gm-ink-dim hover:text-gm-ink focus-visible:outline-gm-cyan -ms-1 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-1 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3">
                         <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                         {t("classroom.teacher.back")}
@@ -163,9 +223,7 @@ export function ClassDashboard({
                 </div>
 
                 <Button asChild variant="outline" className="self-start">
-                    <Link
-                        href={classHref(detail.id, { preview: "1" })}
-                        onClick={guard(classHref(detail.id, { preview: "1" }))}>
+                    <Link href={classHref(detail.id, { preview: "1" })}>
                         <Eye className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
                         {t("classroom.teacher.preview")}
                     </Link>
@@ -225,6 +283,7 @@ export function ClassDashboard({
                         {value === "progress" && (
                             <ProgressTab
                                 detail={detail}
+                                loadedAt={loadedAt}
                                 onDetailChange={onDetailChange}
                                 sort={sort}
                                 onSortChange={setSort}
@@ -253,15 +312,15 @@ export function ClassDashboard({
             </Tabs>
 
             <ConfirmDialog
-                open={leaveTo !== null}
-                onOpenChange={open => !open && setLeaveTo(null)}
+                open={leave !== null}
+                onOpenChange={open => !open && setLeave(null)}
                 title={t("classroom.teacher.leave.title")}
                 description={<p>{t("classroom.teacher.leave.body")}</p>}
                 confirmLabel={t("classroom.teacher.leave.confirm")}
                 onConfirm={() => {
-                    const href = leaveTo;
-                    setLeaveTo(null);
-                    if (href) router.push(href);
+                    const proceed = leave?.proceed;
+                    setLeave(null);
+                    proceed?.();
                 }}
             />
         </div>

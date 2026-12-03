@@ -23,7 +23,7 @@ const LIMIT_NOTICE_WITHIN = 5;
  * order), and the way to make another. Each row is one pressable link into the class.
  */
 export function TeacherHub({ classes, onReload }: { classes: TeacherClassSummary[]; onReload: () => void }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [creating, setCreating] = useState(false);
     const now = useNow(60_000);
 
@@ -65,6 +65,7 @@ export function TeacherHub({ classes, onReload }: { classes: TeacherClassSummary
                             {fillTemplate(
                                 atLimit ? t("classroom.teacher.hub.limitReached") : t("classroom.teacher.hub.limit"),
                                 { count, max: CLASS_LIMITS.classesPerTeacher },
+                                language,
                             )}
                         </p>
                     )}

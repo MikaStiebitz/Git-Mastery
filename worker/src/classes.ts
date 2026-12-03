@@ -14,7 +14,7 @@
 import { normalizeCode, parseClassId, validateClassInput } from "./classroom";
 import { clientIp, errorResponse, json, noContent, readJson } from "./http";
 import { normalizeUsername } from "./moderation/username";
-import { classJoinGate, classPreviewGate, classWriteGate, type Gate } from "./ratelimit";
+import { classJoinGate, classPreviewGate, classReadGate, classWriteGate, type Gate } from "./ratelimit";
 import type { Env, Role } from "./types";
 import { isPlainRecord } from "./validate";
 import * as db from "./db";
@@ -113,6 +113,9 @@ async function handleJoin(request: Request, env: Env, session: db.SessionUser): 
 }
 
 async function handleGet(request: Request, env: Env, session: db.SessionUser, id: number): Promise<Response> {
+    const gate = await classReadGate(env, session.userId);
+    if (!gate.ok) return rateLimited(gate, request, env);
+
     const view = await db.loadClassView(env.DB, id, session.userId);
     if (!view) return errorResponse("class_not_found", 404, request, env);
     return json(view, 200, request, env);
@@ -121,6 +124,9 @@ async function handleGet(request: Request, env: Env, session: db.SessionUser, id
 async function handleUpdate(request: Request, env: Env, session: db.SessionUser, id: number): Promise<Response> {
     const gate = await classWriteGate(env, session.userId);
     if (!gate.ok) return rateLimited(gate, request, env);
+    // The reply is the whole dashboard again, so a save costs what opening the class costs.
+    const read = await classReadGate(env, session.userId);
+    if (!read.ok) return rateLimited(read, request, env);
 
     const parsed = validateClassInput(await readJson(request), "update");
     if (!parsed.ok) return errorResponse(parsed.error, 400, request, env);

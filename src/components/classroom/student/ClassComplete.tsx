@@ -44,7 +44,7 @@ export function ClassComplete({
     /** Anything the class page adds below the tally, such as the sync note. */
     children?: ReactNode;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const plural = usePlural();
     const panelRef = useRef<HTMLElement>(null);
     const awardRef = useRef<HTMLSpanElement>(null);
@@ -92,7 +92,7 @@ export function ClassComplete({
                     </p>
                     <p className="text-gm-gold mt-3 flex items-center gap-1.5 text-sm font-semibold tabular-nums">
                         <Star className="fill-gm-gold h-4 w-4" aria-hidden="true" />
-                        {fillTemplate(t("classroom.complete.stars"), { stars, max: maxStars })}
+                        {fillTemplate(t("classroom.complete.stars"), { stars, max: maxStars }, language)}
                     </p>
                 </div>
             </div>

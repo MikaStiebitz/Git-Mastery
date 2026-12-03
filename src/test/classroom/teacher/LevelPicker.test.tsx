@@ -76,7 +76,11 @@ beforeEach(() => {
     mocks.push.mockReset();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    // The dashboard keeps unsaved drafts in sessionStorage; every test starts from a clean tab.
+    sessionStorage.clear();
+});
 
 describe("the level picker", () => {
     it("opens on the Levels tab with an empty plan and no save bar", () => {

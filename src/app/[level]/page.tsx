@@ -45,6 +45,7 @@ import { RotateCcw } from "lucide-react";
 import { getDifficultyConfigForStage } from "~/config/difficulties";
 import { getDifficultyForStage, getDifficultyScore } from "~/lib/courseProgress";
 import { ClassBanner } from "~/components/classroom/ClassBanner";
+import { useClassGraphPolicy } from "~/hooks/useClassGraphPolicy";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -73,7 +74,7 @@ function LevelPageContent() {
         setIsFileEditorOpen,
         isAdvancedMode,
         toggleAdvancedMode,
-        isVisualMode,
+        isVisualMode: prefersVisualMode,
         setVisualMode,
         terminalOutput,
         getEditableFiles,
@@ -101,7 +102,13 @@ function LevelPageContent() {
     const [showResetModal, setShowResetModal] = useState(false);
     // The second tab is the commit graph next to the terminal, and the full command log in visual
     // mode, where the graph already sits on the board.
-    const [activePanel, setActivePanel] = useState<"challenge" | "side">("challenge");
+    const [selectedPanel, setActivePanel] = useState<"challenge" | "side">("challenge");
+    // A class can turn the commit graph off for its levels. The board of the visual mode is that
+    // graph, so the level is then played in the terminal, and the graph tab beside it goes too. The
+    // player's own choice of mode stays stored for every other level.
+    const graphPolicy = useClassGraphPolicy();
+    const isVisualMode = prefersVisualMode && graphPolicy.visible;
+    const activePanel = graphPolicy.visible ? selectedPanel : "challenge";
 
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {
@@ -572,8 +579,9 @@ function LevelPageContent() {
     };
 
     // How the level is played: typing in the terminal, or playing command cards on a visual board
-    // (the Oh My Git! way). Remembered across levels and visits.
-    const playModeSwitch = (
+    // (the Oh My Git! way). Remembered across levels and visits. Not offered while a class hides the
+    // graph, since the board is the graph.
+    const playModeSwitch = graphPolicy.visible ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
             <p aria-hidden="true" className="text-gm-ink-dim hidden text-sm md:block">
                 {t("visual.modeLabel")}
@@ -605,7 +613,7 @@ function LevelPageContent() {
                 })}
             </div>
         </div>
-    );
+    ) : null;
 
     return (
         <PageLayout showLevelInfo>
@@ -650,7 +658,7 @@ function LevelPageContent() {
                 {/* On a phone the switch gets its own row; from `sm` it sits in the header, beside
                     the mascot, so the board starts higher up the page. */}
                 <ClientOnly fallback={<div className="mb-3 h-[3.25rem] sm:hidden" />}>
-                    <div className="mb-3 sm:hidden">{playModeSwitch}</div>
+                    {playModeSwitch && <div className="mb-3 sm:hidden">{playModeSwitch}</div>}
                 </ClientOnly>
 
                 {/* Mobile-optimized layout: Stack vertically on mobile, side-by-side on desktop.
@@ -686,27 +694,29 @@ function LevelPageContent() {
                                         <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
                                         <span className="truncate">{t("level.tab.challenge")}</span>
                                     </button>
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        id="level-tab-side"
-                                        aria-selected={activePanel === "side"}
-                                        aria-controls="level-panel-side"
-                                        onClick={() => setActivePanel("side")}
-                                        className={`focus-visible:outline-gm-cyan flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-2.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
-                                            activePanel === "side"
-                                                ? "bg-gm-grape text-gm-ink"
-                                                : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
-                                        }`}>
-                                        {isVisualMode ? (
-                                            <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        ) : (
-                                            <GitGraphIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        )}
-                                        <span className="truncate">
-                                            {isVisualMode ? t("level.tab.log") : t("level.tab.graph")}
-                                        </span>
-                                    </button>
+                                    {graphPolicy.visible && (
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            id="level-tab-side"
+                                            aria-selected={activePanel === "side"}
+                                            aria-controls="level-panel-side"
+                                            onClick={() => setActivePanel("side")}
+                                            className={`focus-visible:outline-gm-cyan flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-2.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
+                                                activePanel === "side"
+                                                    ? "bg-gm-grape text-gm-ink"
+                                                    : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
+                                            }`}>
+                                            {isVisualMode ? (
+                                                <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            ) : (
+                                                <GitGraphIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            )}
+                                            <span className="truncate">
+                                                {isVisualMode ? t("level.tab.log") : t("level.tab.graph")}
+                                            </span>
+                                        </button>
+                                    )}
                                 </div>
                                 {/* Mode Toggle in top right corner */}
                                 <div className="group relative shrink-0">

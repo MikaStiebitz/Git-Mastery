@@ -589,14 +589,19 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             expect([list.status, list.body]).toEqual([500, { error: "server_misconfigured" }]);
         });
 
-        it("is throttled per IP", async () => {
+        it("is throttled per IP, in its own bucket rather than the join bucket", async () => {
             const seen: string[] = [];
-            const env = baseEnv({ RL_CLASS_JOIN: limiter(() => true, seen) });
+            const env = baseEnv({ RL_CLASS_PREVIEW: limiter(() => true, seen) });
             const reply = await call("GET", "/v1/classes/preview?code=ZZZZZZZZ", { env, ip: "198.51.100.4" });
             expect(reply.status).toBe(429);
             expect(reply.body).toEqual({ error: "rate_limited" });
             expect(reply.headers.get("Retry-After")).toBe("60");
-            expect(seen).toEqual(["class:join:ip:198.51.100.4"]);
+            expect(seen).toEqual(["class:preview:ip:198.51.100.4"]);
+
+            // A room full of students joining one after another does not spend the previews.
+            const created = await newClass();
+            const joinOnly = baseEnv({ RL_CLASS_JOIN: limiter(() => true) });
+            expect((await call("GET", `/v1/classes/preview?code=${created.code}`, { env: joinOnly })).status).toBe(200);
         });
 
         it("carries CORS headers for the site, like every other route", async () => {
@@ -892,11 +897,13 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             const { body } = await view(teacher, created.id);
             const [annaRow, bobRow] = body.class.members;
 
+            // Anna is positioned outside the class (branches/2), so the teacher does not see where:
+            // her last activity is the last class level she cleared.
             expect(annaRow).toEqual({
                 username: "anna",
                 joinedAt: expect.any(String),
-                lastActiveAt: expect.any(String),
-                current: "branches/2",
+                lastActiveAt: annaRow.completed["intro/1"].at,
+                current: null,
                 completed: {
                     "intro/1": { at: expect.any(String), stars: 3 },
                     "files/1": { at: expect.any(String), stars: 1 },
@@ -917,12 +924,29 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             const after = (await view(teacher, created.id)).body.class.members[0];
             expect(Object.keys(after.completed)).toEqual(["intro/2"]);
             expect(after.current).toBe("files/1");
+            expect(after.lastActiveAt).not.toBeNull();
 
             // Stars only ever rise, and the dashboard shows the best.
             await sync(carl, { stars: { "intro/2": 2 } });
             await sync(carl, { stars: { "intro/2": 3 } });
             await sync(carl, { stars: { "intro/2": 2 } });
             expect((await view(teacher, created.id)).body.class.members[0].completed["intro/2"].stars).toBe(3);
+        });
+
+        it("shows nothing of where a student plays outside the class, or when", async () => {
+            const created = await newClass(teacher, { levels: ["intro/1", "intro/2"] });
+            await joined(carl, created.code);
+            // Carl's cursor starts on intro/1, a class level, so the teacher sees him there.
+            const start = (await view(teacher, created.id)).body.class.members[0];
+            expect(start.current).toBe("intro/1");
+
+            // Then he plays something else entirely, late in the evening, and clears it.
+            await sync(carl, { events: [level("rebase", 5)], cursor: { stage: "teamwork", level: 2, at: NOW() } });
+            const after = (await view(teacher, created.id)).body.class.members[0];
+            expect(after.current).toBeNull();
+            expect(after.completed).toEqual({});
+            // His sync time no longer says anything either: it was a sync outside the class.
+            expect(after.lastActiveAt).toBeNull();
         });
 
         it("changes with the class's levels, because nothing is copied into the class", async () => {
@@ -1248,6 +1272,44 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             const env = baseEnv({ RL_CLASS_WRITE: limiter(() => true) });
             expect((await call("GET", "/v1/classes", { token: teacher.token, env })).status).toBe(200);
             expect((await call("GET", `/v1/classes/${created.id}`, { token: teacher.token, env })).status).toBe(200);
+            expect((await call("POST", `/v1/classes/${created.id}/leave`, { token: anna.token, env })).status).toBe(
+                204,
+            );
+        });
+    });
+
+    describe("throttling how often a class is opened", () => {
+        it("covers opening a class and saving it, per account, since both read the whole dashboard", async () => {
+            const created = await newClass();
+            await joined(anna, created.code);
+            const seen: string[] = [];
+            const env = baseEnv({ RL_CLASS_READ: limiter(() => true, seen) });
+
+            const opened = await call("GET", `/v1/classes/${created.id}`, { token: teacher.token, env });
+            expect([opened.status, opened.body, opened.headers.get("Retry-After")]).toEqual([
+                429,
+                { error: "rate_limited" },
+                "30",
+            ]);
+            const saved = await call("POST", `/v1/classes/${created.id}`, {
+                token: teacher.token,
+                body: { name: "Renamed" },
+                env,
+            });
+            expect([saved.status, saved.body]).toEqual([429, { error: "rate_limited" }]);
+            // A refused save changes nothing.
+            expect((await view(teacher, created.id)).body.class.name).toBe(created.name);
+
+            const student = await call("GET", `/v1/classes/${created.id}`, { token: anna.token, env });
+            expect(student.status).toBe(429);
+            expect(new Set(seen)).toEqual(new Set([`class:read:${teacher.id}`, `class:read:${anna.id}`]));
+        });
+
+        it("leaves the class list, joining and leaving alone", async () => {
+            const created = await newClass();
+            const env = baseEnv({ RL_CLASS_READ: limiter(() => true) });
+            expect((await call("GET", "/v1/classes", { token: teacher.token, env })).status).toBe(200);
+            expect((await join(anna, created.code, env)).status).toBe(200);
             expect((await call("POST", `/v1/classes/${created.id}/leave`, { token: anna.token, env })).status).toBe(
                 204,
             );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { GitGraph, KeyRound, Loader2, RotateCcw, Save, Trash2, X } from "lucide-react";
 
@@ -60,6 +60,11 @@ export function SettingsTab({
     const [confirm, setConfirm] = useState<"code" | "delete" | null>(null);
     const [deleteName, setDeleteName] = useState("");
     const nameInput = useRef<HTMLInputElement>(null);
+    // The form as last rendered, for a save that comes back after the teacher kept typing.
+    const latestValues = useRef(values);
+    useLayoutEffect(() => {
+        latestValues.current = values;
+    }, [values]);
 
     const set = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) => {
         const next = { ...values, [key]: value };
@@ -94,7 +99,10 @@ export function SettingsTab({
             return;
         }
         onDetailChange(result.class);
-        onDraftChange(null);
+        // Anything typed while the save was on its way stays a draft against the saved settings.
+        const current = latestValues.current;
+        const settled = sameSettings(current, values) || sameSettings(current, settingsFromDetail(result.class));
+        onDraftChange(settled ? null : current);
         setNotice(t("classroom.teacher.settings.saved"));
     };
 

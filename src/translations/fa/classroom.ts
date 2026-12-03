@@ -119,6 +119,13 @@ const classroom = {
     "classroom.join.joinClass": "پیوستن به کلاس",
     "classroom.join.asUser": "به‌عنوان {name} عضو می‌شوی.",
     "classroom.join.notYou": "تو نیستی؟",
+    "classroom.join.closedNotice":
+        "این کلاس فعلاً دانش‌آموز تازه نمی‌پذیرد. اگر از قبل عضوش هستی، می‌توانی همین‌جا بازش کنی.",
+    "classroom.join.openClass": "باز کردن کلاس",
+    "classroom.join.signInOpen": "ورود و باز کردن",
+    "classroom.join.signedInAs": "با نام {name} وارد شده‌ای.",
+    "classroom.join.notMember":
+        "این حساب عضو کلاس نیست و کلاس فعلاً دانش‌آموز تازه نمی‌پذیرد. از معلمت بخواه عضوگیری را باز کند.",
     "classroom.join.teacherTitle": "حساب‌های معلم نمی‌توانند به کلاس بپیوندند",
     "classroom.join.teacherBody":
         "با حساب معلم وارد شده‌ای. برای پیوستن به‌عنوان دانش‌آموز، با یک حساب دانش‌آموز وارد شو یا نقش این حساب را در تنظیمات حساب تغییر بده.",

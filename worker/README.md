@@ -180,8 +180,10 @@ a second copy of it, and it cannot touch the ledger or the 685-coin ceiling.
   that the statement count does not grow with the class and that both query plans use only indexes.
 - **Privacy.** A student sees the class, its note, its levels and the teacher's username, and never
   another student. The teacher sees each member's username and their progress on the class's
-  levels only: when each was first cleared, its stars, when the student last synced a position and
-  where they are now. Not their score, coins, purchases, arcade results or any other level. Progress
+  levels only: when each was first cleared, its stars, which class level the student is on right
+  now and when they were last active on the class's levels (a clear, or a sync while positioned on
+  one). Where they play outside the class, and when, stays out: the cursor counts only while it is
+  on a class level. Not their score, coins, purchases, arcade results or any other level. Progress
   made before joining counts, which the join page says before anyone joins. Asked about by anyone
   else, a class answers `class_not_found`, word for word what a class that does not exist answers,
   so the sequential ids reveal nothing. Leaving, being removed, deleting a class and deleting an
@@ -206,7 +208,10 @@ stops refreshing itself after 90 minutes in which nobody touched the page; the r
 works. For the class of 30 students and 20 levels that is at most 20 loads, about 40,000 rows, per
 hour on screen, and a dashboard left open on a projector stops after about 30 loads (60,000 rows).
 The largest class would read about 680,000 rows an hour, which is what the idle stop is for. The
-timing lives in `src/components/classroom/teacher/autoRefresh.ts` in the game.
+timing lives in `src/components/classroom/teacher/autoRefresh.ts` in the game. The client's manners
+are not the bound, though: `RL_CLASS_READ` lets one account open a class (and save one, since a
+save answers with the dashboard) 12 times a minute, so a script cannot loop the largest dashboard
+faster than about 400,000 rows a minute per account.
 `GET /v1/classes` reads each class an account teaches plus its member range for the count, and each
 class it has joined.
 
@@ -220,8 +225,10 @@ npx wrangler deploy
 ```
 
 The new rate-limit bindings are optional and fail open like the others: `RL_CLASS_JOIN` (namespace
-1006, 10 a minute: joining per account, previewing a code per IP) and `RL_CLASS_WRITE` (1007, 30 a
-minute: a teacher's writes and role switches, per account).
+1006, 10 a minute: joining per account), `RL_CLASS_WRITE` (1007, 30 a minute: a teacher's writes and
+role switches, per account), `RL_CLASS_PREVIEW` (1008, 120 a minute: previewing a code per IP, sized
+for a whole class opening the invite link from one school address) and `RL_CLASS_READ` (1009, 12 a
+minute: opening or saving a class, per account).
 
 ## Things that will cost you an afternoon if you do not know them
 

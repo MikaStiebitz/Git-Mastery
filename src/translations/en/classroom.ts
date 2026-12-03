@@ -117,6 +117,13 @@ const classroom = {
     "classroom.join.joinClass": "Join class",
     "classroom.join.asUser": "You'll join as {name}.",
     "classroom.join.notYou": "Not you?",
+    "classroom.join.closedNotice":
+        "This class isn't taking new students right now. Already in it? You can still open it here.",
+    "classroom.join.openClass": "Open class",
+    "classroom.join.signInOpen": "Sign in & open",
+    "classroom.join.signedInAs": "Signed in as {name}.",
+    "classroom.join.notMember":
+        "This account isn't in the class, and the class isn't taking new students. Ask your teacher to open it.",
     "classroom.join.teacherTitle": "Teacher accounts can't join classes",
     "classroom.join.teacherBody":
         "You're signed in with a teacher account. To join as a learner, sign in with a learner account, or switch this account's role in your account settings.",

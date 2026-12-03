@@ -14,7 +14,12 @@ describe("fillTemplate", () => {
     });
 
     it("formats numbers and leaves unknown placeholders visible", () => {
-        expect(fillTemplate("{done} of {total} ({missing})", { done: 2, total: 5 })).toBe("2 of 5 ({missing})");
+        expect(fillTemplate("{done} of {total} ({missing})", { done: 2, total: 5 }, "en")).toBe("2 of 5 ({missing})");
+    });
+
+    it("writes numbers in the language's own digits, so a sentence never mixes two systems", () => {
+        expect(fillTemplate("{done} از {total}", { done: 2, total: 15 }, "fa")).toBe("۲ از ۱۵");
+        expect(fillTemplate("{count} levels", { count: 1200 }, "de")).toBe("1.200 levels");
     });
 
     it("ignores inherited keys", () => {

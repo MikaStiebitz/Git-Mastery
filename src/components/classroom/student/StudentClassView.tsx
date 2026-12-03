@@ -51,7 +51,7 @@ function activeFrom(summary: StudentClassSummary, preview: boolean): ActiveClass
  * progress, with a strip that leads back to the dashboard and without "leave class".
  */
 export function StudentClassView({ summary, preview = false }: { summary: StudentClassSummary; preview?: boolean }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const plural = usePlural();
     const router = useRouter();
     const searchParams = useSearchParams();
@@ -178,11 +178,11 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                                 <div className="flex items-baseline justify-between gap-3">
                                     <h2 id="class-progress-title" className="text-gm-ink text-base font-semibold">
                                         {fillTemplate(plural("classroom.class.progress", progress.total), {
-                                            done: progress.done,
+                                            done: progress.done.toLocaleString(language),
                                         })}
                                     </h2>
                                     <span className="text-gm-ink-dim text-sm tabular-nums" aria-hidden="true">
-                                        {percent}%
+                                        {new Intl.NumberFormat(language, { style: "percent" }).format(percent / 100)}
                                     </span>
                                 </div>
                                 <div

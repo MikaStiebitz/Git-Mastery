@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Loader2 } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -15,6 +16,7 @@ import {
 import { useLanguage } from "~/contexts/LanguageContext";
 import type { ApiFailure } from "~/lib/accountApi";
 import { useClassError } from "~/components/classroom/useClassError";
+import { useReturnFocus } from "~/components/classroom/useReturnFocus";
 
 /**
  * "Are you sure?" for the actions that cannot be taken back: clearing a plan, a new join code,
@@ -51,6 +53,8 @@ export function ConfirmDialog({
     const describe = useClassError();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const confirmRef = useRef<HTMLButtonElement>(null);
+    const returnFocus = useReturnFocus(open);
 
     const close = (next: boolean) => {
         if (busy) return;
@@ -62,14 +66,23 @@ export function ConfirmDialog({
         setBusy(true);
         setError(null);
         const failure = await onConfirm();
-        setBusy(false);
-        if (failure) setError(describe(failure));
-        else onOpenChange(false);
+        if (failure) {
+            // The confirm button was disabled while busy, so focus fell out of it. Put it back,
+            // next to the error, once the button can take it again.
+            flushSync(() => {
+                setBusy(false);
+                setError(describe(failure));
+            });
+            confirmRef.current?.focus();
+        } else {
+            setBusy(false);
+            onOpenChange(false);
+        }
     };
 
     return (
         <Dialog open={open} onOpenChange={close}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent className="sm:max-w-md" onCloseAutoFocus={returnFocus}>
                 <DialogHeader>
                     <DialogTitle className="[overflow-wrap:anywhere]">{title}</DialogTitle>
                     <DialogDescription asChild>
@@ -90,6 +103,7 @@ export function ConfirmDialog({
                         {t("classroom.teacher.cancel")}
                     </Button>
                     <Button
+                        ref={confirmRef}
                         variant={tone === "danger" ? "destructive" : "default"}
                         onClick={() => void confirm()}
                         disabled={busy || confirmDisabled}>

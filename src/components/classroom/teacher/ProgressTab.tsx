@@ -29,8 +29,14 @@ export function ProgressTab({
     sort,
     onSortChange,
     onGoTo,
+    loadedAt,
 }: {
     detail: TeacherClassDetail;
+    /**
+     * When `detail` arrived from the Worker. The dashboard keeps it, since this tab unmounts while
+     * another one shows and must not take data loaded twenty minutes ago for fresh on coming back.
+     */
+    loadedAt: number;
     onDetailChange: (detail: TeacherClassDetail) => void;
     sort: MemberSort;
     onSortChange: (sort: MemberSort) => void;
@@ -44,12 +50,12 @@ export function ProgressTab({
 
     const [openName, setOpenName] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
-    const [updatedAt, setUpdatedAt] = useState(() => Date.now());
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
     const inFlight = useRef(false);
-    /** When the last load started. Set on mount: the page loaded the class just before this tab showed it. */
-    const lastLoadAt = useRef(0);
+    /** When the last load started (or, before this tab asked for one, when the shown data arrived). */
+    const lastLoadAt = useRef(loadedAt);
+    const matrixRef = useRef<HTMLDivElement>(null);
 
     const levels = useMemo(() => cleanLevelRefs(detail.levels), [detail.levels]);
     const members = useMemo(
@@ -78,7 +84,6 @@ export function ProgressTab({
             if (result.ok) {
                 // A student view would mean the class changed hands mid-session; keep what we have.
                 if (result.view === "teacher") latest.current.onDetailChange(result.class);
-                setUpdatedAt(Date.now());
                 setError(null);
                 if (!quiet) setNotice(latest.current.t("classroom.teacher.progress.refreshed"));
             } else if (!quiet) {
@@ -92,9 +97,7 @@ export function ProgressTab({
     // tab whose data has gone stale, and not at all once nobody has touched the page for a long
     // while. `autoRefresh.ts` has the numbers and why they are what they are.
     useEffect(() => {
-        const mountedAt = Date.now();
-        lastLoadAt.current = mountedAt;
-        let lastInteractionAt = mountedAt;
+        let lastInteractionAt = Date.now();
 
         const check = () => {
             const due = shouldAutoRefresh({
@@ -120,6 +123,8 @@ export function ProgressTab({
         for (const type of INTERACTION_EVENTS) window.addEventListener(type, touched, options);
         document.addEventListener("visibilitychange", onVisibility);
         const id = window.setInterval(check, AUTO_REFRESH_CHECK_MS);
+        // Opening the tab on data that has gone stale meanwhile refreshes it at once.
+        check();
         return () => {
             for (const type of INTERACTION_EVENTS) window.removeEventListener(type, touched, options);
             document.removeEventListener("visibilitychange", onVisibility);
@@ -223,7 +228,7 @@ export function ProgressTab({
                 <div className="flex items-center gap-3">
                     <span className="text-gm-ink-dim text-xs">
                         {fillTemplate(t("classroom.teacher.progress.updated"), {
-                            time: relativeTime(new Date(updatedAt).toISOString(), now, language),
+                            time: relativeTime(new Date(loadedAt).toISOString(), now, language),
                         })}
                     </span>
                     <Button variant="outline" size="sm" onClick={() => void refresh(false)} disabled={refreshing}>
@@ -246,7 +251,7 @@ export function ProgressTab({
                 {notice}
             </p>
 
-            <div className="gm-panel overflow-hidden">
+            <div ref={matrixRef} className="gm-panel overflow-hidden">
                 <ProgressMatrix
                     levels={levels}
                     members={members}
@@ -265,6 +270,8 @@ export function ProgressTab({
                 className={detail.name}
                 now={now}
                 onClose={() => setOpenName(null)}
+                // The grid keeps one cell reachable by Tab; after a removal that is the next student's.
+                returnFocusFallback={() => matrixRef.current?.querySelector<HTMLElement>('[data-cell][tabindex="0"]')}
                 onRemoved={username => {
                     setOpenName(null);
                     const current = latest.current.detail;

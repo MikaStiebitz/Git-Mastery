@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from "~/components/ui/dialog";
 import { useClassError } from "~/components/classroom/useClassError";
+import { useReturnFocus } from "~/components/classroom/useReturnFocus";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { catalogLevel, memberDoneCount } from "~/lib/classroom";
@@ -38,6 +39,7 @@ export function StudentDialog({
     now,
     onClose,
     onRemoved,
+    returnFocusFallback,
 }: {
     member: MemberProgress | null;
     /** Known refs only, in class order. */
@@ -47,10 +49,13 @@ export function StudentDialog({
     now: number;
     onClose: () => void;
     onRemoved: (username: string) => void;
+    /** Where focus goes on close when the cell that opened the dialog is gone with its student. */
+    returnFocusFallback?: () => HTMLElement | null | undefined;
 }) {
+    const returnFocus = useReturnFocus(member !== null, returnFocusFallback);
     return (
         <Dialog open={member !== null} onOpenChange={open => !open && onClose()}>
-            <DialogContent className="sm:max-w-xl">
+            <DialogContent className="sm:max-w-xl" onCloseAutoFocus={returnFocus}>
                 {member && (
                     <StudentDetail
                         // A fresh confirm step for every student the dialog shows.
@@ -127,11 +132,11 @@ function StudentDetail({
 
             <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-2">
                 <p className="text-gm-ink text-sm font-semibold">
-                    {fillTemplate(t("classroom.teacher.student.done"), { done, total: levels.length })}
+                    {fillTemplate(t("classroom.teacher.student.done"), { done, total: levels.length }, language)}
                 </p>
                 <p className="text-gm-gold flex items-center gap-1 text-sm font-semibold tabular-nums">
                     <Star className="fill-gm-gold h-4 w-4" aria-hidden="true" />
-                    {fillTemplate(t("classroom.teacher.student.stars"), { stars, max: levels.length * 3 })}
+                    {fillTemplate(t("classroom.teacher.student.stars"), { stars, max: levels.length * 3 }, language)}
                 </p>
                 <div
                     className="bg-gm-void col-span-2 h-2 overflow-hidden rounded-full"
@@ -222,7 +227,7 @@ function StudentDetail({
                                         <span className="sr-only">
                                             {fillTemplate(t("classroom.teacher.matrix.cellDone"), {
                                                 date: formatDate(completed.at, language),
-                                                stars: fillTemplate(t("stars.count"), { count: levelStars }),
+                                                stars: fillTemplate(t("stars.count"), { count: levelStars }, language),
                                             })}
                                         </span>
                                     </>

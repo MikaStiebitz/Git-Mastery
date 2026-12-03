@@ -136,12 +136,16 @@ export function ProgressMatrix({
                                         </span>
                                     </span>
                                     <span className="sr-only">
-                                        {fillTemplate(t("classroom.teacher.matrix.column"), {
-                                            level: level.name,
-                                            ref: level.ref,
-                                            done,
-                                            total: rows,
-                                        })}
+                                        {fillTemplate(
+                                            t("classroom.teacher.matrix.column"),
+                                            {
+                                                level: level.name,
+                                                ref: level.ref,
+                                                done,
+                                                total: rows,
+                                            },
+                                            language,
+                                        )}
                                     </span>
                                 </th>
                             );
@@ -170,12 +174,16 @@ export function ProgressMatrix({
                                         tabIndex={isStop(0) ? 0 : -1}
                                         onFocus={() => setFocus({ row, col: 0 })}
                                         onClick={() => onOpenMember(member.username)}
-                                        aria-label={fillTemplate(t("classroom.teacher.matrix.studentLabel"), {
-                                            name: member.username,
-                                            done,
-                                            total,
-                                            active: lastActive,
-                                        })}
+                                        aria-label={fillTemplate(
+                                            t("classroom.teacher.matrix.studentLabel"),
+                                            {
+                                                name: member.username,
+                                                done,
+                                                total,
+                                                active: lastActive,
+                                            },
+                                            language,
+                                        )}
                                         className="group-hover/row:bg-gm-deep focus-visible:outline-gm-cyan flex w-[11rem] cursor-pointer flex-col gap-1.5 px-3 py-2.5 text-start transition-colors duration-150 focus-visible:outline-3 focus-visible:-outline-offset-[3px] sm:w-[14rem]">
                                         <span className="text-gm-ink truncate text-sm font-semibold">
                                             {member.username}
@@ -248,7 +256,7 @@ function MatrixCell({
     const state = completed
         ? fillTemplate(t("classroom.teacher.matrix.cellDone"), {
               date: formatDate(completed.at, language),
-              stars: fillTemplate(t("stars.count"), { count: stars }),
+              stars: fillTemplate(t("stars.count"), { count: stars }, language),
           })
         : t("classroom.teacher.matrix.cellOpen");
     const label = `${username} · ${levelName}: ${state}${current ? ` · ${t("classroom.teacher.matrix.cellHead")}` : ""}`;

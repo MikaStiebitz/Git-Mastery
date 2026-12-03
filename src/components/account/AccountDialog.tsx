@@ -13,6 +13,7 @@ import {
     type Ref,
     type SyntheticEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import {
     AlertTriangle,
@@ -352,8 +353,12 @@ function RoleSetting({ onClose }: { onClose: () => void }) {
         setBusy(true);
         setFeedback(null);
         const result = await auth.setRole(other);
-        setBusy(false);
-        setConfirming(false);
+        // Committed before focusing: the toggle is disabled while busy, and a disabled button
+        // ignores focus(), which would leave the keyboard user on the dialog itself.
+        flushSync(() => {
+            setBusy(false);
+            setConfirming(false);
+        });
         toggleRef.current?.focus();
         if (result.ok) {
             setFeedback({

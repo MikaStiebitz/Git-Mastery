@@ -17,6 +17,7 @@ import { Skeleton } from "~/components/ui/skeleton";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { accountsEnabled, type ApiFailure } from "~/lib/accountApi";
+import { getActiveClass, setActiveClass } from "~/lib/classroom";
 import { listClasses, type ClassList } from "~/lib/classroomApi";
 
 type HubLoad = { state: "loading" } | { state: "error"; failure: ApiFailure } | { state: "ready"; list: ClassList };
@@ -27,7 +28,7 @@ type HubLoad = { state: "loading" } | { state: "error"; failure: ApiFailure } | 
  * on another one since.
  */
 function SignedInHub() {
-    const { authed, adoptRole } = useAuth();
+    const { authed, adoptRole, role } = useAuth();
     const [load, setLoad] = useState<HubLoad>({ state: "loading" });
     // Only the newest request may land: a reload pressed twice must not let the older,
     // slower answer overwrite the newer one.
@@ -55,6 +56,23 @@ function SignedInHub() {
     useEffect(() => {
         refresh();
     }, [refresh]);
+
+    // A role switched in the account dialog while this page is open: the list on screen belongs
+    // to the old role (a teacher's classes, or a student's join form), and acting on it would only
+    // be refused. Asking again shows the hub for the new role. A load whose role matches, which
+    // is every load the list itself adopted, asks nothing.
+    const shownRole = load.state === "ready" ? load.list.role : null;
+    useEffect(() => {
+        if (role && shownRole && role !== shownRole) {
+            setLoad({ state: "loading" });
+            refresh();
+        }
+    }, [role, shownRole, refresh]);
+
+    // Back on the teacher's hub, the student view is over (see the class page).
+    useEffect(() => {
+        if (shownRole === "teacher" && getActiveClass()?.preview) setActiveClass(null);
+    }, [shownRole]);
 
     if (load.state === "loading") return <RowsSkeleton />;
     if (load.state === "error") {

@@ -115,6 +115,13 @@ const classroom = {
     "classroom.join.joinClass": "Sınıfa katıl",
     "classroom.join.asUser": "{name} olarak katılacaksın.",
     "classroom.join.notYou": "Sen değil misin?",
+    "classroom.join.closedNotice":
+        "Bu sınıf şu anda yeni öğrenci kabul etmiyor. Zaten üyeysen sınıfı buradan yine de açabilirsin.",
+    "classroom.join.openClass": "Sınıfı aç",
+    "classroom.join.signInOpen": "Giriş yap ve aç",
+    "classroom.join.signedInAs": "{name} olarak giriş yaptın.",
+    "classroom.join.notMember":
+        "Bu hesap sınıfta değil ve sınıf şu anda yeni öğrenci kabul etmiyor. Öğretmeninden katılımı açmasını iste.",
     "classroom.join.teacherTitle": "Öğretmen hesapları sınıflara katılamaz",
     "classroom.join.teacherBody":
         "Bir öğretmen hesabıyla giriş yapmışsın. Öğrenci olarak katılmak için bir öğrenci hesabıyla giriş yap ya da hesap ayarlarından bu hesabın rolünü değiştir.",

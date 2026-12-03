@@ -68,9 +68,9 @@ export interface CompletedLevel {
 export interface MemberProgress {
     username: string;
     joinedAt: string;
-    /** Last time this student's game synced, ISO timestamp. */
+    /** Last activity on the class's levels (a clear, or a sync while on one), ISO timestamp. */
     lastActiveAt: string | null;
-    /** Where the student is right now, as a level ref. */
+    /** The class level the student is on right now; null while they are anywhere else. */
     current: LevelRef | null;
     /** Only the levels that are part of the class. */
     completed: Record<LevelRef, CompletedLevel>;

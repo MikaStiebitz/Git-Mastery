@@ -17,6 +17,7 @@ import { PageLayout } from "~/components/layout/PageLayout";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { accountsEnabled, type ApiFailure } from "~/lib/accountApi";
+import { getActiveClass, setActiveClass } from "~/lib/classroom";
 import { getClass, type ClassView, type StudentClassSummary, type TeacherClassDetail } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
 
@@ -89,6 +90,20 @@ function ClassLoader({
     }, [fetchClass]);
 
     const detail = load.state === "ready" && load.view.view === "teacher" ? load.view.class : null;
+
+    // Coming back to the dashboard ends the student view: a preview class left active would put its
+    // strip, and its order for "next", on the teacher's own play for the rest of the session.
+    const showsDashboard = detail !== null && !preview;
+    useEffect(() => {
+        if (showsDashboard && getActiveClass()?.preview) setActiveClass(null);
+    }, [showsDashboard]);
+
+    // A class that is gone, or no longer this account's, stops steering the level pages too.
+    const missing = load.state === "missing";
+    useEffect(() => {
+        if (missing && getActiveClass()?.id === id) setActiveClass(null);
+    }, [missing, id]);
+
     const asStudent = useMemo(
         () => (detail && preview ? previewSummary(detail, username ?? "") : null),
         [detail, preview, username],

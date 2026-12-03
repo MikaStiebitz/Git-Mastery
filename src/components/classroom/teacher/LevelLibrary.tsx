@@ -214,7 +214,7 @@ function StageGroup({
     onAddStage: (stage: CatalogStage) => void;
     listId: string;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const coverage = stageCoverage(
         plan,
         stage.levels.map(level => level.ref),
@@ -262,10 +262,14 @@ function StageGroup({
                         {coverage.inPlan}/{coverage.total}
                         <span className="sr-only">
                             {" "}
-                            {fillTemplate(t("classroom.teacher.library.coverage"), {
-                                done: coverage.inPlan,
-                                total: coverage.total,
-                            })}
+                            {fillTemplate(
+                                t("classroom.teacher.library.coverage"),
+                                {
+                                    done: coverage.inPlan,
+                                    total: coverage.total,
+                                },
+                                language,
+                            )}
                         </span>
                     </span>
                 </button>

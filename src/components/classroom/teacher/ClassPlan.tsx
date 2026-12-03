@@ -128,10 +128,11 @@ function PlanItem({
     onMove: (ref: LevelRef, delta: number) => void;
     onRemove: (ref: LevelRef) => void;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
         id: `${PLAN_PREFIX}${levelRef}`,
         data: { kind: "plan", ref: levelRef } satisfies PlanDragData,
+        attributes: { roleDescription: t("classroom.teacher.plan.handleRole") },
     });
 
     const level = catalogLevel(levelRef);
@@ -182,11 +183,15 @@ function PlanItem({
                     {...listeners}
                     data-plan-control="handle"
                     data-plan-ref={levelRef}
-                    aria-label={fillTemplate(t("classroom.teacher.plan.handle"), {
-                        level: name,
-                        position: index + 1,
-                        total,
-                    })}
+                    aria-label={fillTemplate(
+                        t("classroom.teacher.plan.handle"),
+                        {
+                            level: name,
+                            position: index + 1,
+                            total,
+                        },
+                        language,
+                    )}
                     className="w-9 cursor-grab touch-none active:cursor-grabbing">
                     <GripVertical className="h-4 w-4" aria-hidden="true" />
                 </PlanIconButton>

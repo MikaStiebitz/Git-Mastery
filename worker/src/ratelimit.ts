@@ -124,8 +124,12 @@ export async function leaderboardGate(env: Env, ip: string): Promise<Gate> {
 /**
  * Joining a class, per account, and previewing a code, per IP: the two ways to ask "what is behind
  * this code?". The codes carry about 40 bits, so guessing one is hopeless either way; this only
- * keeps a single client from turning the lookup into load. The preview is unauthenticated, which
- * is why it is keyed on the IP, with the same caveat as the login bucket about shared school IPs.
+ * keeps a single client from turning the lookup into load.
+ *
+ * The preview is unauthenticated, so it can only be keyed on the IP, and the moment it is used is
+ * a teacher handing out the invite link to a room full of students behind one school address. Its
+ * own bucket is therefore sized for a whole class opening the link in the same minute, and then
+ * some, rather than sharing the join bucket's ten.
  */
 export async function classJoinGate(env: Env, userId: number): Promise<Gate> {
     const allowed = await perLocation(env.RL_CLASS_JOIN, `class:join:user:${userId}`);
@@ -133,8 +137,19 @@ export async function classJoinGate(env: Env, userId: number): Promise<Gate> {
 }
 
 export async function classPreviewGate(env: Env, ip: string): Promise<Gate> {
-    const allowed = await perLocation(env.RL_CLASS_JOIN, `class:join:ip:${ip}`);
+    const allowed = await perLocation(env.RL_CLASS_PREVIEW, `class:preview:ip:${ip}`);
     return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
+}
+
+/**
+ * Opening a class, per account. For its teacher that reads every member's progress on every class
+ * level (about 34,000 rows for the largest class the limits allow), so the Worker, not just the
+ * client's three-minute refresh, has to bound how often one account can do it. Saving a class
+ * answers with the same dashboard, so updates pass this gate too.
+ */
+export async function classReadGate(env: Env, userId: number): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_READ, `class:read:${userId}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 30 };
 }
 
 /**

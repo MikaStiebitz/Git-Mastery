@@ -125,6 +125,13 @@ const classroom = {
     "classroom.join.joinClass": "Der Klasse beitreten",
     "classroom.join.asUser": "Du trittst als {name} bei.",
     "classroom.join.notYou": "Nicht du?",
+    "classroom.join.closedNotice":
+        "Diese Klasse nimmt gerade niemanden neu auf. Bist du schon drin, kannst du sie hier trotzdem öffnen.",
+    "classroom.join.openClass": "Klasse öffnen",
+    "classroom.join.signInOpen": "Anmelden & öffnen",
+    "classroom.join.signedInAs": "Angemeldet als {name}.",
+    "classroom.join.notMember":
+        "Mit diesem Konto bist du nicht in der Klasse, und sie nimmt gerade niemanden neu auf. Bitte deine Lehrkraft, den Beitritt zu öffnen.",
     "classroom.join.teacherTitle": "Lehrkraft-Konten können keiner Klasse beitreten",
     "classroom.join.teacherBody":
         "Du bist mit einem Lehrkraft-Konto angemeldet. Um einer Klasse beizutreten, melde dich mit einem Lernkonto an oder stell dieses Konto in den Kontoeinstellungen auf „Ich lerne“ um.",

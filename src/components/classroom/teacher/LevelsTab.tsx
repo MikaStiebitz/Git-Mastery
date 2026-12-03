@@ -46,6 +46,7 @@ import {
     DialogTitle,
 } from "~/components/ui/dialog";
 import { useClassError } from "~/components/classroom/useClassError";
+import { useReturnFocus } from "~/components/classroom/useReturnFocus";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { catalogLevel, type CatalogStage } from "~/lib/classroom";
@@ -114,7 +115,7 @@ export function LevelsTab({
     onPlanChange: (plan: Plan | null) => void;
     onDetailChange: (detail: TeacherClassDetail) => void;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const plural = usePlural();
     const auth = useAuth();
     const describe = useClassError();
@@ -143,6 +144,11 @@ export function LevelsTab({
     const planRegion = useRef<HTMLDivElement>(null);
     const planHeading = useRef<HTMLHeadingElement>(null);
     const pendingFocus = useRef<{ ref: LevelRef | null; control: PlanControl } | null>(null);
+    // The plan as last rendered, for a save that comes back after the teacher kept editing.
+    const latestPlan = useRef(plan);
+    useLayoutEffect(() => {
+        latestPlan.current = plan;
+    }, [plan]);
 
     useEffect(
         () => () => {
@@ -172,6 +178,7 @@ export function LevelsTab({
     const diff = planDiff(baseline, plan);
     // The dialog only exists below `lg`; growing the window closes it rather than stacking two libraries.
     const libraryDialogOpen = libraryOpen && !wide;
+    const returnFromLibrary = useReturnFocus(libraryDialogOpen);
 
     const nameOf = (ref: LevelRef) => {
         const level = catalogLevel(ref);
@@ -209,22 +216,31 @@ export function LevelsTab({
             result.plan,
             quiet
                 ? undefined
-                : fillTemplate(t("classroom.teacher.plan.added"), {
-                      level: nameOf(ref),
-                      position: result.plan.indexOf(ref) + 1,
-                  }),
+                : fillTemplate(
+                      t("classroom.teacher.plan.added"),
+                      {
+                          level: nameOf(ref),
+                          position: result.plan.indexOf(ref) + 1,
+                      },
+                      language,
+                  ),
         );
         flash(result.added);
     };
 
-    const remove = (ref: LevelRef) => {
+    /**
+     * Takes a level out. Only the plan's own × hands focus on to a neighbour's ×, since the button
+     * that was pressed is gone; the library's toggle stays where it is, and pressing it again must
+     * put the level back rather than remove the next one.
+     */
+    const remove = (ref: LevelRef, fromPlan: boolean) => {
         const index = plan.indexOf(ref);
         const next = removeLevel(plan, ref);
-        pendingFocus.current = { ref: next[index] ?? next[index - 1] ?? null, control: "remove" };
+        if (fromPlan) pendingFocus.current = { ref: next[index] ?? next[index - 1] ?? null, control: "remove" };
         change(next, fillTemplate(t("classroom.teacher.plan.removed"), { level: nameOf(ref) }));
     };
 
-    const toggle = (ref: LevelRef) => (plan.includes(ref) ? remove(ref) : add(ref));
+    const toggle = (ref: LevelRef) => (plan.includes(ref) ? remove(ref, false) : add(ref));
 
     const addStage = (stage: CatalogStage) => {
         const result = insertLevels(
@@ -248,11 +264,15 @@ export function LevelsTab({
         pendingFocus.current = { ref, control: delta < 0 ? "up" : "down" };
         change(
             next,
-            fillTemplate(t("classroom.teacher.plan.moved"), {
-                level: nameOf(ref),
-                position: next.indexOf(ref) + 1,
-                total: next.length,
-            }),
+            fillTemplate(
+                t("classroom.teacher.plan.moved"),
+                {
+                    level: nameOf(ref),
+                    position: next.indexOf(ref) + 1,
+                    total: next.length,
+                },
+                language,
+            ),
         );
     };
 
@@ -267,7 +287,11 @@ export function LevelsTab({
             return;
         }
         onDetailChange(result.class);
-        onPlanChange(null);
+        // Edits made while the save was on its way stay a draft, now against the saved plan, so
+        // the save bar keeps offering them instead of the answer quietly overwriting them.
+        const current = latestPlan.current;
+        const settled = samePlan(current, levels) || samePlan(current, result.class.levels);
+        onPlanChange(settled ? null : current);
         announce(t("classroom.teacher.plan.saved"));
     };
 
@@ -287,6 +311,33 @@ export function LevelsTab({
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
     );
 
+    // The pointer's own viewport position during a drag. dnd-kit's delta also counts what the page
+    // and its scroll containers scrolled since the drag began, while `over.rect` is in viewport
+    // coordinates, so after any scroll mid-drag start + delta lands below the real pointer.
+    const pointerY = useRef<number | null>(null);
+    const stopTracking = useRef<(() => void) | null>(null);
+    const trackPointer = () => {
+        stopTracking.current?.();
+        const onPointer = (event: PointerEvent) => {
+            pointerY.current = event.clientY;
+        };
+        const onTouch = (event: TouchEvent) => {
+            const touch = event.touches[0];
+            if (touch) pointerY.current = touch.clientY;
+        };
+        // Capture on the window runs before dnd-kit's own document listener, so the position is
+        // already current when it reports the move.
+        window.addEventListener("pointermove", onPointer, { passive: true, capture: true });
+        window.addEventListener("touchmove", onTouch, { passive: true, capture: true });
+        stopTracking.current = () => {
+            window.removeEventListener("pointermove", onPointer, { capture: true });
+            window.removeEventListener("touchmove", onTouch, { capture: true });
+            stopTracking.current = null;
+            pointerY.current = null;
+        };
+    };
+    useEffect(() => () => stopTracking.current?.(), []);
+
     /** Where a library level would land: before or after the item under the pointer. */
     const insertionIndex = (event: DragMoveEvent | DragEndEvent): number | null => {
         const { active, over } = event;
@@ -297,19 +348,22 @@ export function LevelsTab({
         if (index === -1) return null;
         const start = event.activatorEvent ? getEventCoordinates(event.activatorEvent) : null;
         const rect = active.rect.current.translated;
-        const y = start ? start.y + event.delta.y : rect ? rect.top + rect.height / 2 : null;
+        const y = pointerY.current ?? (start ? start.y + event.delta.y : rect ? rect.top + rect.height / 2 : null);
         if (y === null) return index;
         return y > over.rect.top + over.rect.height / 2 ? index + 1 : index;
     };
 
     const resetDrag = () => {
+        stopTracking.current?.();
         setDrag(null);
         setDropIndex(null);
         setOverRef(null);
     };
 
-    const onDragStart = ({ active }: DragStartEvent) => {
+    const onDragStart = ({ active, activatorEvent }: DragStartEvent) => {
         const data = dataOf(active);
+        // A keyboard drag has no pointer; its position comes from the dragged rect instead.
+        if (data?.kind === "library" && !(activatorEvent instanceof KeyboardEvent)) trackPointer();
         setDrag(data ? { kind: data.kind, ref: data.ref } : null);
         setDropIndex(null);
         setOverRef(null);
@@ -352,8 +406,9 @@ export function LevelsTab({
         return new Map(order.map((ref, index) => [ref, index + 1]));
     }, [plan, drag, overRef]);
 
-    const position = (ref: LevelRef) => String(plan.indexOf(ref) + 1);
-    const total = String(plan.length);
+    // Read out in the language's own digits, like every other number on the page.
+    const position = (ref: LevelRef) => (plan.indexOf(ref) + 1).toLocaleString(language);
+    const total = plan.length.toLocaleString(language);
     const announcements: Announcements = {
         onDragStart({ active }) {
             const data = dataOf(active);
@@ -503,10 +558,14 @@ export function LevelsTab({
                                         {plan.length}/{CLASS_LIMITS.levelsMax}
                                         <span className="sr-only">
                                             {" "}
-                                            {fillTemplate(t("classroom.teacher.plan.countLabel"), {
-                                                count: plan.length,
-                                                max: CLASS_LIMITS.levelsMax,
-                                            })}
+                                            {fillTemplate(
+                                                t("classroom.teacher.plan.countLabel"),
+                                                {
+                                                    count: plan.length,
+                                                    max: CLASS_LIMITS.levelsMax,
+                                                },
+                                                language,
+                                            )}
                                         </span>
                                     </span>
                                     <div className="ms-auto flex items-center gap-1">
@@ -546,7 +605,7 @@ export function LevelsTab({
                                         isOver={isOver}
                                         fresh={fresh}
                                         onMove={move}
-                                        onRemove={remove}
+                                        onRemove={ref => remove(ref, true)}
                                         empty={emptyPlan}
                                     />
                                 </div>
@@ -586,7 +645,7 @@ export function LevelsTab({
             )}
 
             <Dialog open={libraryDialogOpen} onOpenChange={setLibraryOpen}>
-                <DialogContent className="sm:max-w-xl">
+                <DialogContent className="sm:max-w-xl" onCloseAutoFocus={returnFromLibrary}>
                     <DialogHeader>
                         <DialogTitle>{t("classroom.teacher.plan.addLevels")}</DialogTitle>
                         <DialogDescription>
@@ -675,10 +734,10 @@ function SaveBar({
     onSave: () => void;
     onDiscard: () => void;
 }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const summary = [
-        added > 0 ? fillTemplate(t("classroom.teacher.savebar.added"), { count: added }) : null,
-        removed > 0 ? fillTemplate(t("classroom.teacher.savebar.removed"), { count: removed }) : null,
+        added > 0 ? fillTemplate(t("classroom.teacher.savebar.added"), { count: added }, language) : null,
+        removed > 0 ? fillTemplate(t("classroom.teacher.savebar.removed"), { count: removed }, language) : null,
         reordered ? t("classroom.teacher.savebar.reordered") : null,
     ]
         .filter(Boolean)

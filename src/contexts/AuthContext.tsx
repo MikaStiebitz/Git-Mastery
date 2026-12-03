@@ -6,6 +6,8 @@ import * as api from "~/lib/accountApi";
 import * as classroomApi from "~/lib/classroomApi";
 import { ProgressManager } from "~/models/ProgressManager";
 import { toStageId } from "~/lib/stageIds";
+import { setActiveClass } from "~/lib/classroom";
+import { forgetPendingJoin } from "~/components/classroom/student/pendingJoin";
 import { useGameContext } from "~/contexts/GameContext";
 
 /**
@@ -147,8 +149,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRoleState(next);
     }, []);
 
-    /** Drop the session on this device. Local progress stays exactly as it is. */
+    /**
+     * Drop the session on this device. Local progress stays exactly as it is; what belonged to the
+     * account goes with it: the class this tab is playing (its strip and class-ordered "next") and
+     * a join code waiting for a session. On a shared school computer the next person in this tab
+     * must not be steered by someone else's class.
+     */
     const forgetSession = useCallback(() => {
+        setActiveClass(null);
+        forgetPendingJoin();
         tokenRef.current = null;
         writeStored(TOKEN_KEY, null);
         writeStored(USERNAME_KEY, null);

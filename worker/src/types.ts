@@ -24,8 +24,12 @@ export interface Env {
     RL_REGISTER_IP?: RateLimit;
     RL_SYNC_USER?: RateLimit;
     RL_LEADERBOARD_IP?: RateLimit;
-    /** Joining a class (per account) and previewing a code (per IP). */
+    /** Joining a class, per account. */
     RL_CLASS_JOIN?: RateLimit;
+    /** Previewing a join code, per IP: high enough for a whole class behind one school address. */
+    RL_CLASS_PREVIEW?: RateLimit;
+    /** Opening a class (the teacher's dashboard reads every member's progress), per account. */
+    RL_CLASS_READ?: RateLimit;
     /** A teacher's writes: create, update, new code, delete, remove a member; and role switches. */
     RL_CLASS_WRITE?: RateLimit;
 }
@@ -179,9 +183,12 @@ export interface StudentClassSummary {
 export interface MemberProgress {
     username: string;
     joinedAt: string;
-    /** When this student's cursor last moved, i.e. their last sync with a position in it. */
+    /**
+     * The student's last activity on this class's levels: the later of the last class level they
+     * cleared and their last sync while positioned on a class level. Null when there is none yet.
+     */
     lastActiveAt: string | null;
-    /** The cursor as a level ref; null only for an account without a cursor row. */
+    /** The cursor as a level ref, but only while it is on one of the class's levels; null otherwise. */
     current: string | null;
     /** Only levels that are in the class. One star is implied by completion; level_stars upgrades it. */
     completed: Record<string, { at: string; stars: number }>;

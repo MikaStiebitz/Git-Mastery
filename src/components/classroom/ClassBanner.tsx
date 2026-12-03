@@ -39,7 +39,7 @@ const readOnServer = () => null;
  * render, so when `next` carries the player into or out of the class, the strip follows.
  */
 export function ClassBanner() {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const { currentStage, currentLevel } = useGameContext();
     const { completed } = useLocalProgress();
     // `setActiveClass` announces every change, so the strip drops out the moment it is dismissed.
@@ -54,7 +54,7 @@ export function ClassBanner() {
 
     const progress = classProgress(levels, completed);
     const href = classHref(active.id, active.preview ? { preview: "1" } : {});
-    const position = fillTemplate(t("classroom.banner.position"), { index: index + 1, total: levels.length });
+    const position = fillTemplate(t("classroom.banner.position"), { index: index + 1, total: levels.length }, language);
 
     return (
         <nav

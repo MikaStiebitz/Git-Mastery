@@ -49,7 +49,11 @@ beforeEach(() => {
     mocks.deleteClass.mockReset();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    // The dashboard keeps unsaved drafts in sessionStorage; every test starts from a clean tab.
+    sessionStorage.clear();
+});
 
 describe("the settings tab", () => {
     it("sends only the changed fields, with the deadline at the end of the picked day", async () => {

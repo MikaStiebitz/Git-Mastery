@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Loader2, LogOut } from "lucide-react";
 
@@ -39,8 +40,13 @@ export function LeaveClass({ classId, name }: { classId: number; name: string })
         setError(null);
         const result = await auth.authed(token => leaveClass(token, classId));
         if (!result.ok) {
-            setBusy(false);
-            setError(describe(result));
+            // The button was disabled while the request ran, which dropped focus to the page. Give
+            // it back next to the error, once the button is enabled again.
+            flushSync(() => {
+                setBusy(false);
+                setError(describe(result));
+            });
+            confirmRef.current?.focus();
             return;
         }
         // The level page must stop presenting levels as part of a class the student left.

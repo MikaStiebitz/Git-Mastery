@@ -120,6 +120,13 @@ const classroom = {
     "classroom.join.joinClass": "Unirme a la clase",
     "classroom.join.asUser": "Te unirás como {name}.",
     "classroom.join.notYou": "¿No eres tú?",
+    "classroom.join.closedNotice":
+        "Esta clase no admite estudiantes nuevos ahora mismo. ¿Ya estás en ella? Puedes abrirla desde aquí.",
+    "classroom.join.openClass": "Abrir la clase",
+    "classroom.join.signInOpen": "Iniciar sesión y abrir",
+    "classroom.join.signedInAs": "Has iniciado sesión como {name}.",
+    "classroom.join.notMember":
+        "Esta cuenta no está en la clase, y la clase no admite estudiantes nuevos. Pide a tu docente que abra la inscripción.",
     "classroom.join.teacherTitle": "Las cuentas de docente no pueden unirse a clases",
     "classroom.join.teacherBody":
         "Has iniciado sesión con una cuenta de docente. Para unirte como estudiante, inicia sesión con una cuenta de estudiante o cambia el rol de esta cuenta en sus ajustes.",

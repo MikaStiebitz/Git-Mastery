@@ -109,7 +109,7 @@ const classroomTeacher = {
     "classroom.teacher.matrix.column": "{level} ({ref}): {done} of {total} students cleared it",
     "classroom.teacher.matrix.studentLabel": "{name}: {done} of {total} levels cleared · {active}. Show details",
     "classroom.teacher.matrix.active": "Active {time}",
-    "classroom.teacher.matrix.neverActive": "Not synced yet",
+    "classroom.teacher.matrix.neverActive": "Not active in this class yet",
     "classroom.teacher.matrix.cellDone": "cleared on {date}, {stars}",
     "classroom.teacher.matrix.cellOpen": "not cleared yet",
     "classroom.teacher.matrix.cellHead": "playing it now (HEAD)",
@@ -168,6 +168,8 @@ const classroomTeacher = {
     "classroom.teacher.plan.inPlan.one": "{count} level in the plan",
     "classroom.teacher.plan.inPlan.other": "{count} levels in the plan",
     "classroom.teacher.plan.handle": "Reorder {level}, position {position} of {total}",
+    // Said by screen readers in place of "button" on the handle; dnd-kit would say "sortable" in English.
+    "classroom.teacher.plan.handleRole": "drag handle",
     "classroom.teacher.plan.moveUp": "Move {level} up",
     "classroom.teacher.plan.moveDown": "Move {level} down",
     "classroom.teacher.plan.remove": "Remove {level} from the plan",

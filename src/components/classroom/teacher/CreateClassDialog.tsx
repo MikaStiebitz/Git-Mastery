@@ -16,6 +16,7 @@ import {
 import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { useClassError } from "~/components/classroom/useClassError";
+import { useReturnFocus } from "~/components/classroom/useReturnFocus";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { classHref, courseLevelRefs, levelCatalog, type CourseId } from "~/lib/classroom";
@@ -43,6 +44,7 @@ export function CreateClassDialog({ open, onOpenChange }: { open: boolean; onOpe
     const [template, setTemplate] = useState<Template>("empty");
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const returnFocus = useReturnFocus(open);
 
     const courses = levelCatalog();
     const nameLength = [...name].length;
@@ -95,7 +97,7 @@ export function CreateClassDialog({ open, onOpenChange }: { open: boolean; onOpe
 
     return (
         <Dialog open={open} onOpenChange={change}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="sm:max-w-lg" onCloseAutoFocus={returnFocus}>
                 <DialogHeader>
                     <DialogTitle>{t("classroom.teacher.create.title")}</DialogTitle>
                     <DialogDescription>{t("classroom.teacher.create.description")}</DialogDescription>

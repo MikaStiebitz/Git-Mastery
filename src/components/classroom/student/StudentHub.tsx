@@ -22,7 +22,7 @@ import { fillTemplate } from "~/lib/fillTemplate";
  * that says where a code comes from, and the field to type it into.
  */
 export function StudentHub({ classes, onReload }: { classes: StudentClassSummary[]; onReload: () => void }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const router = useRouter();
     const progress = useLocalProgress();
 
@@ -92,7 +92,7 @@ export function StudentHub({ classes, onReload }: { classes: StudentClassSummary
                 </h2>
                 <p className="text-gm-ink-soft mt-1 mb-5 text-sm leading-relaxed">
                     {atLimit
-                        ? fillTemplate(t("classroom.student.limit"), { max: CLASS_LIMITS.classesPerStudent })
+                        ? fillTemplate(t("classroom.student.limit"), { max: CLASS_LIMITS.classesPerStudent }, language)
                         : t("classroom.student.joinAnotherHint")}
                 </p>
                 <JoinCodeForm onJoined={openJoined} />
