@@ -311,8 +311,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         className={cn("h-4 w-4 shrink-0", auth.signedIn ? "text-gm-lime" : "text-gm-ink-dim")}
                         aria-hidden="true"
                     />
+                    {/* The name steps aside from xl to 2xl, where the destinations take their labels
+                        and the bar has no width left for it (measured: up to 56px too wide in Turkish
+                        at 1280px). The lime icon still says you're signed in. */}
                     {auth.signedIn && (
-                        <span className="text-gm-ink-soft hidden max-w-[10ch] truncate text-xs font-semibold lg:block">
+                        <span className="text-gm-ink-soft hidden max-w-[10ch] truncate text-xs font-semibold lg:block xl:hidden 2xl:block">
                             {auth.username}
                         </span>
                     )}
