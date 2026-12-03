@@ -774,12 +774,13 @@ interface ClassRecord {
     due_at: number;
     graph_visible: number;
     graph_interactive: number;
+    visual_mode: number;
     created_at: number;
     updated_at: number;
 }
 
 const CLASS_COLUMNS =
-    "id, owner_id, name, code, note, levels, sequential, join_open, due_at, graph_visible, graph_interactive, created_at, updated_at";
+    "id, owner_id, name, code, note, levels, sequential, join_open, due_at, graph_visible, graph_interactive, visual_mode, created_at, updated_at";
 
 function isoSeconds(seconds: number): string {
     return new Date(seconds * 1000).toISOString();
@@ -815,6 +816,7 @@ function toTeacherDetail(row: ClassRecord, members: MemberProgress[]): TeacherCl
         dueAt: dueIso(row.due_at),
         graphVisible: row.graph_visible === 1,
         graphInteractive: row.graph_interactive === 1,
+        visualMode: row.visual_mode === 1,
         createdAt: isoSeconds(row.created_at),
         updatedAt: isoSeconds(row.updated_at),
         members,
@@ -831,6 +833,7 @@ interface StudentClassRecord {
     due_at: number;
     graph_visible: number;
     graph_interactive: number;
+    visual_mode: number;
     joined_at: number;
 }
 
@@ -846,6 +849,7 @@ function toStudentSummary(row: StudentClassRecord): StudentClassSummary {
         dueAt: dueIso(row.due_at),
         graphVisible: row.graph_visible === 1,
         graphInteractive: row.graph_interactive === 1,
+        visualMode: row.visual_mode === 1,
         joinedAt: isoSeconds(row.joined_at),
     };
 }
@@ -964,10 +968,10 @@ export async function createClass(
         const row = await db
             .prepare(
                 `INSERT INTO classes (owner_id, name, code, note, levels, sequential, join_open, due_at,
-                                      graph_visible, graph_interactive)
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
+                                      graph_visible, graph_interactive, visual_mode)
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
                   WHERE (SELECT role FROM users WHERE id = ?1) = 'teacher'
-                    AND (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) < ?11
+                    AND (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) < ?12
                  ON CONFLICT(code) DO NOTHING
                  RETURNING ${CLASS_COLUMNS}`,
             )
@@ -982,6 +986,7 @@ export async function createClass(
                 settings.dueAt ?? 0,
                 settings.graphVisible === false ? 0 : 1,
                 settings.graphInteractive === false ? 0 : 1,
+                settings.visualMode === false ? 0 : 1,
                 CLASS_LIMITS.classesPerTeacher,
             )
             .first<ClassRecord>();
@@ -1027,7 +1032,7 @@ export async function listClasses(
         db
             .prepare(
                 `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
-                        c.graph_visible, c.graph_interactive, m.joined_at
+                        c.graph_visible, c.graph_interactive, c.visual_mode, m.joined_at
                    FROM class_members m
                    JOIN classes c ON c.id = m.class_id
                    JOIN users u ON u.id = c.owner_id
@@ -1076,7 +1081,7 @@ export async function loadClassView(db: D1Database, classId: number, userId: num
     const row = await db
         .prepare(
             `SELECT c.id, c.owner_id, c.name, c.code, c.note, c.levels, c.sequential, c.join_open, c.due_at,
-                    c.graph_visible, c.graph_interactive, c.created_at, c.updated_at,
+                    c.graph_visible, c.graph_interactive, c.visual_mode, c.created_at, c.updated_at,
                     u.username AS teacher, m.joined_at
                FROM classes c
                JOIN users u ON u.id = c.owner_id
@@ -1128,6 +1133,7 @@ export async function updateClass(
                         due_at     = COALESCE(?8, due_at),
                         graph_visible     = COALESCE(?9, graph_visible),
                         graph_interactive = COALESCE(?10, graph_interactive),
+                        visual_mode       = COALESCE(?11, visual_mode),
                         updated_at = unixepoch()
                   WHERE id = ?1 AND owner_id = ?2
                  RETURNING ${CLASS_COLUMNS}`,
@@ -1143,6 +1149,7 @@ export async function updateClass(
                 patch.dueAt ?? null,
                 flag(patch.graphVisible),
                 flag(patch.graphInteractive),
+                flag(patch.visualMode),
             )
             .first<ClassRecord>();
     }
@@ -1279,7 +1286,7 @@ export async function loadJoinedClass(
     const row = await db
         .prepare(
             `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
-                    c.graph_visible, c.graph_interactive, m.joined_at
+                    c.graph_visible, c.graph_interactive, c.visual_mode, m.joined_at
                FROM class_members m
                JOIN classes c ON c.id = m.class_id
                JOIN users u ON u.id = c.owner_id

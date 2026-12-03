@@ -134,6 +134,7 @@ function ClassRow({
             sequential: summary.sequential,
             graphVisible: summary.graphVisible,
             graphInteractive: summary.graphInteractive,
+            visualMode: summary.visualMode,
         });
         router.push(href);
     };

@@ -155,7 +155,9 @@ const classroom = {
     "classroom.class.graphHidden":
         "Deine Lehrkraft hat den Commit-Graphen für diese Klasse ausgeblendet. Du arbeitest also nur im Terminal.",
     "classroom.class.graphViewOnly":
-        "Deine Lehrkraft hat den Graphen für diese Klasse auf „nur ansehen“ gestellt: Er zeigt dir, was passiert, und die Befehle tippst du selbst.",
+        "Deine Lehrkraft hat den Graphen für diese Klasse auf „nur ansehen“ gestellt: Er zeigt dir, was passiert, aber Befehle kannst du darüber nicht ausführen.",
+    "classroom.class.visualOff":
+        "Deine Lehrkraft hat den visuellen Modus für diese Klasse ausgeschaltet. Du spielst die Level also im Terminal.",
 
     // Zustände der Level auf der Klassenseite, nach dem Levelnamen vorgelesen
     "classroom.rail.done": "geschafft, {stars} von 3 Sternen",

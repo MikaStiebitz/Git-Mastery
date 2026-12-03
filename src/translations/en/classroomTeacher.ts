@@ -215,9 +215,17 @@ const classroomTeacher = {
     "classroom.teacher.settings.graphVisibleHint": "Off: students play this class's levels with the terminal alone.",
     "classroom.teacher.settings.graphInteractive": "Students can work on the graph by clicking and dragging",
     "classroom.teacher.settings.graphInteractiveHint":
-        "Off: the graph stays a picture that follows every command, so students have to type the commands themselves.",
+        "Off: the graph stays a picture that follows every command, and nothing can be run from it.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "Only applies while the graph is shown. Turn on “Show the commit graph” first.",
+    "classroom.teacher.settings.visualTitle": "Visual mode",
+    "classroom.teacher.settings.visualLead":
+        "Besides typing, players can choose “Visual”: they play commands as cards and watch the graph react. It helps with learning, but a student can also click through a level without thinking.",
+    "classroom.teacher.settings.visualMode": "Students can play with the cards (Visual)",
+    "classroom.teacher.settings.visualModeHint":
+        "Off: this class's levels are played in the terminal, and the Visual option isn't offered.",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "Visual mode is built around the graph, so it's off while the graph is hidden. Turn on “Show the commit graph” first.",
     "classroom.teacher.danger.title": "Can't be undone",
     "classroom.teacher.danger.codeTitle": "New class code",
     "classroom.teacher.danger.codeHint":

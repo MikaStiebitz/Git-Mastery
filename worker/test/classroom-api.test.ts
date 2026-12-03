@@ -28,9 +28,15 @@ interface SqliteDb {
     prepare(sql: string): SqliteStatement;
 }
 
-const MIGRATIONS = ["0001_init.sql", "0002_stars_and_leaderboard.sql", "0003_arcade_boards.sql", "0004_classrooms.sql"];
+const MIGRATIONS = [
+    "0001_init.sql",
+    "0002_stars_and_leaderboard.sql",
+    "0003_arcade_boards.sql",
+    "0004_classrooms.sql",
+    "0005_class_visual_mode.sql",
+];
 
-async function openDatabase(): Promise<SqliteDb | null> {
+async function openDatabase(files: string[] = MIGRATIONS): Promise<SqliteDb | null> {
     try {
         const sqliteSpecifier = "node:sqlite";
         const fsSpecifier = "node:fs";
@@ -43,7 +49,7 @@ async function openDatabase(): Promise<SqliteDb | null> {
         const database = new sqlite.DatabaseSync(":memory:");
         // D1 enforces foreign keys and cannot be told not to; SQLite needs asking.
         database.exec("PRAGMA foreign_keys = ON");
-        for (const file of MIGRATIONS) {
+        for (const file of files) {
             database.exec(
                 fs.readFileSync(
                     new URL(`../migrations/${file}`, (import.meta as unknown as { url: string }).url),
@@ -399,6 +405,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: null,
                 graphVisible: true,
                 graphInteractive: true,
+                visualMode: true,
                 members: [],
             });
             expect(created.id).toBeGreaterThan(0);
@@ -415,6 +422,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: "2027-03-07T12:00:00.000Z",
                 graphVisible: false,
                 graphInteractive: false,
+                visualMode: false,
             });
             expect(created).toMatchObject({
                 note: "Bis Freitag\n\nviel Erfolg",
@@ -423,6 +431,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: "2027-03-07T12:00:00.000Z",
                 graphVisible: false,
                 graphInteractive: false,
+                visualMode: false,
             });
         });
 
@@ -530,6 +539,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: "2027-01-01T00:00:00.000Z",
                 graphVisible: true,
                 graphInteractive: true,
+                visualMode: true,
                 joinedAt: expect.any(String),
             });
             expect(JSON.stringify(reply.body)).not.toContain(older.code);
@@ -625,6 +635,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: null,
                 graphVisible: true,
                 graphInteractive: true,
+                visualMode: true,
                 joinedAt: expect.any(String),
             });
         });
@@ -783,6 +794,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                     "note",
                     "sequential",
                     "teacher",
+                    "visualMode",
                 ].sort(),
             );
             // Students never see each other, or the code.
@@ -1058,6 +1070,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: "2027-06-30T22:00:00.000Z",
                 graphVisible: false,
                 graphInteractive: false,
+                visualMode: false,
             });
             expect(changed.body.class).toMatchObject({
                 note: "Neu",
@@ -1067,6 +1080,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 dueAt: "2027-06-30T22:00:00.000Z",
                 graphVisible: false,
                 graphInteractive: false,
+                visualMode: false,
             });
 
             const cleared = await update(teacher, created.id, {
@@ -1076,6 +1090,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 joinOpen: true,
                 graphVisible: true,
                 graphInteractive: true,
+                visualMode: true,
             });
             expect(cleared.body.class).toMatchObject({
                 note: "",
@@ -1084,6 +1099,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 joinOpen: true,
                 graphVisible: true,
                 graphInteractive: true,
+                visualMode: true,
             });
         });
 
@@ -1116,6 +1132,47 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             });
         });
 
+        it("turns visual mode off and on without touching the graph, and members see it", async () => {
+            const created = await newClass();
+            await joined(anna, created.code);
+            const mode = (body: Json) => [body.class.visualMode, body.class.graphVisible, body.class.graphInteractive];
+            for (const [patch, expected] of [
+                [{ visualMode: false }, [false, true, true]],
+                // The graph settings are the graph's own: they neither read nor reset the mode.
+                [{ graphVisible: false }, [false, false, true]],
+                [{ graphVisible: true, graphInteractive: false }, [false, true, false]],
+                [{ visualMode: true }, [true, true, false]],
+            ] as const) {
+                const reply = await update(teacher, created.id, patch);
+                expect([reply.status, mode(reply.body)], JSON.stringify(patch)).toEqual([200, expected]);
+                expect(mode((await view(anna, created.id)).body), JSON.stringify(patch)).toEqual(expected);
+                const list = await call("GET", "/v1/classes", { token: anna.token });
+                expect(mode({ class: list.body.joined[0] }), JSON.stringify(patch)).toEqual(expected);
+            }
+        });
+
+        it("keeps the mode every class had before the setting existed", async () => {
+            // The schema as it was before this setting, with a class in it, then the new migration.
+            const before = await openDatabase(MIGRATIONS.slice(0, -1));
+            if (!before) return;
+            before.exec(
+                `INSERT INTO users (username, username_key, password_hash, role) VALUES ('Frau_Lehmann', 'fraulehmann', 'x', 'teacher')`,
+            );
+            before.exec(`INSERT INTO classes (owner_id, name, code) VALUES (1, 'Git 7b', 'ABCDEFGH')`);
+            const fsSpecifier = "node:fs";
+            const fs = (await import(/* @vite-ignore */ fsSpecifier)) as {
+                readFileSync: (url: URL, enc: string) => string;
+            };
+            const migration = MIGRATIONS[MIGRATIONS.length - 1]!;
+            before.exec(
+                fs.readFileSync(
+                    new URL(`../migrations/${migration}`, (import.meta as unknown as { url: string }).url),
+                    "utf8",
+                ),
+            );
+            expect(before.prepare("SELECT visual_mode FROM classes WHERE id = 1").all()).toEqual([{ visual_mode: 1 }]);
+        });
+
         it("shows members the change", async () => {
             const created = await newClass();
             await joined(anna, created.code);
@@ -1145,6 +1202,7 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 [{ joinOpen: "false" }, "malformed"],
                 [{ graphVisible: null }, "malformed"],
                 [{ graphInteractive: "true" }, "malformed"],
+                [{ visualMode: 0 }, "malformed"],
                 [{ levels: "intro/1" }, "malformed"],
             ] as const) {
                 const reply = await update(teacher, created.id, body);

@@ -165,6 +165,7 @@ describe("settings", () => {
         dueAt: endOfLocalDay("2026-12-12"),
         graphVisible: true,
         graphInteractive: true,
+        visualMode: true,
         createdAt: ago(DAY),
         updatedAt: ago(DAY),
         members: [],
@@ -203,6 +204,7 @@ describe("settings", () => {
             joinOpen: false,
         });
         expect(settingsPatch({ ...saved, graphInteractive: false }, saved)).toEqual({ graphInteractive: false });
+        expect(settingsPatch({ ...saved, visualMode: false }, saved)).toEqual({ visualMode: false });
         expect(settingsPatch({ ...saved, graphVisible: false, graphInteractive: false }, saved)).toEqual({
             graphVisible: false,
             graphInteractive: false,

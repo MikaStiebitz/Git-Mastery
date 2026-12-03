@@ -131,6 +131,7 @@ export interface ClassPatch {
     dueAt?: number;
     graphVisible?: boolean;
     graphInteractive?: boolean;
+    visualMode?: boolean;
 }
 
 export type ClassInputError =
@@ -221,7 +222,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validateClassInput(raw: unknown, mode: "create" | "update"): ClassInputResult {
     if (!isPlainRecord(raw)) return { ok: false, error: "malformed" };
-    const { name, note, levels, sequential, joinOpen, dueAt, graphVisible, graphInteractive } = raw;
+    const { name, note, levels, sequential, joinOpen, dueAt, graphVisible, graphInteractive, visualMode } = raw;
 
     const wrongType =
         (name !== undefined && typeof name !== "string") ||
@@ -231,7 +232,8 @@ export function validateClassInput(raw: unknown, mode: "create" | "update"): Cla
         (joinOpen !== undefined && typeof joinOpen !== "boolean") ||
         (dueAt !== undefined && dueAt !== null && typeof dueAt !== "string") ||
         (graphVisible !== undefined && typeof graphVisible !== "boolean") ||
-        (graphInteractive !== undefined && typeof graphInteractive !== "boolean");
+        (graphInteractive !== undefined && typeof graphInteractive !== "boolean") ||
+        (visualMode !== undefined && typeof visualMode !== "boolean");
     if (wrongType) return { ok: false, error: "malformed" };
 
     const patch: ClassPatch = {};
@@ -272,6 +274,7 @@ export function validateClassInput(raw: unknown, mode: "create" | "update"): Cla
     // hidden is still remembered for when it is shown again. The client reads the pair together.
     if (typeof graphVisible === "boolean") patch.graphVisible = graphVisible;
     if (typeof graphInteractive === "boolean") patch.graphInteractive = graphInteractive;
+    if (typeof visualMode === "boolean") patch.visualMode = visualMode;
 
     if (dueAt === null) {
         patch.dueAt = 0;

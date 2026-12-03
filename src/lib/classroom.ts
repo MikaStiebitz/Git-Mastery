@@ -350,6 +350,8 @@ export interface ActiveClass {
     graphVisible: boolean;
     /** Students may click and drag on that graph to run commands. */
     graphInteractive: boolean;
+    /** Students may play with the cards board (visual mode) on its levels. */
+    visualMode: boolean;
     /** A teacher looking at their own class through the students' eyes. */
     preview?: boolean;
 }
@@ -409,6 +411,7 @@ export function getActiveClass(): ActiveClass | null {
             // class. Wrongly showing a graph costs less than wrongly hiding it.
             graphVisible: value.graphVisible !== false,
             graphInteractive: value.graphInteractive !== false,
+            visualMode: value.visualMode !== false,
             preview: value.preview === true,
         };
     } catch {
@@ -424,6 +427,12 @@ export interface ClassGraphPolicy {
     visible: boolean;
     /** Clicking and dragging on the graph runs commands. Never true while `visible` is false. */
     interactive: boolean;
+    /**
+     * The player may choose visual mode (the cards board). Never true while `visible` is false: the
+     * board is built around the graph. Independent of `interactive`: a teacher can keep the cards
+     * and make the graph a picture, or the other way round.
+     */
+    visualMode: boolean;
 }
 
 /**
@@ -431,17 +440,29 @@ export interface ClassGraphPolicy {
  * these, so two reads of the same policy are the same object: `useSyncExternalStore` compares
  * snapshots by identity, and a component's memo or effect only reruns when the policy changed.
  */
-export const DEFAULT_GRAPH_POLICY: ClassGraphPolicy = Object.freeze({ visible: true, interactive: true });
-const VIEW_ONLY_GRAPH: ClassGraphPolicy = Object.freeze({ visible: true, interactive: false });
-const HIDDEN_GRAPH: ClassGraphPolicy = Object.freeze({ visible: false, interactive: false });
+const POLICIES = new Map<string, ClassGraphPolicy>();
+function graphPolicy(visible: boolean, interactive: boolean, visualMode: boolean): ClassGraphPolicy {
+    // What a hidden graph leaves nothing to do with is switched off, so there are four policies
+    // with a graph and one without.
+    const policy = { visible, interactive: visible && interactive, visualMode: visible && visualMode };
+    const key = `${policy.visible}/${policy.interactive}/${policy.visualMode}`;
+    let shared = POLICIES.get(key);
+    if (!shared) {
+        shared = Object.freeze(policy);
+        POLICIES.set(key, shared);
+    }
+    return shared;
+}
+export const DEFAULT_GRAPH_POLICY: ClassGraphPolicy = graphPolicy(true, true, true);
 
 /**
  * How the commit graph should behave on one level: as the active class says when the level is one
  * of its levels, and as everywhere else (shown, clickable) when it is not, or when no class is
  * active. A student who wanders off to a level outside the class plays it the normal way.
  *
- * A hidden graph is never interactive, whatever the class stored for interaction: the class keeps
- * that choice for when the graph is shown again, but there is nothing to click on until then.
+ * A hidden graph is never interactive and has no visual mode, whatever the class stored for them:
+ * the class keeps those choices for when the graph is shown again, but there is nothing to click
+ * on (and no board to play on) until then.
  *
  * This is guidance for the student's own browser, not a lock. The levels are open to anyone, so a
  * student who leaves the class strip, or opens the level in a new tab, plays it with the graph.
@@ -452,8 +473,7 @@ export function classGraphPolicy(
     active: ActiveClass | null = getActiveClass(),
 ): ClassGraphPolicy {
     if (!active || !active.levels.includes(levelRef(stage, level))) return DEFAULT_GRAPH_POLICY;
-    if (!active.graphVisible) return HIDDEN_GRAPH;
-    return active.graphInteractive ? DEFAULT_GRAPH_POLICY : VIEW_ONLY_GRAPH;
+    return graphPolicy(active.graphVisible, active.graphInteractive, active.visualMode);
 }
 
 /** The class page for a class id, relative to the site root (Next's router adds any base path). */

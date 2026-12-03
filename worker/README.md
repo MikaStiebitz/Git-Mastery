@@ -353,8 +353,9 @@ a second copy of it, and it cannot touch the ledger or the coin ceiling.
   would drop out of sight). Both guards sit inside the UPDATE, as the role checks sit inside the
   INSERTs that create and join a class, so a switch racing a create or a join cannot both win.
 - **What is stored.** A class is one row in `classes` (name, note, the ordered level list as JSON,
-  `sequential`, `join_open`, `due_at`, and `graph_visible`/`graph_interactive`, which the student's
-  browser applies to the commit graph on the class's levels) and one row per member in
+  `sequential`, `join_open`, `due_at`, and `graph_visible`/`graph_interactive` and `visual_mode` (migration
+  `0005`), which the student's browser applies to the commit graph and the cards board on the class's
+  levels) and one row per member in
   `class_members`. Those rows are
   all a class ever writes: written when the class is created or its settings change, one when a
   student joins, deleted when they leave or the class goes. Playing a level writes exactly what it

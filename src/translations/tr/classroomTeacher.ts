@@ -220,9 +220,17 @@ const classroomTeacher = {
         "Kapalıysa öğrenciler bu sınıfın seviyelerini yalnızca terminalle oynar.",
     "classroom.teacher.settings.graphInteractive": "Öğrenciler grafikte tıklayıp sürükleyerek çalışabilir",
     "classroom.teacher.settings.graphInteractiveHint":
-        "Kapalıysa grafik her komutla güncellenen bir resim olarak kalır; öğrenciler komutları kendileri yazmak zorundadır.",
+        "Kapalıysa grafik her komutla güncellenen bir resim olarak kalır; ondan hiçbir şey çalıştırılamaz.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "Yalnızca grafik gösterilirken geçerlidir. Önce “Commit grafiğini göster” seçeneğini aç.",
+    "classroom.teacher.settings.visualTitle": "Görsel mod",
+    "classroom.teacher.settings.visualLead":
+        "Yazmanın yanında oyuncular “Görsel”i seçebilir: komutları kart olarak oynar ve grafiğin nasıl tepki verdiğini izler. Öğrenmeye yardımcı olur, ama düşünmeden tıklayarak bir seviyeyi geçmek de mümkün olur.",
+    "classroom.teacher.settings.visualMode": "Öğrenciler kartlarla oynayabilir (Görsel)",
+    "classroom.teacher.settings.visualModeHint":
+        "Kapalıysa bu sınıfın seviyeleri terminalde oynanır ve “Görsel” seçeneği sunulmaz.",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "Görsel mod grafiğe dayanır, bu yüzden grafik gizliyken kapalıdır. Önce “Commit grafiğini göster” seçeneğini aç.",
     "classroom.teacher.danger.title": "Geri alınamaz işlemler",
     "classroom.teacher.danger.codeTitle": "Yeni sınıf kodu",
     "classroom.teacher.danger.codeHint":

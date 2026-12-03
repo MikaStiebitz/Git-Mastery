@@ -221,9 +221,17 @@ const classroomTeacher = {
         "Aus: Deine Lernenden spielen die Level dieser Klasse nur mit dem Terminal.",
     "classroom.teacher.settings.graphInteractive": "Klicken und Ziehen im Graphen erlauben",
     "classroom.teacher.settings.graphInteractiveHint":
-        "Aus: Der Graph bleibt ein Bild, das jedem Befehl folgt. Die Befehle müssen deine Lernenden dann selbst eintippen.",
+        "Aus: Der Graph bleibt ein Bild, das jedem Befehl folgt. Ausführen lässt sich darüber nichts.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "Gilt nur, solange der Graph angezeigt wird. Schalte zuerst „Commit-Graphen anzeigen“ ein.",
+    "classroom.teacher.settings.visualTitle": "Visueller Modus",
+    "classroom.teacher.settings.visualLead":
+        "Neben dem Tippen können Lernende „Visuell“ wählen: Sie spielen Befehle als Karten und sehen, wie der Graph reagiert. Das hilft beim Lernen, aber man kann sich damit auch durch ein Level klicken, ohne nachzudenken.",
+    "classroom.teacher.settings.visualMode": "Spielen mit Karten (Visuell) erlauben",
+    "classroom.teacher.settings.visualModeHint":
+        "Aus: Die Level dieser Klasse werden im Terminal gespielt, die Option „Visuell“ wird nicht angeboten.",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "Der visuelle Modus baut auf dem Graphen auf und ist deshalb aus, solange der Graph ausgeblendet ist. Schalte zuerst „Commit-Graphen anzeigen“ ein.",
     "classroom.teacher.danger.title": "Lässt sich nicht rückgängig machen",
     "classroom.teacher.danger.codeTitle": "Neuer Klassencode",
     "classroom.teacher.danger.codeHint":

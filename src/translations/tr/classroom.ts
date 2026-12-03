@@ -144,7 +144,9 @@ const classroom = {
     "classroom.class.graphHidden":
         "Öğretmenin bu sınıfta commit grafiğini kapattı, bu yüzden yalnızca terminalde çalışacaksın.",
     "classroom.class.graphViewOnly":
-        "Öğretmenin bu sınıfta grafiği salt izleme moduna aldı: grafik olup biteni gösterir, komutları ise sen yazarsın.",
+        "Öğretmenin bu sınıfta grafiği salt izleme moduna aldı: grafik olup biteni gösterir, ama ondan komut çalıştıramazsın.",
+    "classroom.class.visualOff":
+        "Öğretmenin bu sınıfta görsel modu kapattı, bu yüzden seviyeleri terminalde oynayacaksın.",
 
     // Level states on the class page, read out after the level's name
     "classroom.rail.done": "tamamlandı, 3 yıldızdan {stars}",

@@ -229,6 +229,62 @@ describe("the settings tab", () => {
         });
     });
 
+    describe("the visual mode", () => {
+        const visualSwitch = () => screen.getByRole("switch", { name: en("classroom.teacher.settings.visualMode") });
+        const graphSwitch = () => screen.getByRole("switch", { name: en("classroom.teacher.settings.graphVisible") });
+
+        it("is allowed for a new class, in a group of its own", () => {
+            renderSettings();
+            expect(
+                screen.getByRole("group", { name: en("classroom.teacher.settings.visualTitle") }),
+            ).toBeInTheDocument();
+            expect(visualSwitch()).toHaveAttribute("aria-checked", "true");
+            expect(visualSwitch()).toBeEnabled();
+            expect(visualSwitch()).toHaveAccessibleDescription(en("classroom.teacher.settings.visualModeHint"));
+        });
+
+        it("saves turning it off on its own, leaving the graph settings alone", async () => {
+            mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail({ visualMode: false }) });
+            renderSettings();
+            fireEvent.click(visualSwitch());
+            expect(visualSwitch()).toHaveAttribute("aria-checked", "false");
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { visualMode: false });
+        });
+
+        it("does not depend on whether the graph can be clicked", () => {
+            renderSettings(makeDetail({ graphInteractive: false }));
+            expect(visualSwitch()).toBeEnabled();
+            expect(visualSwitch()).toHaveAttribute("aria-checked", "true");
+        });
+
+        it("shows off and says why while the graph is hidden, and keeps the saved choice", async () => {
+            mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail({ graphVisible: false }) });
+            renderSettings();
+            fireEvent.click(graphSwitch());
+
+            expect(visualSwitch()).toBeDisabled();
+            expect(visualSwitch()).toHaveAttribute("aria-checked", "false");
+            expect(visualSwitch()).toHaveAccessibleDescription(en("classroom.teacher.settings.visualModeNeedsGraph"));
+
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { graphVisible: false });
+        });
+
+        it("brings the saved choice back when the graph is shown again", () => {
+            renderSettings(makeDetail({ graphVisible: false, visualMode: false }));
+            expect(visualSwitch()).toBeDisabled();
+
+            fireEvent.click(graphSwitch());
+            expect(visualSwitch()).toBeEnabled();
+            expect(visualSwitch()).toHaveAttribute("aria-checked", "false");
+        });
+    });
+
     it("clears a deadline as null", async () => {
         mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail() });
         renderSettings(makeDetail({ dueAt: endOfLocalDay("2026-12-20") }));

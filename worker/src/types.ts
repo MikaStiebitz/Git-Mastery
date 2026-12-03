@@ -165,6 +165,8 @@ export interface ClassSettings {
     graphVisible: boolean;
     /** Students may click and drag on the graph to run commands; off, it is a picture to read. */
     graphInteractive: boolean;
+    /** Students may play the class's levels with the cards board (visual mode); off, in the terminal. */
+    visualMode: boolean;
 }
 
 export interface TeacherClassSummary {
@@ -190,6 +192,7 @@ export interface StudentClassSummary {
     /** As in `ClassSettings`: the member's browser applies them on the class's levels. */
     graphVisible: boolean;
     graphInteractive: boolean;
+    visualMode: boolean;
     joinedAt: string;
 }
 

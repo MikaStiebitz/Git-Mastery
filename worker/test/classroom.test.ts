@@ -308,13 +308,19 @@ describe("a level list", () => {
 });
 
 describe("switches", () => {
-    const SWITCHES = ["sequential", "joinOpen", "graphVisible", "graphInteractive"] as const;
+    const SWITCHES = ["sequential", "joinOpen", "graphVisible", "graphInteractive", "visualMode"] as const;
 
     it("are booleans and nothing that merely looks like one", () => {
         expect(
             ok(
                 validateClassInput(
-                    { sequential: true, joinOpen: false, graphVisible: false, graphInteractive: true },
+                    {
+                        sequential: true,
+                        joinOpen: false,
+                        graphVisible: false,
+                        graphInteractive: true,
+                        visualMode: false,
+                    },
                     "update",
                 ),
             ),
@@ -323,6 +329,7 @@ describe("switches", () => {
             joinOpen: false,
             graphVisible: false,
             graphInteractive: true,
+            visualMode: false,
         });
         for (const value of ["true", "false", 1, 0, null, {}]) {
             for (const key of SWITCHES) {
@@ -351,6 +358,7 @@ describe("switches", () => {
         const patch = ok(validateClassInput({ name: "Git" }, "create"));
         expect(patch.graphVisible).toBeUndefined();
         expect(patch.graphInteractive).toBeUndefined();
+        expect(patch.visualMode).toBeUndefined();
     });
 });
 

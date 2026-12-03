@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { GitGraph, KeyRound, Loader2, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { GitGraph, KeyRound, Layers, Loader2, RotateCcw, Save, Trash2, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -252,6 +252,37 @@ export function SettingsTab({
                             values.graphVisible
                                 ? "classroom.teacher.settings.graphInteractiveHint"
                                 : "classroom.teacher.settings.graphInteractiveNeedsGraph",
+                        )}
+                    />
+                </div>
+
+                <div
+                    role="group"
+                    aria-labelledby={`${id}-visual`}
+                    aria-describedby={`${id}-visual-lead`}
+                    className="border-gm-line space-y-5 border-t-2 pt-6">
+                    <div>
+                        <h3 id={`${id}-visual`} className="text-gm-ink flex items-center gap-2 text-sm font-semibold">
+                            <Layers className="text-gm-grape-hi h-4 w-4 shrink-0" aria-hidden="true" />
+                            {t("classroom.teacher.settings.visualTitle")}
+                        </h3>
+                        <p
+                            id={`${id}-visual-lead`}
+                            className="text-gm-ink-soft mt-1 max-w-[62ch] text-sm leading-relaxed">
+                            {t("classroom.teacher.settings.visualLead")}
+                        </p>
+                    </div>
+                    {/* The cards board is built around the graph: with the graph hidden there is no
+                        visual mode, so this shows off and says why, and keeps the saved choice. */}
+                    <SettingSwitch
+                        checked={values.graphVisible && values.visualMode}
+                        onChange={value => set("visualMode", value)}
+                        disabled={!values.graphVisible}
+                        label={t("classroom.teacher.settings.visualMode")}
+                        hint={t(
+                            values.graphVisible
+                                ? "classroom.teacher.settings.visualModeHint"
+                                : "classroom.teacher.settings.visualModeNeedsGraph",
                         )}
                     />
                 </div>

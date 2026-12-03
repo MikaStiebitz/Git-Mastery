@@ -19,6 +19,8 @@ export interface SettingsValues {
      * old choice back. The form shows it off and disabled in the meantime.
      */
     graphInteractive: boolean;
+    /** Kept like `graphInteractive` while the graph is hidden. */
+    visualMode: boolean;
 }
 
 export function settingsFromDetail(detail: TeacherClassDetail): SettingsValues {
@@ -30,6 +32,7 @@ export function settingsFromDetail(detail: TeacherClassDetail): SettingsValues {
         joinOpen: detail.joinOpen,
         graphVisible: detail.graphVisible,
         graphInteractive: detail.graphInteractive,
+        visualMode: detail.visualMode,
     };
 }
 
@@ -46,7 +49,8 @@ export function sameSettings(a: SettingsValues, b: SettingsValues): boolean {
         a.sequential === b.sequential &&
         a.joinOpen === b.joinOpen &&
         a.graphVisible === b.graphVisible &&
-        a.graphInteractive === b.graphInteractive
+        a.graphInteractive === b.graphInteractive &&
+        a.visualMode === b.visualMode
     );
 }
 
@@ -63,6 +67,7 @@ export function settingsPatch(values: SettingsValues, saved: SettingsValues): Cl
     if (values.joinOpen !== saved.joinOpen) patch.joinOpen = values.joinOpen;
     if (values.graphVisible !== saved.graphVisible) patch.graphVisible = values.graphVisible;
     if (values.graphInteractive !== saved.graphInteractive) patch.graphInteractive = values.graphInteractive;
+    if (values.visualMode !== saved.visualMode) patch.visualMode = values.visualMode;
     return patch;
 }
 
@@ -77,6 +82,7 @@ const SETTINGS_FIELDS = {
     joinOpen: "boolean",
     graphVisible: "boolean",
     graphInteractive: "boolean",
+    visualMode: "boolean",
 } as const satisfies Record<keyof SettingsValues, "string" | "boolean">;
 
 /** The fields of `values` that differ from `saved`, or `null` when none do. */

@@ -69,6 +69,7 @@ function renderSignedInTab() {
         sequential: false,
         graphVisible: true,
         graphInteractive: true,
+        visualMode: true,
     });
     rememberPendingJoin(CODE);
 
