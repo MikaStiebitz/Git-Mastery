@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, screen } from "@testing-library/react";
 
 import { ClassBanner } from "~/components/classroom/ClassBanner";
-import { classHref, getActiveClass, setActiveClass } from "~/lib/classroom";
+import { classHref, getActiveClass, setActiveClass, type ActiveClass } from "~/lib/classroom";
 import { en, renderInLanguage } from "./fixtures";
 
 const mocks = vi.hoisted(() => ({
@@ -21,6 +21,18 @@ vi.mock("next/link", () => ({
     ),
 }));
 
+/** The class as the class page would remember it; only what a test cares about is spelled out. */
+function active(overrides: Partial<ActiveClass> & Pick<ActiveClass, "levels">): ActiveClass {
+    return {
+        id: 7,
+        name: "10b Informatik",
+        sequential: false,
+        graphVisible: true,
+        graphInteractive: true,
+        ...overrides,
+    };
+}
+
 const strip = () => screen.queryByRole("navigation", { name: en("classroom.banner.label") });
 
 beforeEach(() => {
@@ -37,13 +49,13 @@ describe("the class strip on a level", () => {
     });
 
     it("stays away on a level the class does not contain", () => {
-        setActiveClass({ id: 7, name: "10b Informatik", levels: ["branches/1"], sequential: false });
+        setActiveClass(active({ levels: ["branches/1"], sequential: false }));
         renderInLanguage(<ClassBanner />);
         expect(strip()).not.toBeInTheDocument();
     });
 
     it("names the class, places the level in it and leads back to the class", () => {
-        setActiveClass({ id: 7, name: "10b Informatik", levels: ["intro/1", "intro/2", "intro/3"], sequential: true });
+        setActiveClass(active({ levels: ["intro/1", "intro/2", "intro/3"], sequential: true }));
         renderInLanguage(<ClassBanner />);
 
         expect(strip()).toHaveTextContent("10b Informatik");
@@ -52,7 +64,7 @@ describe("the class strip on a level", () => {
     });
 
     it("leads a teacher's preview back to the preview", () => {
-        setActiveClass({ id: 7, name: "10b Informatik", levels: ["intro/2"], sequential: false, preview: true });
+        setActiveClass(active({ levels: ["intro/2"], sequential: false, preview: true }));
         renderInLanguage(<ClassBanner />);
         expect(screen.getByRole("link", { name: en("classroom.banner.back") })).toHaveAttribute(
             "href",
@@ -61,7 +73,7 @@ describe("the class strip on a level", () => {
     });
 
     it("forgets the class when dismissed", () => {
-        setActiveClass({ id: 7, name: "10b Informatik", levels: ["intro/2"], sequential: false });
+        setActiveClass(active({ levels: ["intro/2"], sequential: false }));
         renderInLanguage(<ClassBanner />);
 
         fireEvent.click(screen.getByRole("button", { name: en("classroom.banner.dismiss") }));

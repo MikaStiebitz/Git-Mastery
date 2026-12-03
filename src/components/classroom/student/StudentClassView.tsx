@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Eye, ListOrdered, Play, StickyNote, UserRound } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, ListOrdered, MousePointer2Off, Play, StickyNote, UserRound } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -24,6 +24,7 @@ import { useLocalProgress, usePlural } from "./hooks";
 import { LeaveClass } from "./LeaveClass";
 import { LevelRail } from "./LevelRail";
 import { SyncNote } from "./SyncNote";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 function activeFrom(summary: StudentClassSummary, preview: boolean): ActiveClass {
     return {
@@ -31,6 +32,8 @@ function activeFrom(summary: StudentClassSummary, preview: boolean): ActiveClass
         name: summary.name,
         levels: summary.levels,
         sequential: summary.sequential,
+        graphVisible: summary.graphVisible,
+        graphInteractive: summary.graphInteractive,
         preview,
     };
 }
@@ -81,6 +84,13 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
     const earnedStars = states.reduce((sum, state) => sum + (state.completed ? starsFor(state.ref) : 0), 0);
     const percent = Math.round(progress.ratio * 100);
     const backHref = preview ? classHref(summary.id) : "/classroom";
+    // Said once, here, rather than on every level: the level page simply shows the graph the way
+    // the class wants it (`classGraphPolicy`), and a hidden graph is never clickable either.
+    const graphNote = !summary.graphVisible
+        ? { Icon: EyeOff, text: t("classroom.class.graphHidden") }
+        : !summary.graphInteractive
+          ? { Icon: MousePointer2Off, text: t("classroom.class.graphViewOnly") }
+          : null;
     const backLabel = preview ? t("classroom.preview.back") : t("classroom.class.back");
 
     return (
@@ -115,7 +125,7 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                         <UserRound className="text-gm-grape-hi h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="[overflow-wrap:anywhere]">
-                            {t("classroom.class.teacher").replace("{name}", summary.teacher)}
+                            {fillTemplate(t("classroom.class.teacher"), { name: summary.teacher })}
                         </span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
@@ -130,7 +140,7 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                 <figure className="gm-inset mt-6 p-4 sm:p-5">
                     <figcaption className="text-gm-ink-dim flex items-center gap-1.5 text-xs font-semibold">
                         <StickyNote className="text-gm-grape-hi h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {t("classroom.class.noteFrom").replace("{name}", summary.teacher)}
+                        {fillTemplate(t("classroom.class.noteFrom"), { name: summary.teacher })}
                     </figcaption>
                     {/* Plain text with the teacher's own line breaks; never markup. */}
                     <p className="text-gm-ink-soft mt-2 max-w-[62ch] text-sm leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line sm:text-base">
@@ -167,10 +177,9 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                             <>
                                 <div className="flex items-baseline justify-between gap-3">
                                     <h2 id="class-progress-title" className="text-gm-ink text-base font-semibold">
-                                        {plural("classroom.class.progress", progress.total).replace(
-                                            "{done}",
-                                            String(progress.done),
-                                        )}
+                                        {fillTemplate(plural("classroom.class.progress", progress.total), {
+                                            done: progress.done,
+                                        })}
                                     </h2>
                                     <span className="text-gm-ink-dim text-sm tabular-nums" aria-hidden="true">
                                         {percent}%
@@ -197,7 +206,7 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                                             className="h-auto min-h-13 w-full py-3 text-start whitespace-normal sm:w-auto">
                                             <Play className="h-4 w-4 shrink-0 fill-current" aria-hidden="true" />
                                             <span className="[overflow-wrap:anywhere]">
-                                                {t("classroom.class.continue").replace("{level}", nextName)}
+                                                {fillTemplate(t("classroom.class.continue"), { level: nextName })}
                                             </span>
                                         </Button>
                                         <span
@@ -224,6 +233,15 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                             <p className="text-gm-ink-dim text-xs">{t("classroom.class.sequentialHint")}</p>
                         )}
                     </div>
+                    {graphNote && (
+                        <p className="text-gm-ink-dim mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed">
+                            <graphNote.Icon
+                                className="text-gm-grape-hi mt-px h-3.5 w-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            {graphNote.text}
+                        </p>
+                    )}
                     <LevelRail states={states} starsFor={starsFor} onStart={start} labelledBy="class-levels-title" />
                 </section>
             )}

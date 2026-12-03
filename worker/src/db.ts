@@ -709,24 +709,36 @@ export async function resetProgress(db: D1Database, userId: number): Promise<voi
 // class's levels, so playing a level costs exactly what it cost before classes existed.
 
 /**
- * Switch an account's role, with the guard inside the statement that makes the switch.
+ * Switch an account's role, with the guards inside the statement that makes the switch.
  *
- * A teacher who still owns classes cannot become a student, or their classes would be left with an
- * owner the routes no longer treat as a teacher. Creating a class checks the role the same way, in
- * its own INSERT, so a switch and a create arriving together cannot both succeed: D1 runs one
- * statement after the other, and whichever comes second sees the first.
+ * The guards are symmetric, because each role only sees its own side of the classroom:
+ *
+ * - A teacher who still owns classes cannot become a student, or their classes would be left with
+ *   an owner the routes no longer treat as a teacher.
+ * - A student who is still in a class cannot become a teacher. The teacher's screens list only the
+ *   classes they teach, so the classes they had joined would drop out of sight while their
+ *   progress kept showing up on someone else's dashboard.
+ *
+ * Creating and joining a class check the role the same way, inside their own INSERT, so a switch
+ * and a create (or a join) arriving together cannot both succeed: D1 runs one statement after the
+ * other, and whichever comes second sees the first.
  *
  * Switching to the role an account already has writes nothing.
  */
-export async function setRole(db: D1Database, userId: number, role: Role): Promise<"ok" | "owns_classes"> {
+export async function setRole(
+    db: D1Database,
+    userId: number,
+    role: Role,
+): Promise<"ok" | "owns_classes" | "member_of_classes"> {
     // A refused UPDATE does not say why, so a read follows that tells "already that role" from
-    // "still owns classes". If neither holds any more, the state moved in between: try once more.
+    // the two guards. If none holds any more, the state moved in between: try once more.
     for (let attempt = 0; attempt < 2; attempt++) {
         const changed = await db
             .prepare(
                 `UPDATE users SET role = ?2
                   WHERE id = ?1 AND role <> ?2
-                    AND (?2 = 'teacher' OR NOT EXISTS (SELECT 1 FROM classes WHERE owner_id = ?1))
+                    AND NOT (?2 = 'student' AND EXISTS (SELECT 1 FROM classes WHERE owner_id = ?1))
+                    AND NOT (?2 = 'teacher' AND EXISTS (SELECT 1 FROM class_members WHERE user_id = ?1))
                  RETURNING role`,
             )
             .bind(userId, role)
@@ -734,12 +746,18 @@ export async function setRole(db: D1Database, userId: number, role: Role): Promi
         if (changed) return "ok";
 
         const current = await db
-            .prepare("SELECT role, EXISTS (SELECT 1 FROM classes WHERE owner_id = ?1) AS owns FROM users WHERE id = ?1")
+            .prepare(
+                `SELECT role,
+                        EXISTS (SELECT 1 FROM classes WHERE owner_id = ?1) AS owns,
+                        EXISTS (SELECT 1 FROM class_members WHERE user_id = ?1) AS joined
+                   FROM users WHERE id = ?1`,
+            )
             .bind(userId)
-            .first<{ role: Role; owns: number }>();
+            .first<{ role: Role; owns: number; joined: number }>();
         // No row means the account was deleted mid-request; the next request will find that out.
         if (!current || current.role === role) return "ok";
-        if (current.owns === 1) return "owns_classes";
+        if (role === "student" && current.owns === 1) return "owns_classes";
+        if (role === "teacher" && current.joined === 1) return "member_of_classes";
     }
     throw new Error("role switch did not settle");
 }
@@ -754,11 +772,14 @@ interface ClassRecord {
     sequential: number;
     join_open: number;
     due_at: number;
+    graph_visible: number;
+    graph_interactive: number;
     created_at: number;
     updated_at: number;
 }
 
-const CLASS_COLUMNS = "id, owner_id, name, code, note, levels, sequential, join_open, due_at, created_at, updated_at";
+const CLASS_COLUMNS =
+    "id, owner_id, name, code, note, levels, sequential, join_open, due_at, graph_visible, graph_interactive, created_at, updated_at";
 
 function isoSeconds(seconds: number): string {
     return new Date(seconds * 1000).toISOString();
@@ -792,6 +813,8 @@ function toTeacherDetail(row: ClassRecord, members: MemberProgress[]): TeacherCl
         sequential: row.sequential === 1,
         joinOpen: row.join_open === 1,
         dueAt: dueIso(row.due_at),
+        graphVisible: row.graph_visible === 1,
+        graphInteractive: row.graph_interactive === 1,
         createdAt: isoSeconds(row.created_at),
         updatedAt: isoSeconds(row.updated_at),
         members,
@@ -806,6 +829,8 @@ interface StudentClassRecord {
     levels: string;
     sequential: number;
     due_at: number;
+    graph_visible: number;
+    graph_interactive: number;
     joined_at: number;
 }
 
@@ -819,6 +844,8 @@ function toStudentSummary(row: StudentClassRecord): StudentClassSummary {
         levels: parseLevels(row.levels),
         sequential: row.sequential === 1,
         dueAt: dueIso(row.due_at),
+        graphVisible: row.graph_visible === 1,
+        graphInteractive: row.graph_interactive === 1,
         joinedAt: isoSeconds(row.joined_at),
     };
 }
@@ -920,10 +947,11 @@ export async function createClass(
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
         const row = await db
             .prepare(
-                `INSERT INTO classes (owner_id, name, code, note, levels, sequential, join_open, due_at)
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+                `INSERT INTO classes (owner_id, name, code, note, levels, sequential, join_open, due_at,
+                                      graph_visible, graph_interactive)
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10
                   WHERE (SELECT role FROM users WHERE id = ?1) = 'teacher'
-                    AND (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) < ?9
+                    AND (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) < ?11
                  ON CONFLICT(code) DO NOTHING
                  RETURNING ${CLASS_COLUMNS}`,
             )
@@ -936,6 +964,8 @@ export async function createClass(
                 settings.sequential === true ? 1 : 0,
                 settings.joinOpen === false ? 0 : 1,
                 settings.dueAt ?? 0,
+                settings.graphVisible === false ? 0 : 1,
+                settings.graphInteractive === false ? 0 : 1,
                 CLASS_LIMITS.classesPerTeacher,
             )
             .first<ClassRecord>();
@@ -958,8 +988,10 @@ export async function createClass(
  * recently joined first. One batch.
  *
  * Member counts come from a correlated count over `class_members`' primary key, which reads each
- * class's member range and nothing else. Both lists are returned whatever the role, so a student
- * who became a teacher still sees (and can leave) the classes they had joined.
+ * class's member range and nothing else. Both lists are returned whatever the role. The rules keep
+ * one of them empty for every account (only teachers create, only students join, and `setRole`
+ * refuses a switch that would strand either list), but the empty one costs a single index probe,
+ * and answering both keeps the client from depending on that.
  */
 export async function listClasses(
     db: D1Database,
@@ -978,7 +1010,8 @@ export async function listClasses(
         // rowid breaks ties within one second in the order the rows were inserted, i.e. joined.
         db
             .prepare(
-                `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at, m.joined_at
+                `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
+                        c.graph_visible, c.graph_interactive, m.joined_at
                    FROM class_members m
                    JOIN classes c ON c.id = m.class_id
                    JOIN users u ON u.id = c.owner_id
@@ -1027,7 +1060,8 @@ export async function loadClassView(db: D1Database, classId: number, userId: num
     const row = await db
         .prepare(
             `SELECT c.id, c.owner_id, c.name, c.code, c.note, c.levels, c.sequential, c.join_open, c.due_at,
-                    c.created_at, c.updated_at, u.username AS teacher, m.joined_at
+                    c.graph_visible, c.graph_interactive, c.created_at, c.updated_at,
+                    u.username AS teacher, m.joined_at
                FROM classes c
                JOIN users u ON u.id = c.owner_id
                LEFT JOIN class_members m ON m.class_id = c.id AND m.user_id = ?2
@@ -1076,6 +1110,8 @@ export async function updateClass(
                         sequential = COALESCE(?6, sequential),
                         join_open  = COALESCE(?7, join_open),
                         due_at     = COALESCE(?8, due_at),
+                        graph_visible     = COALESCE(?9, graph_visible),
+                        graph_interactive = COALESCE(?10, graph_interactive),
                         updated_at = unixepoch()
                   WHERE id = ?1 AND owner_id = ?2
                  RETURNING ${CLASS_COLUMNS}`,
@@ -1089,6 +1125,8 @@ export async function updateClass(
                 flag(patch.sequential),
                 flag(patch.joinOpen),
                 patch.dueAt ?? null,
+                flag(patch.graphVisible),
+                flag(patch.graphInteractive),
             )
             .first<ClassRecord>();
     }
@@ -1224,7 +1262,8 @@ export async function loadJoinedClass(
 ): Promise<StudentClassSummary | null> {
     const row = await db
         .prepare(
-            `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at, m.joined_at
+            `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
+                    c.graph_visible, c.graph_interactive, m.joined_at
                FROM class_members m
                JOIN classes c ON c.id = m.class_id
                JOIN users u ON u.id = c.owner_id

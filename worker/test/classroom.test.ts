@@ -308,15 +308,49 @@ describe("a level list", () => {
 });
 
 describe("switches", () => {
+    const SWITCHES = ["sequential", "joinOpen", "graphVisible", "graphInteractive"] as const;
+
     it("are booleans and nothing that merely looks like one", () => {
-        expect(ok(validateClassInput({ sequential: true, joinOpen: false }, "update"))).toEqual({
+        expect(
+            ok(
+                validateClassInput(
+                    { sequential: true, joinOpen: false, graphVisible: false, graphInteractive: true },
+                    "update",
+                ),
+            ),
+        ).toEqual({
             sequential: true,
             joinOpen: false,
+            graphVisible: false,
+            graphInteractive: true,
         });
-        for (const value of ["true", 1, 0, null]) {
-            expect(error(validateClassInput({ sequential: value }, "update"))).toBe("malformed");
-            expect(error(validateClassInput({ joinOpen: value }, "update"))).toBe("malformed");
+        for (const value of ["true", "false", 1, 0, null, {}]) {
+            for (const key of SWITCHES) {
+                expect(error(validateClassInput({ [key]: value }, "update")), `${key}: ${String(value)}`).toBe(
+                    "malformed",
+                );
+            }
         }
+    });
+
+    it("can each be changed alone", () => {
+        for (const key of SWITCHES) {
+            expect(ok(validateClassInput({ [key]: false }, "update"))).toEqual({ [key]: false });
+            expect(ok(validateClassInput({ [key]: true }, "update"))).toEqual({ [key]: true });
+        }
+    });
+
+    it("keep graph interaction as set while the graph is hidden, so showing it again restores it", () => {
+        expect(ok(validateClassInput({ graphVisible: false, graphInteractive: true }, "update"))).toEqual({
+            graphVisible: false,
+            graphInteractive: true,
+        });
+    });
+
+    it("are left out of a new class unless sent, so the defaults apply", () => {
+        const patch = ok(validateClassInput({ name: "Git" }, "create"));
+        expect(patch.graphVisible).toBeUndefined();
+        expect(patch.graphInteractive).toBeUndefined();
     });
 });
 

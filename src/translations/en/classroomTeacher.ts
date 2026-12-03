@@ -206,6 +206,16 @@ const classroomTeacher = {
     "classroom.teacher.settings.save": "Save changes",
     "classroom.teacher.settings.saved": "Settings saved.",
     "classroom.teacher.settings.discarded": "Changes discarded.",
+    "classroom.teacher.settings.graphTitle": "Commit graph",
+    "classroom.teacher.settings.graphLead":
+        "Next to the terminal, the game draws the repository as a graph of commits and branches. It's the visual aid: students see what every command does.",
+    "classroom.teacher.settings.graphVisible": "Show the commit graph",
+    "classroom.teacher.settings.graphVisibleHint": "Off: students play this class's levels with the terminal alone.",
+    "classroom.teacher.settings.graphInteractive": "Students can work on the graph by clicking and dragging",
+    "classroom.teacher.settings.graphInteractiveHint":
+        "Off: the graph stays a picture that follows every command, so students have to type the commands themselves.",
+    "classroom.teacher.settings.graphInteractiveNeedsGraph":
+        "Only applies while the graph is shown. Turn on “Show the commit graph” first.",
     "classroom.teacher.danger.title": "Can't be undone",
     "classroom.teacher.danger.codeTitle": "New class code",
     "classroom.teacher.danger.codeHint":

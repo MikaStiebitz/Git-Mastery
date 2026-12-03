@@ -8,6 +8,7 @@ import {
     relativeTime,
 } from "~/components/classroom/teacher/format";
 import { sortMembers } from "~/components/classroom/teacher/progress";
+import { AUTO_REFRESH_MS, IDLE_STOP_MS, shouldAutoRefresh } from "~/components/classroom/teacher/autoRefresh";
 import {
     cleanName,
     sameSettings,
@@ -162,6 +163,8 @@ describe("settings", () => {
         sequential: false,
         joinOpen: true,
         dueAt: endOfLocalDay("2026-12-12"),
+        graphVisible: true,
+        graphInteractive: true,
         createdAt: ago(DAY),
         updatedAt: ago(DAY),
         members: [],
@@ -178,7 +181,15 @@ describe("settings", () => {
 
     it("compares every field", () => {
         expect(sameSettings(saved, { ...saved })).toBe(true);
-        for (const change of [{ name: "x" }, { note: "x" }, { due: "" }, { sequential: true }, { joinOpen: false }]) {
+        for (const change of [
+            { name: "x" },
+            { note: "x" },
+            { due: "" },
+            { sequential: true },
+            { joinOpen: false },
+            { graphVisible: false },
+            { graphInteractive: false },
+        ]) {
             expect(sameSettings(saved, { ...saved, ...change } as SettingsValues)).toBe(false);
         }
     });
@@ -191,10 +202,51 @@ describe("settings", () => {
             sequential: true,
             joinOpen: false,
         });
+        expect(settingsPatch({ ...saved, graphInteractive: false }, saved)).toEqual({ graphInteractive: false });
+        expect(settingsPatch({ ...saved, graphVisible: false, graphInteractive: false }, saved)).toEqual({
+            graphVisible: false,
+            graphInteractive: false,
+        });
+    });
+
+    it("reads the graph settings from the class", () => {
+        expect(settingsFromDetail({ ...detail, graphVisible: false, graphInteractive: true })).toMatchObject({
+            graphVisible: false,
+            graphInteractive: true,
+        });
     });
 
     it("sends a cleared deadline as null and a new one as the end of that day", () => {
         expect(settingsPatch({ ...saved, due: "" }, saved)).toEqual({ dueAt: null });
         expect(settingsPatch({ ...saved, due: "2027-01-15" }, saved)).toEqual({ dueAt: endOfLocalDay("2027-01-15") });
+    });
+});
+
+describe("refreshing the progress on its own", () => {
+    // A load and a touch just now, on a visible page; each case moves one of them.
+    const at = (overrides: Partial<Parameters<typeof shouldAutoRefresh>[0]> = {}) =>
+        shouldAutoRefresh({ now: NOW, lastLoadAt: NOW, lastInteractionAt: NOW, visible: true, ...overrides });
+
+    it("happens every three minutes", () => {
+        expect(AUTO_REFRESH_MS).toBe(3 * MIN);
+        expect(at()).toBe(false);
+        expect(at({ lastLoadAt: NOW - AUTO_REFRESH_MS + 1 })).toBe(false);
+        expect(at({ lastLoadAt: NOW - AUTO_REFRESH_MS })).toBe(true);
+        expect(at({ lastLoadAt: NOW - 5 * HOUR })).toBe(true);
+    });
+
+    it("never happens while the page is hidden", () => {
+        expect(at({ lastLoadAt: NOW - HOUR, visible: false })).toBe(false);
+    });
+
+    it("stops an hour and a half after the last touch, however stale the data", () => {
+        expect(IDLE_STOP_MS).toBe(90 * MIN);
+        expect(at({ lastLoadAt: NOW - HOUR, lastInteractionAt: NOW - IDLE_STOP_MS + 1 })).toBe(true);
+        expect(at({ lastLoadAt: NOW - HOUR, lastInteractionAt: NOW - IDLE_STOP_MS })).toBe(false);
+        expect(at({ lastLoadAt: NOW - DAY, lastInteractionAt: NOW - DAY })).toBe(false);
+    });
+
+    it("carries on as soon as someone touches the page again", () => {
+        expect(at({ lastLoadAt: NOW - DAY, lastInteractionAt: NOW })).toBe(true);
     });
 });

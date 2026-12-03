@@ -6,6 +6,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { catalogLevel, type ClassLevelState } from "~/lib/classroom";
 import type { LevelRef } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 function pad(n: number): string {
     return String(n).padStart(2, "0");
@@ -64,7 +65,7 @@ function Station({
     const locked = !state.unlocked;
 
     const spoken = state.completed
-        ? t("classroom.rail.done").replace("{stars}", String(stars))
+        ? fillTemplate(t("classroom.rail.done"), { stars })
         : state.isNext
           ? t("classroom.rail.next")
           : locked

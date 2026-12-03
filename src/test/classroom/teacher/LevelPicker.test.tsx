@@ -52,7 +52,8 @@ function expandStage(ref: string) {
     const toggle = library()
         .getAllByRole("button", { name: new RegExp(name) })
         .find(button => button.hasAttribute("aria-expanded"))!;
-    fireEvent.click(toggle);
+    // Opens the stage; one that is already open (the first, on an empty plan) stays open.
+    if (toggle.getAttribute("aria-expanded") !== "true") fireEvent.click(toggle);
 }
 
 function toggleLevel(ref: string) {
@@ -84,6 +85,18 @@ describe("the level picker", () => {
         expect(screen.getByText(en("classroom.teacher.plan.emptyTitle"))).toBeInTheDocument();
         expect(planRefs()).toEqual([]);
         expect(screen.queryByRole("region", { name: en("classroom.teacher.savebar.label") })).toBeNull();
+    });
+
+    it("opens the first stage of an empty plan, and only that one", () => {
+        renderPicker();
+        const expanded = library()
+            .getAllByRole("button")
+            .filter(button => button.getAttribute("aria-expanded") === "true");
+        expect(expanded).toHaveLength(1);
+        expect(expanded[0]).toHaveAccessibleName(new RegExp(stageName(INTRO[0]!)));
+        expect(
+            library().getByRole("button", { name: en("classroom.teacher.library.toggle", { level: levelName(INTRO[0]!) }) }),
+        ).toBeInTheDocument();
     });
 
     it("adds a level with its + key, marks it as added, and announces it", async () => {

@@ -6,6 +6,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { dueState } from "~/lib/classroom";
 import { cn } from "~/lib/utils";
 import { formatDay } from "./hooks";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -39,7 +40,7 @@ export function DueChip({
     const due = Date.parse(dueAt);
     let text: string;
     if (state === "overdue") {
-        text = t("classroom.due.overdue").replace("{date}", formatDay(dueAt, language));
+        text = fillTemplate(t("classroom.due.overdue"), { date: formatDay(dueAt, language) });
     } else if (state === "soon") {
         let when: string;
         try {
@@ -47,9 +48,9 @@ export function DueChip({
         } catch {
             when = formatDay(dueAt, language);
         }
-        text = t("classroom.due.soon").replace("{when}", when);
+        text = fillTemplate(t("classroom.due.soon"), { when });
     } else {
-        text = t("classroom.due.upcoming").replace("{date}", formatDay(dueAt, language));
+        text = fillTemplate(t("classroom.due.upcoming"), { date: formatDay(dueAt, language) });
     }
 
     const Icon = state === "overdue" ? AlertTriangle : CalendarClock;

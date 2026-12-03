@@ -10,15 +10,14 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { cleanLevelRefs } from "~/lib/classroom";
 import { getClass, type TeacherClassDetail } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
+import { AUTO_REFRESH_CHECK_MS, INTERACTION_EVENTS, shouldAutoRefresh } from "./autoRefresh";
 import { relativeTime } from "./format";
 import { useLatest, useNow } from "./hooks";
 import { InvitePanel } from "./InvitePanel";
 import { ProgressMatrix } from "./ProgressMatrix";
 import { sortMembers, type MemberSort } from "./progress";
 import { StudentDialog } from "./StudentDialog";
-
-/** How often the matrix re-reads the class while the tab is on screen. */
-export const AUTO_REFRESH_MS = 60_000;
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /**
  * The Progress tab: the student × level matrix with its sort, legend and refresh, or, until there
@@ -49,6 +48,8 @@ export function ProgressTab({
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState("");
     const inFlight = useRef(false);
+    /** When the last load started. Set on mount: the page loaded the class just before this tab showed it. */
+    const lastLoadAt = useRef(0);
 
     const levels = useMemo(() => cleanLevelRefs(detail.levels), [detail.levels]);
     const members = useMemo(
@@ -68,6 +69,7 @@ export function ProgressTab({
         async (quiet: boolean) => {
             if (inFlight.current) return;
             inFlight.current = true;
+            lastLoadAt.current = Date.now();
             if (!quiet) setRefreshing(true);
             const { detail: current, authed } = latest.current;
             const result = await authed(token => getClass(token, current.id));
@@ -86,12 +88,43 @@ export function ProgressTab({
         [latest],
     );
 
+    // Refresh on our own every few minutes while the tab is visible, at once on coming back to a
+    // tab whose data has gone stale, and not at all once nobody has touched the page for a long
+    // while. `autoRefresh.ts` has the numbers and why they are what they are.
     useEffect(() => {
-        const tick = () => {
-            if (document.visibilityState === "visible") void refresh(true);
+        const mountedAt = Date.now();
+        lastLoadAt.current = mountedAt;
+        let lastInteractionAt = mountedAt;
+
+        const check = () => {
+            const due = shouldAutoRefresh({
+                now: Date.now(),
+                lastLoadAt: lastLoadAt.current,
+                lastInteractionAt,
+                visible: document.visibilityState === "visible",
+            });
+            if (due) void refresh(true);
         };
-        const id = window.setInterval(tick, AUTO_REFRESH_MS);
-        return () => window.clearInterval(id);
+        const touched = () => {
+            lastInteractionAt = Date.now();
+        };
+        const onVisibility = () => {
+            if (document.visibilityState !== "visible") return;
+            // Coming back to the tab is someone looking, so it counts, and may refresh at once.
+            touched();
+            check();
+        };
+
+        // Capture, so a control that stops an event from bubbling still counts as a touch.
+        const options = { capture: true, passive: true } as const;
+        for (const type of INTERACTION_EVENTS) window.addEventListener(type, touched, options);
+        document.addEventListener("visibilitychange", onVisibility);
+        const id = window.setInterval(check, AUTO_REFRESH_CHECK_MS);
+        return () => {
+            for (const type of INTERACTION_EVENTS) window.removeEventListener(type, touched, options);
+            document.removeEventListener("visibilitychange", onVisibility);
+            window.clearInterval(id);
+        };
     }, [refresh]);
 
     if (detail.members.length === 0) {
@@ -189,10 +222,9 @@ export function ProgressTab({
 
                 <div className="flex items-center gap-3">
                     <span className="text-gm-ink-dim text-xs">
-                        {t("classroom.teacher.progress.updated").replace(
-                            "{time}",
-                            relativeTime(new Date(updatedAt).toISOString(), now, language),
-                        )}
+                        {fillTemplate(t("classroom.teacher.progress.updated"), {
+                            time: relativeTime(new Date(updatedAt).toISOString(), now, language),
+                        })}
                     </span>
                     <Button variant="outline" size="sm" onClick={() => void refresh(false)} disabled={refreshing}>
                         {refreshing ? (
@@ -237,7 +269,7 @@ export function ProgressTab({
                     setOpenName(null);
                     const current = latest.current.detail;
                     onDetailChange({ ...current, members: current.members.filter(m => m.username !== username) });
-                    setNotice(t("classroom.teacher.student.removed").replace("{name}", username));
+                    setNotice(fillTemplate(t("classroom.teacher.student.removed"), { name: username }));
                 }}
             />
         </section>

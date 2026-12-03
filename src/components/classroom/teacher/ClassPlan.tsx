@@ -10,6 +10,7 @@ import { catalogLevel } from "~/lib/classroom";
 import type { LevelRef } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
 import type { Plan } from "./planList";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /** dnd-kit ids for plan items, and for the plan as a whole (the target of a drop into an empty plan). */
 export const PLAN_PREFIX = "plan:";
@@ -137,7 +138,7 @@ function PlanItem({
     const name = level ? t(level.nameKey) : levelRef;
     const first = index === 0;
     const last = index === total - 1;
-    const label = (key: string) => t(key).replace("{level}", name);
+    const label = (key: string) => fillTemplate(t(key), { level: name });
 
     return (
         <li
@@ -181,10 +182,11 @@ function PlanItem({
                     {...listeners}
                     data-plan-control="handle"
                     data-plan-ref={levelRef}
-                    aria-label={t("classroom.teacher.plan.handle")
-                        .replace("{level}", name)
-                        .replace("{position}", String(index + 1))
-                        .replace("{total}", String(total))}
+                    aria-label={fillTemplate(t("classroom.teacher.plan.handle"), {
+                        level: name,
+                        position: index + 1,
+                        total,
+                    })}
                     className="w-9 cursor-grab touch-none active:cursor-grabbing">
                     <GripVertical className="h-4 w-4" aria-hidden="true" />
                 </PlanIconButton>

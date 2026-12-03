@@ -12,6 +12,7 @@ import { cn } from "~/lib/utils";
 import { DueChip } from "./DueChip";
 import { useLocalProgress, usePlural, type LocalProgress } from "./hooks";
 import { JoinCodeForm } from "./JoinCodeForm";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /**
  * The student's side of /classroom: the classes they are in, each with how far they got and the
@@ -91,7 +92,7 @@ export function StudentHub({ classes, onReload }: { classes: StudentClassSummary
                 </h2>
                 <p className="text-gm-ink-soft mt-1 mb-5 text-sm leading-relaxed">
                     {atLimit
-                        ? t("classroom.student.limit").replace("{max}", String(CLASS_LIMITS.classesPerStudent))
+                        ? fillTemplate(t("classroom.student.limit"), { max: CLASS_LIMITS.classesPerStudent })
                         : t("classroom.student.joinAnotherHint")}
                 </p>
                 <JoinCodeForm onJoined={openJoined} />
@@ -131,6 +132,8 @@ function ClassRow({
             name: summary.name,
             levels: summary.levels,
             sequential: summary.sequential,
+            graphVisible: summary.graphVisible,
+            graphInteractive: summary.graphInteractive,
         });
         router.push(href);
     };
@@ -164,7 +167,7 @@ function ClassRow({
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                         <UserRound className="text-gm-grape-hi h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="[overflow-wrap:anywhere]">
-                            {t("classroom.class.teacher").replace("{name}", summary.teacher)}
+                            {fillTemplate(t("classroom.class.teacher"), { name: summary.teacher })}
                         </span>
                     </span>
                     <span className="inline-flex items-center gap-1.5">
@@ -181,7 +184,7 @@ function ClassRow({
                             aria-valuemin={0}
                             aria-valuemax={state.total}
                             aria-valuenow={state.done}
-                            aria-label={t("classroom.student.progressLabel").replace("{class}", summary.name)}>
+                            aria-label={fillTemplate(t("classroom.student.progressLabel"), { class: summary.name })}>
                             <div className="bg-gm-lime h-full rounded-full" style={{ width: `${percent}%` }} />
                         </div>
                         <span className="text-gm-ink-soft shrink-0 text-sm font-semibold tabular-nums">
@@ -210,7 +213,7 @@ function ClassRow({
                     variant={primary ? "default" : "outline"}
                     onClick={carryOn}
                     className="w-full sm:w-auto"
-                    aria-label={t("classroom.student.continueIn").replace("{class}", summary.name)}>
+                    aria-label={fillTemplate(t("classroom.student.continueIn"), { class: summary.name })}>
                     <Play className={cn("h-4 w-4 fill-current", primary ? "" : "text-gm-lime")} aria-hidden="true" />
                     {t("classroom.student.continue")}
                 </Button>

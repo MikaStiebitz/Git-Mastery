@@ -48,7 +48,12 @@ export function SettingSwitch({
                 />
             </button>
             <span className="min-w-0">
-                <label htmlFor={id} className="text-gm-ink block cursor-pointer text-sm font-semibold">
+                <label
+                    htmlFor={id}
+                    className={cn(
+                        "block text-sm font-semibold",
+                        disabled ? "text-gm-ink-soft cursor-not-allowed" : "text-gm-ink cursor-pointer",
+                    )}>
                     {label}
                 </label>
                 <span id={hintId} className="text-gm-ink-dim mt-0.5 block text-xs leading-relaxed">

@@ -9,6 +9,8 @@ function activeClass(overrides: Partial<ActiveClass> = {}): ActiveClass {
         name: "10b Informatik",
         levels: ["intro/1", "intro/2", "branches/1"],
         sequential: false,
+        graphVisible: true,
+        graphInteractive: true,
         ...overrides,
     };
 }

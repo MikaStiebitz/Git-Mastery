@@ -337,19 +337,31 @@ export function inviteUrl(code: string, location: { origin: string; pathname: st
 
 /**
  * Remembered for the tab while a student plays class levels, so the level page can show which
- * class they are in and `next` can follow the class's order instead of the course's.
- * sessionStorage on purpose: a new tab or tomorrow's visit starts from the class page again.
+ * class they are in, `next` can follow the class's order instead of the course's, and the commit
+ * graph can follow the class's settings. sessionStorage on purpose: a new tab or tomorrow's visit
+ * starts from the class page again.
  */
 export interface ActiveClass {
     id: number;
     name: string;
     levels: LevelRef[];
     sequential: boolean;
+    /** The class shows the commit graph on its levels. */
+    graphVisible: boolean;
+    /** Students may click and drag on that graph to run commands. */
+    graphInteractive: boolean;
     /** A teacher looking at their own class through the students' eyes. */
     preview?: boolean;
 }
 
 const ACTIVE_CLASS_KEY = "gm-active-class";
+
+/**
+ * Fired on `window` whenever the active class is set or forgotten. sessionStorage has no change
+ * event within its own tab, so whatever shows the class (the strip above a level, the graph's
+ * policy) subscribes to this instead.
+ */
+export const ACTIVE_CLASS_EVENT = "gitmastery:active-class";
 
 export function setActiveClass(active: ActiveClass | null): void {
     if (typeof window === "undefined") return;
@@ -359,6 +371,14 @@ export function setActiveClass(active: ActiveClass | null): void {
     } catch {
         // Blocked storage only means the level page will not show the class strip.
     }
+    window.dispatchEvent(new Event(ACTIVE_CLASS_EVENT));
+}
+
+/** Call `onChange` whenever the active class changes. Returns the unsubscribe, for `useSyncExternalStore`. */
+export function subscribeActiveClass(onChange: () => void): () => void {
+    if (typeof window === "undefined") return () => {};
+    window.addEventListener(ACTIVE_CLASS_EVENT, onChange);
+    return () => window.removeEventListener(ACTIVE_CLASS_EVENT, onChange);
 }
 
 export function getActiveClass(): ActiveClass | null {
@@ -384,11 +404,56 @@ export function getActiveClass(): ActiveClass | null {
             name: value.name,
             levels: value.levels,
             sequential: value.sequential,
+            // Missing in a tab that started its class before the graph settings existed, and
+            // anything but an explicit `false` is read the same way: as the game plays outside a
+            // class. Wrongly showing a graph costs less than wrongly hiding it.
+            graphVisible: value.graphVisible !== false,
+            graphInteractive: value.graphInteractive !== false,
             preview: value.preview === true,
         };
     } catch {
         return null;
     }
+}
+
+// ── The commit graph inside a class ──────────────────────────────────────────
+
+/** How the commit graph behaves on the level being played. */
+export interface ClassGraphPolicy {
+    /** Show the graph at all. */
+    visible: boolean;
+    /** Clicking and dragging on the graph runs commands. Never true while `visible` is false. */
+    interactive: boolean;
+}
+
+/**
+ * Every policy there is, as shared frozen objects. `classGraphPolicy` only ever returns one of
+ * these, so two reads of the same policy are the same object: `useSyncExternalStore` compares
+ * snapshots by identity, and a component's memo or effect only reruns when the policy changed.
+ */
+export const DEFAULT_GRAPH_POLICY: ClassGraphPolicy = Object.freeze({ visible: true, interactive: true });
+const VIEW_ONLY_GRAPH: ClassGraphPolicy = Object.freeze({ visible: true, interactive: false });
+const HIDDEN_GRAPH: ClassGraphPolicy = Object.freeze({ visible: false, interactive: false });
+
+/**
+ * How the commit graph should behave on one level: as the active class says when the level is one
+ * of its levels, and as everywhere else (shown, clickable) when it is not, or when no class is
+ * active. A student who wanders off to a level outside the class plays it the normal way.
+ *
+ * A hidden graph is never interactive, whatever the class stored for interaction: the class keeps
+ * that choice for when the graph is shown again, but there is nothing to click on until then.
+ *
+ * This is guidance for the student's own browser, not a lock. The levels are open to anyone, so a
+ * student who leaves the class strip, or opens the level in a new tab, plays it with the graph.
+ */
+export function classGraphPolicy(
+    stage: string,
+    level: number,
+    active: ActiveClass | null = getActiveClass(),
+): ClassGraphPolicy {
+    if (!active || !active.levels.includes(levelRef(stage, level))) return DEFAULT_GRAPH_POLICY;
+    if (!active.graphVisible) return HIDDEN_GRAPH;
+    return active.graphInteractive ? DEFAULT_GRAPH_POLICY : VIEW_ONLY_GRAPH;
 }
 
 /** The class page for a class id, relative to the site root (Next's router adds any base path). */

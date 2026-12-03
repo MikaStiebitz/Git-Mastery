@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-libra
 
 import { ClassDashboard } from "~/components/classroom/teacher/ClassDashboard";
 import { ProgressMatrix } from "~/components/classroom/teacher/ProgressMatrix";
+import { AUTO_REFRESH_MS, IDLE_STOP_MS } from "~/components/classroom/teacher/autoRefresh";
 import { formatDate } from "~/components/classroom/teacher/format";
 import type { MemberProgress } from "~/lib/classroomApi";
 import type * as ClassroomApi from "~/lib/classroomApi";
@@ -244,24 +245,116 @@ describe("the progress tab", () => {
         expect(screen.getByRole("alert")).toHaveTextContent(en("classroom.error.network_error"));
     });
 
-    it("refreshes quietly every minute while the page is visible", async () => {
-        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
-        mocks.getClass.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
-        renderProgress();
+    describe("refreshing on its own", () => {
+        const MINUTE = 60_000;
+        // Date too: the tab decides by the age of the last load, not by counting timer ticks.
+        const fakeClock = () =>
+            vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
+        // Async, so each refresh's answer arrives before the next tick, as it would in a browser.
+        const wait = (ms: number) =>
+            act(async () => {
+                await vi.advanceTimersByTimeAsync(ms);
+            });
+        const setVisibility = (state: DocumentVisibilityState) =>
+            act(async () => {
+                vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+                document.dispatchEvent(new Event("visibilitychange"));
+            });
 
-        await act(async () => {
-            vi.advanceTimersByTime(60_000);
-        });
-        expect(mocks.getClass).toHaveBeenCalledTimes(1);
-        // A failed automatic refresh stays silent.
-        expect(screen.queryByRole("alert")).toBeNull();
+        afterEach(() => vi.restoreAllMocks());
 
-        const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
-        await act(async () => {
-            vi.advanceTimersByTime(60_000);
+        it("waits three minutes between quiet refreshes while the page is visible", async () => {
+            fakeClock();
+            mocks.getClass.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
+            renderProgress();
+
+            await wait(AUTO_REFRESH_MS - MINUTE);
+            expect(mocks.getClass).not.toHaveBeenCalled();
+            await wait(MINUTE);
+            expect(mocks.getClass).toHaveBeenCalledTimes(1);
+            // A failed automatic refresh stays silent, and is not retried any sooner than a working one.
+            expect(screen.queryByRole("alert")).toBeNull();
+            await wait(AUTO_REFRESH_MS - MINUTE);
+            expect(mocks.getClass).toHaveBeenCalledTimes(1);
+            await wait(MINUTE);
+            expect(mocks.getClass).toHaveBeenCalledTimes(2);
         });
-        expect(mocks.getClass).toHaveBeenCalledTimes(1);
-        visibility.mockRestore();
+
+        it("counts from the last refresh by hand", async () => {
+            fakeClock();
+            mocks.getClass.mockResolvedValue({ ok: true, view: "teacher", class: makeDetail({ levels: LEVELS }) });
+            renderProgress();
+
+            await wait(2 * MINUTE);
+            await act(async () => {
+                fireEvent.click(screen.getByRole("button", { name: en("classroom.teacher.progress.refresh") }));
+            });
+            expect(mocks.getClass).toHaveBeenCalledTimes(1);
+            await wait(2 * MINUTE);
+            expect(mocks.getClass).toHaveBeenCalledTimes(1);
+            await wait(MINUTE);
+            expect(mocks.getClass).toHaveBeenCalledTimes(2);
+        });
+
+        it("rests while the page is hidden and catches up at once on coming back", async () => {
+            fakeClock();
+            mocks.getClass.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
+            renderProgress();
+
+            await setVisibility("hidden");
+            await wait(10 * MINUTE);
+            expect(mocks.getClass).not.toHaveBeenCalled();
+
+            await setVisibility("visible");
+            expect(mocks.getClass).toHaveBeenCalledTimes(1);
+        });
+
+        it("does not reload on coming back to data that is still fresh", async () => {
+            fakeClock();
+            mocks.getClass.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
+            renderProgress();
+
+            await setVisibility("hidden");
+            await wait(MINUTE);
+            await setVisibility("visible");
+            expect(mocks.getClass).not.toHaveBeenCalled();
+        });
+
+        it("stops after an hour and a half without anyone touching the page, until someone does", async () => {
+            fakeClock();
+            mocks.getClass.mockResolvedValue({ ok: true, view: "teacher", class: makeDetail({ levels: LEVELS }) });
+            renderProgress();
+
+            await wait(IDLE_STOP_MS);
+            const whileWatched = mocks.getClass.mock.calls.length;
+            expect(whileWatched).toBe(IDLE_STOP_MS / AUTO_REFRESH_MS - 1);
+            await wait(60 * MINUTE);
+            expect(mocks.getClass).toHaveBeenCalledTimes(whileWatched);
+
+            // The button still works.
+            await act(async () => {
+                fireEvent.click(screen.getByRole("button", { name: en("classroom.teacher.progress.refresh") }));
+            });
+            expect(mocks.getClass).toHaveBeenCalledTimes(whileWatched + 1);
+
+            // Clicking it was a touch, so the tab carries on by itself from here.
+            await wait(AUTO_REFRESH_MS);
+            expect(mocks.getClass).toHaveBeenCalledTimes(whileWatched + 2);
+        });
+
+        it("counts a key press or a scroll as someone being there", async () => {
+            fakeClock();
+            mocks.getClass.mockResolvedValue({ ok: true, view: "teacher", class: makeDetail({ levels: LEVELS }) });
+            renderProgress();
+
+            await wait(IDLE_STOP_MS - MINUTE);
+            fireEvent.keyDown(document.body, { key: "ArrowDown" });
+            await wait(30 * MINUTE);
+            fireEvent.wheel(document.body);
+            const before = mocks.getClass.mock.calls.length;
+            await wait(30 * MINUTE);
+            expect(mocks.getClass.mock.calls.length - before).toBe(30 / 3);
+        });
     });
 
     it("removes a student only after confirming", async () => {

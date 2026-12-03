@@ -129,6 +129,8 @@ export interface ClassPatch {
     joinOpen?: boolean;
     /** Unix seconds; 0 removes the deadline. */
     dueAt?: number;
+    graphVisible?: boolean;
+    graphInteractive?: boolean;
 }
 
 export type ClassInputError =
@@ -219,7 +221,7 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  */
 export function validateClassInput(raw: unknown, mode: "create" | "update"): ClassInputResult {
     if (!isPlainRecord(raw)) return { ok: false, error: "malformed" };
-    const { name, note, levels, sequential, joinOpen, dueAt } = raw;
+    const { name, note, levels, sequential, joinOpen, dueAt, graphVisible, graphInteractive } = raw;
 
     const wrongType =
         (name !== undefined && typeof name !== "string") ||
@@ -227,7 +229,9 @@ export function validateClassInput(raw: unknown, mode: "create" | "update"): Cla
         (levels !== undefined && (!Array.isArray(levels) || levels.some(ref => typeof ref !== "string"))) ||
         (sequential !== undefined && typeof sequential !== "boolean") ||
         (joinOpen !== undefined && typeof joinOpen !== "boolean") ||
-        (dueAt !== undefined && dueAt !== null && typeof dueAt !== "string");
+        (dueAt !== undefined && dueAt !== null && typeof dueAt !== "string") ||
+        (graphVisible !== undefined && typeof graphVisible !== "boolean") ||
+        (graphInteractive !== undefined && typeof graphInteractive !== "boolean");
     if (wrongType) return { ok: false, error: "malformed" };
 
     const patch: ClassPatch = {};
@@ -264,6 +268,10 @@ export function validateClassInput(raw: unknown, mode: "create" | "update"): Cla
 
     if (typeof sequential === "boolean") patch.sequential = sequential;
     if (typeof joinOpen === "boolean") patch.joinOpen = joinOpen;
+    // Stored as the teacher set them, independently: interaction switched off while the graph is
+    // hidden is still remembered for when it is shown again. The client reads the pair together.
+    if (typeof graphVisible === "boolean") patch.graphVisible = graphVisible;
+    if (typeof graphInteractive === "boolean") patch.graphInteractive = graphInteractive;
 
     if (dueAt === null) {
         patch.dueAt = 0;

@@ -8,6 +8,7 @@ import { Button } from "~/components/ui/button";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { MAX_STARS } from "~/lib/stars";
 import { usePlural } from "./hooks";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 const EASE_OUT_EXPO = "cubic-bezier(0.16, 1, 0.3, 1)";
 
@@ -87,13 +88,11 @@ export function ClassComplete({
                         {t("classroom.complete.title")}
                     </h2>
                     <p className="text-gm-ink-soft mt-2 max-w-[52ch] text-sm leading-relaxed text-pretty sm:text-base">
-                        {plural("classroom.complete.body", total).replace("{class}", name)}
+                        {fillTemplate(plural("classroom.complete.body", total), { class: name })}
                     </p>
                     <p className="text-gm-gold mt-3 flex items-center gap-1.5 text-sm font-semibold tabular-nums">
                         <Star className="fill-gm-gold h-4 w-4" aria-hidden="true" />
-                        {t("classroom.complete.stars")
-                            .replace("{stars}", String(stars))
-                            .replace("{max}", String(maxStars))}
+                        {fillTemplate(t("classroom.complete.stars"), { stars, max: maxStars })}
                     </p>
                 </div>
             </div>

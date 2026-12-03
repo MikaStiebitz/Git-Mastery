@@ -35,6 +35,8 @@ export function makeSummary(overrides: Partial<StudentClassSummary> = {}): Stude
         levels: [],
         sequential: false,
         dueAt: null,
+        graphVisible: true,
+        graphInteractive: true,
         joinedAt: "2026-11-01T09:00:00.000Z",
         ...overrides,
     };

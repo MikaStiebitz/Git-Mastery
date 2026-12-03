@@ -26,6 +26,10 @@ export interface ClassSettings {
     joinOpen: boolean;
     /** Optional deadline, ISO timestamp. */
     dueAt: string | null;
+    /** Students see the commit graph while they play the class's levels. */
+    graphVisible: boolean;
+    /** Students may click and drag on the graph to run commands. Off: a picture to read. */
+    graphInteractive: boolean;
 }
 
 export interface TeacherClassSummary {
@@ -48,6 +52,9 @@ export interface StudentClassSummary {
     levels: LevelRef[];
     sequential: boolean;
     dueAt: string | null;
+    /** As in `ClassSettings`. Read through `classGraphPolicy` while a class level is played. */
+    graphVisible: boolean;
+    graphInteractive: boolean;
     joinedAt: string;
 }
 

@@ -154,11 +154,14 @@ a second copy of it, and it cannot touch the ledger or the 685-coin ceiling.
   migration `0004`). Accounts from before then, and registrations from older clients that send no
   role, are students. Teachers still play and sync like anyone else; the role only decides who may
   create classes (teachers) and who may join them (students). `POST /v1/account/role` switches it,
-  and refuses with `owns_classes` while a teacher still owns classes. That guard sits inside the
-  UPDATE, as the role check sits inside the INSERT that creates a class, so a switch and a create
-  racing each other cannot both win.
+  and refuses with `owns_classes` while a teacher still owns classes and with `member_of_classes`
+  while a student is still in one (a teacher's screens list only the classes they teach, so those
+  would drop out of sight). Both guards sit inside the UPDATE, as the role checks sit inside the
+  INSERTs that create and join a class, so a switch racing a create or a join cannot both win.
 - **What is stored.** A class is one row in `classes` (name, note, the ordered level list as JSON,
-  `sequential`, `join_open`, `due_at`) and one row per member in `class_members`. Those rows are
+  `sequential`, `join_open`, `due_at`, and `graph_visible`/`graph_interactive`, which the student's
+  browser applies to the commit graph on the class's levels) and one row per member in
+  `class_members`. Those rows are
   all a class ever writes: written when the class is created or its settings change, one when a
   student joins, deleted when they leave or the class goes. Playing a level writes exactly what it
   wrote before classes existed. `src/classroom.ts` holds the rules
@@ -197,7 +200,13 @@ starred reads about 2,000 rows; the largest class the limits allow (200 students
 cleared) about 34,000, under 1% of the daily 5M. The cost follows the class and never the number of
 accounts, but it is paid on every load: a dashboard refreshed once a minute through a six-hour school
 day is 360 loads, about 700,000 rows for that class of 30, and more than the whole daily quota for
-the largest one. Automatic refreshes need to be rare and to stop while the tab is hidden.
+the largest one. So the teacher's Progress tab refreshes itself every 3 minutes, only while the
+browser tab is visible (plus once on coming back to it, if the last load is older than that), and
+stops refreshing itself after 90 minutes in which nobody touched the page; the refresh button always
+works. For the class of 30 students and 20 levels that is at most 20 loads, about 40,000 rows, per
+hour on screen, and a dashboard left open on a projector stops after about 30 loads (60,000 rows).
+The largest class would read about 680,000 rows an hour, which is what the idle stop is for. The
+timing lives in `src/components/classroom/teacher/autoRefresh.ts` in the game.
 `GET /v1/classes` reads each class an account teaches plus its member range for the count, and each
 class it has joined.
 

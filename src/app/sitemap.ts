@@ -39,6 +39,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
             changeFrequency: "weekly" as const,
             priority: 0.7,
         },
+        // The classroom hub explains classes to signed-out visitors. Its class and join pages are
+        // left out: they only make sense with an id or a code in the URL.
+        {
+            url: `${baseUrl}/classroom`,
+            lastModified: new Date(),
+            changeFrequency: "monthly" as const,
+            priority: 0.6,
+        },
         // Impressum is excluded from sitemap (has noindex)
     ];
 

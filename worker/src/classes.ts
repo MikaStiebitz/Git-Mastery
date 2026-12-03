@@ -60,8 +60,10 @@ export async function handleSetRole(request: Request, env: Env, session: db.Sess
     const role = isPlainRecord(body) ? body.role : undefined;
     if (!isRole(role)) return errorResponse("malformed", 400, request, env);
 
+    // Both refusals are a state the account can leave (delete its classes, leave the joined ones),
+    // so both are conflicts rather than a bad request.
     const result = await db.setRole(env.DB, session.userId, role);
-    if (result === "owns_classes") return errorResponse("owns_classes", 409, request, env);
+    if (result !== "ok") return errorResponse(result, 409, request, env);
     return json({ role }, 200, request, env);
 }
 

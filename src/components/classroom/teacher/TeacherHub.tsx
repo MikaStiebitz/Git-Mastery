@@ -13,6 +13,7 @@ import { CreateClassDialog } from "./CreateClassDialog";
 import { FirstClassGuide } from "./FirstClassGuide";
 import { formatDate } from "./format";
 import { useNow, usePlural } from "./hooks";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /** The limit is worth mentioning once a teacher is within this many classes of it, not before. */
 const LIMIT_NOTICE_WITHIN = 5;
@@ -61,9 +62,10 @@ export function TeacherHub({ classes, onReload }: { classes: TeacherClassSummary
 
                     {nearLimit && (
                         <p className="text-gm-ink-dim mt-2 text-xs">
-                            {(atLimit ? t("classroom.teacher.hub.limitReached") : t("classroom.teacher.hub.limit"))
-                                .replaceAll("{count}", String(count))
-                                .replaceAll("{max}", String(CLASS_LIMITS.classesPerTeacher))}
+                            {fillTemplate(
+                                atLimit ? t("classroom.teacher.hub.limitReached") : t("classroom.teacher.hub.limit"),
+                                { count, max: CLASS_LIMITS.classesPerTeacher },
+                            )}
                         </p>
                     )}
 
@@ -137,9 +139,9 @@ function ClassRow({ summary, now }: { summary: TeacherClassSummary; now: number 
                             ) : (
                                 <CalendarClock className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
                             )}
-                            {t(due === "overdue" ? "classroom.teacher.duePast" : "classroom.teacher.due").replace(
-                                "{date}",
-                                formatDate(summary.dueAt, language, { day: "numeric", month: "short" }),
+                            {fillTemplate(
+                                t(due === "overdue" ? "classroom.teacher.duePast" : "classroom.teacher.due"),
+                                { date: formatDate(summary.dueAt, language, { day: "numeric", month: "short" }) },
                             )}
                         </span>
                     )}

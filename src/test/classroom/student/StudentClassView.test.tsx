@@ -133,8 +133,16 @@ describe("continuing", () => {
             name: summary.name,
             levels: LEVELS,
             sequential: true,
+            graphVisible: true,
+            graphInteractive: true,
             preview: false,
         });
+    });
+
+    it("remembers how the class wants the graph, for the level page", () => {
+        renderView(makeSummary({ levels: LEVELS, graphVisible: true, graphInteractive: false }));
+        fireEvent.click(continueButton());
+        expect(getActiveClass()).toMatchObject({ graphVisible: true, graphInteractive: false });
     });
 
     it("starts any open level from the rail", () => {
@@ -155,6 +163,34 @@ describe("continuing", () => {
 
         expect(levelButtons()[1]).toBeEnabled();
         expect(levelButtons()[1]).toHaveTextContent("HEAD");
+    });
+});
+
+describe("the commit graph", () => {
+    it("says nothing while the class leaves the graph as it is", () => {
+        renderView(makeSummary({ levels: LEVELS }));
+        expect(screen.queryByText(en("classroom.class.graphViewOnly"))).not.toBeInTheDocument();
+        expect(screen.queryByText(en("classroom.class.graphHidden"))).not.toBeInTheDocument();
+    });
+
+    it("says once when the teacher made the graph view-only", () => {
+        renderView(makeSummary({ levels: LEVELS, graphInteractive: false }));
+        expect(screen.getByText(en("classroom.class.graphViewOnly"))).toBeInTheDocument();
+        expect(screen.queryByText(en("classroom.class.graphHidden"))).not.toBeInTheDocument();
+    });
+
+    it("says so when the teacher turned the graph off, whatever interaction is set to", () => {
+        for (const graphInteractive of [true, false]) {
+            renderView(makeSummary({ levels: LEVELS, graphVisible: false, graphInteractive }));
+            expect(screen.getByText(en("classroom.class.graphHidden"))).toBeInTheDocument();
+            expect(screen.queryByText(en("classroom.class.graphViewOnly"))).not.toBeInTheDocument();
+            cleanup();
+        }
+    });
+
+    it("shows the teacher's preview the same line", () => {
+        renderView(makeSummary({ levels: LEVELS, graphInteractive: false }), true);
+        expect(screen.getByText(en("classroom.class.graphViewOnly"))).toBeInTheDocument();
     });
 });
 

@@ -13,6 +13,12 @@ export interface SettingsValues {
     due: string;
     sequential: boolean;
     joinOpen: boolean;
+    graphVisible: boolean;
+    /**
+     * Kept as the teacher set it while the graph is hidden, so showing the graph again brings the
+     * old choice back. The form shows it off and disabled in the meantime.
+     */
+    graphInteractive: boolean;
 }
 
 export function settingsFromDetail(detail: TeacherClassDetail): SettingsValues {
@@ -22,6 +28,8 @@ export function settingsFromDetail(detail: TeacherClassDetail): SettingsValues {
         due: dateInputValue(detail.dueAt),
         sequential: detail.sequential,
         joinOpen: detail.joinOpen,
+        graphVisible: detail.graphVisible,
+        graphInteractive: detail.graphInteractive,
     };
 }
 
@@ -36,7 +44,9 @@ export function sameSettings(a: SettingsValues, b: SettingsValues): boolean {
         a.note === b.note &&
         a.due === b.due &&
         a.sequential === b.sequential &&
-        a.joinOpen === b.joinOpen
+        a.joinOpen === b.joinOpen &&
+        a.graphVisible === b.graphVisible &&
+        a.graphInteractive === b.graphInteractive
     );
 }
 
@@ -51,5 +61,7 @@ export function settingsPatch(values: SettingsValues, saved: SettingsValues): Cl
     if (values.due !== saved.due) patch.dueAt = values.due === "" ? null : endOfLocalDay(values.due);
     if (values.sequential !== saved.sequential) patch.sequential = values.sequential;
     if (values.joinOpen !== saved.joinOpen) patch.joinOpen = values.joinOpen;
+    if (values.graphVisible !== saved.graphVisible) patch.graphVisible = values.graphVisible;
+    if (values.graphInteractive !== saved.graphInteractive) patch.graphInteractive = values.graphInteractive;
     return patch;
 }

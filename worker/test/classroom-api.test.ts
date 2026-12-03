@@ -343,6 +343,30 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             expect((await setRole(otherTeacher, { role: "student" })).status).toBe(200);
         });
 
+        it("refuses to make a student who is still in a class a teacher, until they leave it", async () => {
+            const created = await newClass();
+            await joined(carl, created.code);
+
+            const refused = await setRole(carl, { role: "teacher" });
+            expect(refused.status).toBe(409);
+            expect(refused.body).toEqual({ error: "member_of_classes" });
+            expect((await call("GET", "/v1/state", { token: carl.token })).body.role).toBe("student");
+            // Still a member, and still on the teacher's dashboard.
+            expect((await view(teacher, created.id)).body.class.members.map((m: Json) => m.username)).toEqual(["carl"]);
+
+            await call("POST", `/v1/classes/${created.id}/leave`, { token: carl.token });
+            expect((await setRole(carl, { role: "teacher" })).body).toEqual({ role: "teacher" });
+        });
+
+        it("checks each guard only in its own direction", async () => {
+            // In a class and switching to the role they already have: nothing to refuse.
+            const created = await newClass();
+            await joined(carl, created.code);
+            expect((await setRole(carl, { role: "student" })).body).toEqual({ role: "student" });
+            // A teacher who owns classes may stay a teacher.
+            expect((await setRole(teacher, { role: "teacher" })).body).toEqual({ role: "teacher" });
+        });
+
         it("refuses anything but a known role", async () => {
             for (const body of [{ role: "admin" }, { role: null }, {}, [], "teacher"]) {
                 const reply = await setRole(bob, body);
@@ -373,6 +397,8 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 sequential: false,
                 joinOpen: true,
                 dueAt: null,
+                graphVisible: true,
+                graphInteractive: true,
                 members: [],
             });
             expect(created.id).toBeGreaterThan(0);
@@ -387,12 +413,16 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 sequential: true,
                 joinOpen: false,
                 dueAt: "2027-03-07T12:00:00.000Z",
+                graphVisible: false,
+                graphInteractive: false,
             });
             expect(created).toMatchObject({
                 note: "Bis Freitag\n\nviel Erfolg",
                 sequential: true,
                 joinOpen: false,
                 dueAt: "2027-03-07T12:00:00.000Z",
+                graphVisible: false,
+                graphInteractive: false,
             });
         });
 
@@ -421,6 +451,8 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 [{ name: "Git", levels: Array.from({ length: 121 }, () => "intro/1") }, 400, "too_many_levels"],
                 [{ name: 7 }, 400, "malformed"],
                 [{ name: "Git", sequential: "yes" }, 400, "malformed"],
+                [{ name: "Git", graphVisible: "off" }, 400, "malformed"],
+                [{ name: "Git", graphInteractive: 0 }, 400, "malformed"],
                 [[{ name: "Git" }], 400, "malformed"],
             ];
             for (const [body, status, code] of cases) {
@@ -496,6 +528,8 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 levels: LEVELS,
                 sequential: false,
                 dueAt: "2027-01-01T00:00:00.000Z",
+                graphVisible: true,
+                graphInteractive: true,
                 joinedAt: expect.any(String),
             });
             expect(JSON.stringify(reply.body)).not.toContain(older.code);
@@ -584,6 +618,8 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 levels: LEVELS,
                 sequential: true,
                 dueAt: null,
+                graphVisible: true,
+                graphInteractive: true,
                 joinedAt: expect.any(String),
             });
         });
@@ -731,7 +767,18 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             expect(member.status).toBe(200);
             expect(member.body.view).toBe("student");
             expect(Object.keys(member.body.class).sort()).toEqual(
-                ["dueAt", "id", "joinedAt", "levels", "name", "note", "sequential", "teacher"].sort(),
+                [
+                    "dueAt",
+                    "graphInteractive",
+                    "graphVisible",
+                    "id",
+                    "joinedAt",
+                    "levels",
+                    "name",
+                    "note",
+                    "sequential",
+                    "teacher",
+                ].sort(),
             );
             // Students never see each other, or the code.
             const text = JSON.stringify(member.body);
@@ -960,6 +1007,8 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 sequential: true,
                 joinOpen: false,
                 dueAt: "2027-06-30T22:00:00.000Z",
+                graphVisible: false,
+                graphInteractive: false,
             });
             expect(changed.body.class).toMatchObject({
                 note: "Neu",
@@ -967,10 +1016,55 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 sequential: true,
                 joinOpen: false,
                 dueAt: "2027-06-30T22:00:00.000Z",
+                graphVisible: false,
+                graphInteractive: false,
             });
 
-            const cleared = await update(teacher, created.id, { note: "", levels: [], dueAt: null, joinOpen: true });
-            expect(cleared.body.class).toMatchObject({ note: "", levels: [], dueAt: null, joinOpen: true });
+            const cleared = await update(teacher, created.id, {
+                note: "",
+                levels: [],
+                dueAt: null,
+                joinOpen: true,
+                graphVisible: true,
+                graphInteractive: true,
+            });
+            expect(cleared.body.class).toMatchObject({
+                note: "",
+                levels: [],
+                dueAt: null,
+                joinOpen: true,
+                graphVisible: true,
+                graphInteractive: true,
+            });
+        });
+
+        it("turns each graph setting off and on alone, and members see it in their summary", async () => {
+            const created = await newClass();
+            await joined(anna, created.code);
+            const graph = (body: Json) => ({
+                graphVisible: body.class.graphVisible,
+                graphInteractive: body.class.graphInteractive,
+            });
+            const steps: [Record<string, boolean>, { graphVisible: boolean; graphInteractive: boolean }][] = [
+                [{ graphInteractive: false }, { graphVisible: true, graphInteractive: false }],
+                [{ graphVisible: false }, { graphVisible: false, graphInteractive: false }],
+                [{ graphInteractive: true }, { graphVisible: false, graphInteractive: true }],
+                [{ graphVisible: true }, { graphVisible: true, graphInteractive: true }],
+            ];
+            for (const [patch, expected] of steps) {
+                const reply = await update(teacher, created.id, patch);
+                expect([reply.status, graph(reply.body)], JSON.stringify(patch)).toEqual([200, expected]);
+                expect(graph((await view(anna, created.id)).body), JSON.stringify(patch)).toEqual(expected);
+                const list = await call("GET", "/v1/classes", { token: anna.token });
+                expect(graph({ class: list.body.joined[0] }), JSON.stringify(patch)).toEqual(expected);
+            }
+            // Nothing else moved.
+            expect((await view(teacher, created.id)).body.class).toMatchObject({
+                name: "Git 7b",
+                levels: LEVELS,
+                sequential: false,
+                joinOpen: true,
+            });
         });
 
         it("shows members the change", async () => {
@@ -1000,12 +1094,19 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
                 [{ levels: ["intro/1", "Intro/2"] }, "unknown_level"],
                 [{ levels: Array.from({ length: 121 }, () => "files/1") }, "too_many_levels"],
                 [{ joinOpen: "false" }, "malformed"],
+                [{ graphVisible: null }, "malformed"],
+                [{ graphInteractive: "true" }, "malformed"],
                 [{ levels: "intro/1" }, "malformed"],
             ] as const) {
                 const reply = await update(teacher, created.id, body);
                 expect([reply.status, reply.body], code).toEqual([400, { error: code }]);
             }
-            expect((await view(teacher, created.id)).body.class).toMatchObject({ name: "Git 7b", levels: LEVELS });
+            expect((await view(teacher, created.id)).body.class).toMatchObject({
+                name: "Git 7b",
+                levels: LEVELS,
+                graphVisible: true,
+                graphInteractive: true,
+            });
         });
     });
 

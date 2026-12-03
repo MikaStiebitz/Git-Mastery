@@ -45,6 +45,8 @@ function previewSummary(detail: TeacherClassDetail, teacher: string): StudentCla
         levels: detail.levels,
         sequential: detail.sequential,
         dueAt: detail.dueAt,
+        graphVisible: detail.graphVisible,
+        graphInteractive: detail.graphInteractive,
         joinedAt: detail.createdAt,
     };
 }

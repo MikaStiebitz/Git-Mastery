@@ -367,9 +367,12 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                 {/* Which page you're on. The level you're playing is deliberately NOT repeated here:
                     the level page's own header already states "Level 4 · Remote Repositories" directly
                     above the content, and a second truncated copy of it ("L4 Remote Repositori…") only
-                    cost the bar its scarcest resource — width — to say something already on screen. */}
+                    cost the bar its scarcest resource — width — to say something already on screen.
+                    For the same reason it steps aside from lg to 2xl: there the bar holds every link and
+                    already shows the page you're on as a pressed key, and the space left over is too
+                    narrow for the label to appear as anything but cut off ("Leaderb…"). */}
                 {!showLevelInfo && pageLabel && (
-                    <span className="text-gm-ink-soft hidden shrink truncate text-sm font-semibold md:inline">
+                    <span className="text-gm-ink-soft hidden shrink truncate text-sm font-semibold md:inline lg:hidden 2xl:inline">
                         {pageLabel}
                     </span>
                 )}

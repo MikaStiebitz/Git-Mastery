@@ -66,6 +66,7 @@ import {
     samePlan,
     type Plan,
 } from "./planList";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 type DragData = LibraryDragData | PlanDragData;
 type DragState = { kind: DragData["kind"]; ref: LevelRef } | null;
@@ -208,9 +209,10 @@ export function LevelsTab({
             result.plan,
             quiet
                 ? undefined
-                : t("classroom.teacher.plan.added")
-                      .replace("{level}", nameOf(ref))
-                      .replace("{position}", String(result.plan.indexOf(ref) + 1)),
+                : fillTemplate(t("classroom.teacher.plan.added"), {
+                      level: nameOf(ref),
+                      position: result.plan.indexOf(ref) + 1,
+                  }),
         );
         flash(result.added);
     };
@@ -219,7 +221,7 @@ export function LevelsTab({
         const index = plan.indexOf(ref);
         const next = removeLevel(plan, ref);
         pendingFocus.current = { ref: next[index] ?? next[index - 1] ?? null, control: "remove" };
-        change(next, t("classroom.teacher.plan.removed").replace("{level}", nameOf(ref)));
+        change(next, fillTemplate(t("classroom.teacher.plan.removed"), { level: nameOf(ref) }));
     };
 
     const toggle = (ref: LevelRef) => (plan.includes(ref) ? remove(ref) : add(ref));
@@ -233,10 +235,9 @@ export function LevelsTab({
             if (result.overflow > 0) announce(t("classroom.teacher.plan.full"));
             return;
         }
-        const message = plural("classroom.teacher.plan.stageAdded", result.added.length).replace(
-            "{stage}",
-            t(stage.nameKey),
-        );
+        const message = fillTemplate(plural("classroom.teacher.plan.stageAdded", result.added.length), {
+            stage: t(stage.nameKey),
+        });
         change(result.plan, result.overflow > 0 ? `${message} ${t("classroom.teacher.plan.full")}` : message);
         flash(result.added);
     };
@@ -247,10 +248,11 @@ export function LevelsTab({
         pendingFocus.current = { ref, control: delta < 0 ? "up" : "down" };
         change(
             next,
-            t("classroom.teacher.plan.moved")
-                .replace("{level}", nameOf(ref))
-                .replace("{position}", String(next.indexOf(ref) + 1))
-                .replace("{total}", String(next.length)),
+            fillTemplate(t("classroom.teacher.plan.moved"), {
+                level: nameOf(ref),
+                position: next.indexOf(ref) + 1,
+                total: next.length,
+            }),
         );
     };
 
@@ -357,27 +359,30 @@ export function LevelsTab({
             const data = dataOf(active);
             if (!data) return undefined;
             return data.kind === "plan"
-                ? t("classroom.teacher.dnd.pickedUp")
-                      .replace("{level}", nameOf(data.ref))
-                      .replace("{position}", position(data.ref))
-                      .replace("{total}", total)
-                : t("classroom.teacher.dnd.pickedUpLibrary").replace("{level}", nameOf(data.ref));
+                ? fillTemplate(t("classroom.teacher.dnd.pickedUp"), {
+                      level: nameOf(data.ref),
+                      position: position(data.ref),
+                      total,
+                  })
+                : fillTemplate(t("classroom.teacher.dnd.pickedUpLibrary"), { level: nameOf(data.ref) });
         },
         onDragOver({ active, over }) {
             const data = dataOf(active);
             if (!data) return undefined;
             const target = dataOf(over);
-            if (!over) return t("classroom.teacher.dnd.outside").replace("{level}", nameOf(data.ref));
+            if (!over) return fillTemplate(t("classroom.teacher.dnd.outside"), { level: nameOf(data.ref) });
             if (data.kind === "plan") {
                 if (target?.kind !== "plan") return undefined;
-                return t("classroom.teacher.dnd.over")
-                    .replace("{level}", nameOf(data.ref))
-                    .replace("{position}", position(target.ref))
-                    .replace("{total}", total);
+                return fillTemplate(t("classroom.teacher.dnd.over"), {
+                    level: nameOf(data.ref),
+                    position: position(target.ref),
+                    total,
+                });
             }
-            return t("classroom.teacher.dnd.overLibrary")
-                .replace("{level}", nameOf(data.ref))
-                .replace("{position}", target?.kind === "plan" ? position(target.ref) : String(plan.length + 1));
+            return fillTemplate(t("classroom.teacher.dnd.overLibrary"), {
+                level: nameOf(data.ref),
+                position: target?.kind === "plan" ? position(target.ref) : String(plan.length + 1),
+            });
         },
         onDragEnd({ active, over }) {
             const data = dataOf(active);
@@ -385,27 +390,30 @@ export function LevelsTab({
             const target = dataOf(over);
             if (data.kind === "library") {
                 return over
-                    ? t("classroom.teacher.dnd.added").replace("{level}", nameOf(data.ref))
-                    : t("classroom.teacher.dnd.notAdded").replace("{level}", nameOf(data.ref));
+                    ? fillTemplate(t("classroom.teacher.dnd.added"), { level: nameOf(data.ref) })
+                    : fillTemplate(t("classroom.teacher.dnd.notAdded"), { level: nameOf(data.ref) });
             }
             if (target?.kind !== "plan") {
-                return t("classroom.teacher.dnd.cancelled")
-                    .replace("{level}", nameOf(data.ref))
-                    .replace("{position}", position(data.ref));
+                return fillTemplate(t("classroom.teacher.dnd.cancelled"), {
+                    level: nameOf(data.ref),
+                    position: position(data.ref),
+                });
             }
-            return t("classroom.teacher.dnd.dropped")
-                .replace("{level}", nameOf(data.ref))
-                .replace("{position}", position(target.ref))
-                .replace("{total}", total);
+            return fillTemplate(t("classroom.teacher.dnd.dropped"), {
+                level: nameOf(data.ref),
+                position: position(target.ref),
+                total,
+            });
         },
         onDragCancel({ active }) {
             const data = dataOf(active);
             if (!data) return undefined;
             return data.kind === "library"
-                ? t("classroom.teacher.dnd.notAdded").replace("{level}", nameOf(data.ref))
-                : t("classroom.teacher.dnd.cancelled")
-                      .replace("{level}", nameOf(data.ref))
-                      .replace("{position}", position(data.ref));
+                ? fillTemplate(t("classroom.teacher.dnd.notAdded"), { level: nameOf(data.ref) })
+                : fillTemplate(t("classroom.teacher.dnd.cancelled"), {
+                      level: nameOf(data.ref),
+                      position: position(data.ref),
+                  });
         },
     };
 
@@ -495,9 +503,10 @@ export function LevelsTab({
                                         {plan.length}/{CLASS_LIMITS.levelsMax}
                                         <span className="sr-only">
                                             {" "}
-                                            {t("classroom.teacher.plan.countLabel")
-                                                .replace("{count}", String(plan.length))
-                                                .replace("{max}", String(CLASS_LIMITS.levelsMax))}
+                                            {fillTemplate(t("classroom.teacher.plan.countLabel"), {
+                                                count: plan.length,
+                                                max: CLASS_LIMITS.levelsMax,
+                                            })}
                                         </span>
                                     </span>
                                     <div className="ms-auto flex items-center gap-1">
@@ -668,8 +677,8 @@ function SaveBar({
 }) {
     const { t } = useLanguage();
     const summary = [
-        added > 0 ? t("classroom.teacher.savebar.added").replace("{count}", String(added)) : null,
-        removed > 0 ? t("classroom.teacher.savebar.removed").replace("{count}", String(removed)) : null,
+        added > 0 ? fillTemplate(t("classroom.teacher.savebar.added"), { count: added }) : null,
+        removed > 0 ? fillTemplate(t("classroom.teacher.savebar.removed"), { count: removed }) : null,
         reordered ? t("classroom.teacher.savebar.reordered") : null,
     ]
         .filter(Boolean)

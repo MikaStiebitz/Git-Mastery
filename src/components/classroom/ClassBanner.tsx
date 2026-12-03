@@ -7,16 +7,17 @@ import { ArrowLeft, School, X } from "lucide-react";
 import { useLocalProgress } from "~/components/classroom/student/hooks";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
-import { classHref, classProgress, cleanLevelRefs, getActiveClass, levelRef, setActiveClass } from "~/lib/classroom";
+import {
+    classHref,
+    classProgress,
+    cleanLevelRefs,
+    getActiveClass,
+    levelRef,
+    setActiveClass,
+    subscribeActiveClass,
+} from "~/lib/classroom";
 import type { ActiveClass } from "~/lib/classroom";
-
-/** Fired here when the strip itself forgets the class, so it can drop out at once. */
-const ACTIVE_CLASS_EVENT = "gitmastery:active-class";
-
-function subscribe(onChange: () => void) {
-    window.addEventListener(ACTIVE_CLASS_EVENT, onChange);
-    return () => window.removeEventListener(ACTIVE_CLASS_EVENT, onChange);
-}
+import { fillTemplate } from "~/lib/fillTemplate";
 
 // The stored class as a string, so two reads of the same class compare equal and React does not
 // see a "change" on every render.
@@ -41,7 +42,8 @@ export function ClassBanner() {
     const { t } = useLanguage();
     const { currentStage, currentLevel } = useGameContext();
     const { completed } = useLocalProgress();
-    const stored = useSyncExternalStore(subscribe, readActive, readOnServer);
+    // `setActiveClass` announces every change, so the strip drops out the moment it is dismissed.
+    const stored = useSyncExternalStore(subscribeActiveClass, readActive, readOnServer);
     const active = useMemo(() => (stored ? (JSON.parse(stored) as ActiveClass) : null), [stored]);
 
     if (!active) return null;
@@ -52,9 +54,7 @@ export function ClassBanner() {
 
     const progress = classProgress(levels, completed);
     const href = classHref(active.id, active.preview ? { preview: "1" } : {});
-    const position = t("classroom.banner.position")
-        .replace("{index}", String(index + 1))
-        .replace("{total}", String(levels.length));
+    const position = fillTemplate(t("classroom.banner.position"), { index: index + 1, total: levels.length });
 
     return (
         <nav
@@ -88,10 +88,7 @@ export function ClassBanner() {
 
             <button
                 type="button"
-                onClick={() => {
-                    setActiveClass(null);
-                    window.dispatchEvent(new Event(ACTIVE_CLASS_EVENT));
-                }}
+                onClick={() => setActiveClass(null)}
                 title={t("classroom.banner.dismiss")}
                 aria-label={t("classroom.banner.dismiss")}
                 className="text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink focus-visible:outline-gm-cyan flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[0.7rem] transition-colors duration-150 focus-visible:outline-3 focus-visible:-outline-offset-2">

@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Loader2, RotateCcw, Save, Trash2, X } from "lucide-react";
+import { GitGraph, KeyRound, Loader2, RotateCcw, Save, Trash2, X } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
@@ -18,6 +18,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { formatDate, endOfLocalDay } from "./format";
 import { SettingSwitch } from "./SettingSwitch";
 import { cleanName, sameSettings, settingsFromDetail, settingsPatch, type SettingsValues } from "./settings";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 type Field = "name" | "note" | "due";
 
@@ -25,9 +26,10 @@ type Field = "name" | "note" | "due";
 const FIELD_ERRORS: Record<string, Field> = { invalid_name: "name", invalid_note: "note", invalid_due: "due" };
 
 /**
- * The Settings tab: the class's name, the note students see, the deadline and the two rules
- * (play in order, accept new students) as one form with one Save. Below it, apart and outlined in
- * coral, the two things that cannot be undone: a new join code and deleting the class.
+ * The Settings tab: the class's name, the note students see, the deadline, the two rules (play in
+ * order, accept new students) and how the commit graph behaves, as one form with one Save. Below
+ * it, apart and outlined in coral, the two things that cannot be undone: a new join code and
+ * deleting the class.
  */
 export function SettingsTab({
     detail,
@@ -180,10 +182,9 @@ export function SettingsTab({
                     </div>
                     <p id={`${id}-due-hint`} className="text-gm-ink-dim text-xs">
                         {dueLabel
-                            ? t("classroom.teacher.field.dueHintSet").replace(
-                                  "{date}",
-                                  formatDate(dueLabel, language, { dateStyle: "full", timeStyle: "short" }),
-                              )
+                            ? fillTemplate(t("classroom.teacher.field.dueHintSet"), {
+                                  date: formatDate(dueLabel, language, { dateStyle: "full", timeStyle: "short" }),
+                              })
                             : t("classroom.teacher.field.dueHint")}
                     </p>
                     <FieldError id={`${id}-due-error`} message={errorFor("due")} />
@@ -201,6 +202,43 @@ export function SettingsTab({
                         onChange={value => set("joinOpen", value)}
                         label={t("classroom.teacher.field.joinOpen")}
                         hint={t("classroom.teacher.field.joinOpenHint")}
+                    />
+                </div>
+
+                <div
+                    role="group"
+                    aria-labelledby={`${id}-graph`}
+                    aria-describedby={`${id}-graph-lead`}
+                    className="border-gm-line space-y-5 border-t-2 pt-6">
+                    <div>
+                        <h3 id={`${id}-graph`} className="text-gm-ink flex items-center gap-2 text-sm font-semibold">
+                            <GitGraph className="text-gm-grape-hi h-4 w-4 shrink-0" aria-hidden="true" />
+                            {t("classroom.teacher.settings.graphTitle")}
+                        </h3>
+                        <p
+                            id={`${id}-graph-lead`}
+                            className="text-gm-ink-soft mt-1 max-w-[62ch] text-sm leading-relaxed">
+                            {t("classroom.teacher.settings.graphLead")}
+                        </p>
+                    </div>
+                    <SettingSwitch
+                        checked={values.graphVisible}
+                        onChange={value => set("graphVisible", value)}
+                        label={t("classroom.teacher.settings.graphVisible")}
+                        hint={t("classroom.teacher.settings.graphVisibleHint")}
+                    />
+                    {/* Clicking needs something to click on. While the graph is hidden this shows
+                        off and says why; the saved choice is kept for when the graph comes back. */}
+                    <SettingSwitch
+                        checked={values.graphVisible && values.graphInteractive}
+                        onChange={value => set("graphInteractive", value)}
+                        disabled={!values.graphVisible}
+                        label={t("classroom.teacher.settings.graphInteractive")}
+                        hint={t(
+                            values.graphVisible
+                                ? "classroom.teacher.settings.graphInteractiveHint"
+                                : "classroom.teacher.settings.graphInteractiveNeedsGraph",
+                        )}
                     />
                 </div>
 
@@ -270,14 +308,16 @@ export function SettingsTab({
                 onOpenChange={open => setConfirm(open ? "code" : null)}
                 title={t("classroom.teacher.danger.codeConfirmTitle")}
                 description={
-                    <p>{t("classroom.teacher.danger.codeConfirmBody").replace("{code}", formatCode(detail.code))}</p>
+                    <p>
+                        {fillTemplate(t("classroom.teacher.danger.codeConfirmBody"), { code: formatCode(detail.code) })}
+                    </p>
                 }
                 confirmLabel={t("classroom.teacher.danger.codeConfirm")}
                 onConfirm={async () => {
                     const result = await auth.authed(token => regenerateCode(token, detail.id));
                     if (!result.ok) return result;
                     onDetailChange({ ...detail, code: result.code });
-                    setNotice(t("classroom.teacher.danger.codeDone").replace("{code}", formatCode(result.code)));
+                    setNotice(fillTemplate(t("classroom.teacher.danger.codeDone"), { code: formatCode(result.code) }));
                 }}
             />
 
@@ -287,7 +327,7 @@ export function SettingsTab({
                     setConfirm(open ? "delete" : null);
                     if (!open) setDeleteName("");
                 }}
-                title={t("classroom.teacher.danger.deleteConfirmTitle").replace("{name}", detail.name)}
+                title={fillTemplate(t("classroom.teacher.danger.deleteConfirmTitle"), { name: detail.name })}
                 description={<p>{t("classroom.teacher.danger.deleteConfirmBody")}</p>}
                 confirmLabel={t("classroom.teacher.danger.deleteConfirm")}
                 confirmDisabled={!deleteMatches}
@@ -298,7 +338,7 @@ export function SettingsTab({
                     router.push("/classroom");
                 }}>
                 <Label htmlFor={`${id}-delete-name`} className="leading-relaxed">
-                    {t("classroom.teacher.danger.deleteType").replace("{name}", detail.name)}
+                    {fillTemplate(t("classroom.teacher.danger.deleteType"), { name: detail.name })}
                 </Label>
                 <Input
                     id={`${id}-delete-name`}

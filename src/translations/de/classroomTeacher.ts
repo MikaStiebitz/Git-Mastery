@@ -212,6 +212,17 @@ const classroomTeacher = {
     "classroom.teacher.settings.save": "Änderungen speichern",
     "classroom.teacher.settings.saved": "Einstellungen gespeichert.",
     "classroom.teacher.settings.discarded": "Änderungen verworfen.",
+    "classroom.teacher.settings.graphTitle": "Commit-Graph",
+    "classroom.teacher.settings.graphLead":
+        "Neben dem Terminal zeichnet das Spiel das Repository als Graphen aus Commits und Branches. Das ist die visuelle Hilfe: Deine Lernenden sehen, was jeder Befehl bewirkt.",
+    "classroom.teacher.settings.graphVisible": "Commit-Graphen anzeigen",
+    "classroom.teacher.settings.graphVisibleHint":
+        "Aus: Deine Lernenden spielen die Level dieser Klasse nur mit dem Terminal.",
+    "classroom.teacher.settings.graphInteractive": "Lernende können per Klicken und Ziehen am Graphen arbeiten",
+    "classroom.teacher.settings.graphInteractiveHint":
+        "Aus: Der Graph bleibt ein Bild, das jedem Befehl folgt. Die Befehle müssen deine Lernenden dann selbst eintippen.",
+    "classroom.teacher.settings.graphInteractiveNeedsGraph":
+        "Gilt nur, solange der Graph angezeigt wird. Schalte zuerst „Commit-Graphen anzeigen“ ein.",
     "classroom.teacher.danger.title": "Lässt sich nicht rückgängig machen",
     "classroom.teacher.danger.codeTitle": "Neuer Klassencode",
     "classroom.teacher.danger.codeHint":

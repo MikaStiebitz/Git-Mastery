@@ -52,6 +52,8 @@ export function makeDetail(overrides: Partial<TeacherClassDetail> = {}): Teacher
         sequential: false,
         joinOpen: true,
         dueAt: null,
+        graphVisible: true,
+        graphInteractive: true,
         createdAt: "2026-11-01T09:00:00.000Z",
         updatedAt: "2026-11-01T09:00:00.000Z",
         members: [],

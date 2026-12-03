@@ -9,6 +9,7 @@ import type { LevelRef } from "~/lib/classroomApi";
 import { levelStarCount } from "~/lib/stars";
 import { ProgressManager } from "~/models/ProgressManager";
 import { translations } from "~/translations";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 export interface LocalProgress {
     /** Every level this device has cleared, as refs. */
@@ -63,7 +64,7 @@ export function usePlural(): (base: string, count: number) => string {
             }
             const candidate = `${base}.${form}`;
             const key = candidate in own || candidate in english ? candidate : `${base}.other`;
-            return t(key).replace("{count}", count.toLocaleString(language));
+            return fillTemplate(t(key), { count: count.toLocaleString(language) });
         },
         [t, language],
     );

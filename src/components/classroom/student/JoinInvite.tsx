@@ -18,6 +18,7 @@ import { LoadFailure } from "./ClassroomStates";
 import { usePlural } from "./hooks";
 import { JoinCodeForm } from "./JoinCodeForm";
 import { forgetPendingJoin, readPendingJoin, rememberPendingJoin } from "./pendingJoin";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 type PreviewLoad =
     | { state: "loading" }
@@ -138,14 +139,14 @@ export function JoinInvite({ code }: { code: string }) {
                 {name}
             </h1>
             <p className="text-gm-ink-soft mt-3 max-w-[52ch] text-sm leading-relaxed text-pretty sm:text-base">
-                {t("classroom.join.lead").replace("{teacher}", teacher)}
+                {t("classroom.join.lead")}
             </p>
 
             <p className="text-gm-ink-soft mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                     <UserRound className="text-gm-grape-hi h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="[overflow-wrap:anywhere]">
-                        {t("classroom.class.teacher").replace("{name}", teacher)}
+                        {fillTemplate(t("classroom.class.teacher"), { name: teacher })}
                     </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -207,7 +208,7 @@ export function JoinInvite({ code }: { code: string }) {
                                 {busy ? t("classroom.join.joining") : t("classroom.join.joinClass")}
                             </Button>
                             <p className="text-gm-ink-dim mt-3 text-sm">
-                                {t("classroom.join.asUser").replace("{name}", username ?? "")}{" "}
+                                {fillTemplate(t("classroom.join.asUser"), { name: username ?? "" })}{" "}
                                 <button
                                     type="button"
                                     onClick={() => openAccount()}

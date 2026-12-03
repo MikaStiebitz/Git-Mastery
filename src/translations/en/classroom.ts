@@ -5,6 +5,12 @@
 const classroom = {
     // Roles, chosen at registration
     "classroom.role.label": "What brings you here?",
+    "classroom.account.teacherTitle": "Your teacher account",
+    "classroom.account.teacherDescription":
+        "Free, and no email needed. With it you put classes together and see how far each student has got.",
+    "classroom.account.studentTitle": "Your account for the class",
+    "classroom.account.studentDescription":
+        "Free, and no email needed. Everything you've already played on this device comes with you.",
     "classroom.role.student": "I'm learning",
     "classroom.role.studentHint": "Play levels and join your teacher's class with a code.",
     "classroom.role.teacher": "I'm teaching",
@@ -29,6 +35,7 @@ const classroom = {
     "classroom.error.invalid_code": "A class code has 8 letters and digits, like ABCD-EF23.",
     "classroom.error.member_not_found": "This student is no longer in the class.",
     "classroom.error.owns_classes": "Delete your classes before switching to a learner account.",
+    "classroom.error.member_of_classes": "Leave your classes before switching to a teacher account.",
     "classroom.error.rate_limited": "Too many attempts. Wait a minute and try again.",
     "classroom.error.network_error": "Can't reach the server. Check your connection and try again.",
     "classroom.error.storage_quota_exhausted": "Saving is paused for today. Try again later.",
@@ -100,7 +107,7 @@ const classroom = {
     "classroom.join.title": "Join a class",
     "classroom.join.manualLead": "Type the class code your teacher gave you.",
     "classroom.join.badLink": "The code in this link is incomplete. Compare it with the one your teacher gave you.",
-    "classroom.join.lead": "A class by {teacher}. Join to play its levels, and {teacher} can follow how far you get.",
+    "classroom.join.lead": "You're invited to this class. Join to play the levels your teacher picked for it.",
     "classroom.join.privacy":
         "Your teacher will see your username and your progress on the class levels. Nothing else, and other students don't see you at all.",
     "classroom.join.register": "Create account & join",
@@ -129,6 +136,10 @@ const classroom = {
     "classroom.class.emptyBody": "Your teacher hasn't added levels to this class yet. They'll show up here.",
     "classroom.class.levelsTitle": "Levels",
     "classroom.class.sequentialHint": "In order: each level opens once the one before it is done.",
+    "classroom.class.graphHidden":
+        "Your teacher has turned off the commit graph for this class, so you'll work in the terminal only.",
+    "classroom.class.graphViewOnly":
+        "Your teacher has set the graph to view-only for this class: it shows what happens, and you type the commands.",
 
     // Level states on the class page, read out after the level's name
     "classroom.rail.done": "done, {stars} of 3 stars",

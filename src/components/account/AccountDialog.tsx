@@ -47,6 +47,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { MergeDialog } from "~/components/account/MergeDialog";
 import { useClassError } from "~/components/classroom/useClassError";
 import type { Role } from "~/lib/accountApi";
+import { fillTemplate } from "~/lib/fillTemplate";
 import { cn } from "~/lib/utils";
 
 /**
@@ -139,7 +140,7 @@ function RolePicker({
                         <label
                             key={role}
                             className={cn(
-                                "relative flex cursor-pointer items-start gap-3 rounded-[1rem] border-2 p-3.5 sm:flex-col sm:gap-2.5",
+                                "relative block cursor-pointer rounded-[1rem] border-2 p-3",
                                 "transition-[transform,box-shadow,border-color,background-color] duration-150 ease-[var(--ease-out-expo)]",
                                 "has-[:focus-visible]:outline-gm-cyan has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-4",
                                 "bg-gm-void motion-reduce:translate-y-0 motion-reduce:transition-[border-color] motion-reduce:hover:translate-y-0",
@@ -160,27 +161,30 @@ function RolePicker({
                                 onChange={() => onChange(role)}
                                 className="sr-only"
                             />
-                            <span
-                                className={cn(
-                                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.7rem] border-2 transition-colors duration-150",
-                                    checked
-                                        ? "border-gm-lime-edge bg-gm-lime text-gm-void"
-                                        : "border-gm-grape-edge bg-gm-grape text-gm-ink",
-                                )}
-                                aria-hidden="true">
-                                <Icon className="h-5 w-5" />
-                            </span>
-                            <span className="min-w-0 pe-6 sm:pe-0">
-                                <span className="text-gm-ink block text-base leading-snug font-semibold">
+                            {/* Icon and name on one line, the hint across the full width below:
+                                the dialog already asks for a name and a password, so the question
+                                in front of them should cost as little height as it can. */}
+                            <span className="flex items-center gap-2.5 pe-7">
+                                <span
+                                    className={cn(
+                                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.6rem] border-2 transition-colors duration-150",
+                                        checked
+                                            ? "border-gm-lime-edge bg-gm-lime text-gm-void"
+                                            : "border-gm-grape-edge bg-gm-grape text-gm-ink",
+                                    )}
+                                    aria-hidden="true">
+                                    <Icon className="h-4 w-4" />
+                                </span>
+                                <span className="text-gm-ink min-w-0 text-base leading-snug font-semibold">
                                     {t(`classroom.role.${role}`)}
                                 </span>
-                                <span className="text-gm-ink-dim mt-1 block text-xs leading-relaxed text-pretty">
-                                    {t(`classroom.role.${role}Hint`)}
-                                </span>
+                            </span>
+                            <span className="text-gm-ink-dim mt-2 block text-xs leading-relaxed text-pretty">
+                                {t(`classroom.role.${role}Hint`)}
                             </span>
                             {checked && (
                                 <span
-                                    className="border-gm-lime-edge bg-gm-lime text-gm-void absolute end-3 top-3 flex h-6 w-6 items-center justify-center rounded-full border-2"
+                                    className="border-gm-lime-edge bg-gm-lime text-gm-void absolute end-3 top-3.5 flex h-6 w-6 items-center justify-center rounded-full border-2"
                                     aria-hidden="true">
                                     <Check className="h-3.5 w-3.5" strokeWidth={4} />
                                 </span>
@@ -316,8 +320,9 @@ function SignInForm({
  *
  * Switching is a deliberate act with consequences (a teacher cannot join classes, a learner
  * cannot run them), so it asks once before acting. The Worker has the last word: it refuses to
- * turn a teacher who still owns classes into a learner, and that refusal is shown right here,
- * with the way to the classes that are in the way.
+ * turn a teacher who still owns classes into a learner (`owns_classes`), and a learner who is still
+ * in a class into a teacher (`member_of_classes`). Either refusal is shown right here, with the way
+ * to the classes that are in the way.
  */
 function RoleSetting({ onClose }: { onClose: () => void }) {
     const { t } = useLanguage();
@@ -351,7 +356,10 @@ function RoleSetting({ onClose }: { onClose: () => void }) {
         setConfirming(false);
         toggleRef.current?.focus();
         if (result.ok) {
-            setFeedback({ ok: true, text: t("classroom.role.switched").replace("{role}", roleName(result.role)) });
+            setFeedback({
+                ok: true,
+                text: fillTemplate(t("classroom.role.switched"), { role: roleName(result.role) }),
+            });
         } else {
             setFeedback({ ok: false, code: result.code, text: describeClass(result) });
         }
@@ -416,7 +424,7 @@ function RoleSetting({ onClose }: { onClose: () => void }) {
                     role={feedback.ok ? "status" : "alert"}
                     className={cn("text-sm leading-relaxed", feedback.ok ? "text-gm-lime" : "text-gm-coral")}>
                     {feedback.text}
-                    {feedback.code === "owns_classes" && (
+                    {(feedback.code === "owns_classes" || feedback.code === "member_of_classes") && (
                         <>
                             {" "}
                             <Link
@@ -619,9 +627,15 @@ function AccountDialogBody({ onClose, request }: { onClose: () => void; request:
 
     return (
         <>
+            {/* A classroom call to action already said which account this is for, so the header says
+                that too instead of the general "save your progress" pitch. */}
             <DialogHeader>
-                <DialogTitle>{t("account.title")}</DialogTitle>
-                <DialogDescription>{t("account.description")}</DialogDescription>
+                <DialogTitle>
+                    {t(request.role ? `classroom.account.${request.role}Title` : "account.title")}
+                </DialogTitle>
+                <DialogDescription>
+                    {t(request.role ? `classroom.account.${request.role}Description` : "account.description")}
+                </DialogDescription>
             </DialogHeader>
 
             {/* Keyed by the request, so opening the dialog again for a different purpose (the

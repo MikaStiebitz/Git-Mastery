@@ -77,6 +77,74 @@ describe("the settings tab", () => {
         expect(screen.getByText(en("classroom.teacher.settings.saved"))).toBeInTheDocument();
     });
 
+    describe("the commit graph", () => {
+        const graphSwitch = () => screen.getByRole("switch", { name: en("classroom.teacher.settings.graphVisible") });
+        const interactionSwitch = () =>
+            screen.getByRole("switch", { name: en("classroom.teacher.settings.graphInteractive") });
+
+        it("is shown and clickable for a new class", () => {
+            renderSettings();
+            expect(
+                screen.getByRole("group", { name: en("classroom.teacher.settings.graphTitle") }),
+            ).toBeInTheDocument();
+            expect(graphSwitch()).toHaveAttribute("aria-checked", "true");
+            expect(interactionSwitch()).toHaveAttribute("aria-checked", "true");
+            expect(interactionSwitch()).toBeEnabled();
+        });
+
+        it("saves view-only on its own", async () => {
+            mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail({ graphInteractive: false }) });
+            renderSettings();
+            fireEvent.click(interactionSwitch());
+            expect(interactionSwitch()).toHaveAttribute("aria-checked", "false");
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { graphInteractive: false });
+        });
+
+        it("turns interaction off and explains why while the graph is hidden, and saves only the graph", async () => {
+            mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail({ graphVisible: false }) });
+            renderSettings();
+            fireEvent.click(graphSwitch());
+
+            expect(graphSwitch()).toHaveAttribute("aria-checked", "false");
+            expect(interactionSwitch()).toBeDisabled();
+            expect(interactionSwitch()).toHaveAttribute("aria-checked", "false");
+            expect(interactionSwitch()).toHaveAccessibleDescription(
+                en("classroom.teacher.settings.graphInteractiveNeedsGraph"),
+            );
+
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            // The stored choice for interaction is left alone, for when the graph is shown again.
+            expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { graphVisible: false });
+        });
+
+        it("brings the saved interaction back when the graph is shown again", async () => {
+            mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail() });
+            renderSettings(makeDetail({ graphVisible: false, graphInteractive: false }));
+            expect(interactionSwitch()).toBeDisabled();
+
+            fireEvent.click(graphSwitch());
+            expect(interactionSwitch()).toBeEnabled();
+            expect(interactionSwitch()).toHaveAttribute("aria-checked", "false");
+            expect(interactionSwitch()).toHaveAccessibleDescription(
+                en("classroom.teacher.settings.graphInteractiveHint"),
+            );
+
+            fireEvent.click(interactionSwitch());
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, {
+                graphVisible: true,
+                graphInteractive: true,
+            });
+        });
+    });
+
     it("clears a deadline as null", async () => {
         mocks.updateClass.mockResolvedValue({ ok: true, class: makeDetail() });
         renderSettings(makeDetail({ dueAt: endOfLocalDay("2026-12-20") }));

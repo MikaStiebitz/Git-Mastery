@@ -10,6 +10,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { getActiveClass, setActiveClass } from "~/lib/classroom";
 import { leaveClass } from "~/lib/classroomApi";
 import { useClassError } from "../useClassError";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /**
  * Leaving a class: a quiet button at the foot of the page that asks once before acting.
@@ -67,7 +68,7 @@ export function LeaveClass({ classId, name }: { classId: number; name: string })
             {confirming && (
                 <div id="leave-class-confirm" className="gm-inset mt-3 max-w-xl space-y-3 p-4">
                     <p className="text-gm-ink text-sm font-semibold [overflow-wrap:anywhere]">
-                        {t("classroom.leave.title").replace("{class}", name)}
+                        {fillTemplate(t("classroom.leave.title"), { class: name })}
                     </p>
                     <p className="text-gm-ink-soft text-sm leading-relaxed">{t("classroom.leave.body")}</p>
                     <div className="flex flex-wrap gap-2">

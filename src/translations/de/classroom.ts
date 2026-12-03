@@ -5,6 +5,12 @@
 const classroom = {
     // Rollen, bei der Registrierung gewählt
     "classroom.role.label": "Wofür nutzt du Git Mastery?",
+    "classroom.account.teacherTitle": "Dein Konto als Lehrkraft",
+    "classroom.account.teacherDescription":
+        "Kostenlos und ohne E-Mail. Damit stellst du Klassen zusammen und siehst, wie weit deine Lernenden gekommen sind.",
+    "classroom.account.studentTitle": "Dein Konto für die Klasse",
+    "classroom.account.studentDescription":
+        "Kostenlos und ohne E-Mail. Alles, was du auf diesem Gerät schon gespielt hast, nimmst du mit.",
     "classroom.role.student": "Ich lerne",
     "classroom.role.studentHint": "Spiel Level und tritt mit einem Code der Klasse deiner Lehrkraft bei.",
     "classroom.role.teacher": "Ich unterrichte",
@@ -32,6 +38,7 @@ const classroom = {
     "classroom.error.invalid_code": "Ein Klassencode hat 8 Buchstaben und Ziffern, zum Beispiel ABCD-EF23.",
     "classroom.error.member_not_found": "Diese Person ist nicht mehr in der Klasse.",
     "classroom.error.owns_classes": "Lösche zuerst deine Klassen, bevor du zu einem Lernenden-Konto wechselst.",
+    "classroom.error.member_of_classes": "Verlass zuerst deine Klassen, bevor du zu einem Lehrkraft-Konto wechselst.",
     "classroom.error.rate_limited": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
     "classroom.error.network_error":
         "Der Server ist nicht erreichbar. Prüf deine Verbindung und versuch es noch einmal.",
@@ -108,7 +115,7 @@ const classroom = {
     "classroom.join.badLink":
         "Der Code in diesem Link ist unvollständig. Vergleich ihn mit dem Code von deiner Lehrkraft.",
     "classroom.join.lead":
-        "Eine Klasse von {teacher}. Tritt bei, um ihre Level zu spielen, und {teacher} kann verfolgen, wie weit du kommst.",
+        "Du bist in diese Klasse eingeladen. Tritt bei und spiel die Level, die deine Lehrkraft dafür ausgesucht hat.",
     "classroom.join.privacy":
         "Deine Lehrkraft sieht deinen Benutzernamen und deinen Fortschritt in den Leveln der Klasse. Sonst nichts, und andere Lernende sehen dich überhaupt nicht.",
     "classroom.join.register": "Konto erstellen & beitreten",
@@ -138,6 +145,10 @@ const classroom = {
         "Deine Lehrkraft hat dieser Klasse noch keine Level hinzugefügt. Sobald es welche gibt, stehen sie hier.",
     "classroom.class.levelsTitle": "Level",
     "classroom.class.sequentialHint": "Der Reihe nach: Jedes Level öffnet sich, sobald das davor geschafft ist.",
+    "classroom.class.graphHidden":
+        "Deine Lehrkraft hat den Commit-Graphen für diese Klasse ausgeblendet. Du arbeitest also nur im Terminal.",
+    "classroom.class.graphViewOnly":
+        "Deine Lehrkraft hat den Graphen für diese Klasse auf „nur ansehen“ gestellt: Er zeigt dir, was passiert, und die Befehle tippst du selbst.",
 
     // Zustände der Level auf der Klassenseite, nach dem Levelnamen vorgelesen
     "classroom.rail.done": "geschafft, {stars} von 3 Sternen",

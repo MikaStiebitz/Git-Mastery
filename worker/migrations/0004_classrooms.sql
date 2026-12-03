@@ -28,6 +28,13 @@ CREATE TABLE classes (
     sequential  INTEGER NOT NULL DEFAULT 0,
     join_open   INTEGER NOT NULL DEFAULT 1,
     due_at      INTEGER NOT NULL DEFAULT 0,      -- unix seconds, 0 = no deadline
+    -- How the commit graph behaves while a student plays this class's levels: shown at all, and
+    -- whether clicking and dragging on it runs commands. Both on by default, which is how the game
+    -- plays outside a class; a teacher who wants the commands typed turns interaction off and keeps
+    -- the graph as a picture. Read by the student's own browser, never enforced here: the levels
+    -- stay open to anyone outside the class. Part of the class row, so they cost no extra writes.
+    graph_visible     INTEGER NOT NULL DEFAULT 1,
+    graph_interactive INTEGER NOT NULL DEFAULT 1,
     created_at  INTEGER NOT NULL DEFAULT (unixepoch()),
     updated_at  INTEGER NOT NULL DEFAULT (unixepoch())
 ) STRICT;

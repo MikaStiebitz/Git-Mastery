@@ -7,6 +7,9 @@ import { en, renderInLanguage } from "./fixtures";
 const mocks = vi.hoisted(() => ({
     register: vi.fn(),
     signIn: vi.fn(),
+    setRole: vi.fn(),
+    /** Merged over the signed-out session below, for the tests of a signed-in account. */
+    session: {} as Record<string, unknown>,
 }));
 
 vi.mock("next/link", () => ({
@@ -28,6 +31,8 @@ vi.mock("~/contexts/AuthContext", () => ({
         resolveMerge: vi.fn(),
         register: mocks.register,
         signIn: mocks.signIn,
+        setRole: mocks.setRole,
+        ...mocks.session,
     }),
 }));
 
@@ -78,6 +83,8 @@ async function submit() {
 beforeEach(() => {
     mocks.register.mockReset().mockResolvedValue({ ok: true });
     mocks.signIn.mockReset().mockResolvedValue({ ok: true });
+    mocks.setRole.mockReset();
+    mocks.session = {};
 });
 
 afterEach(cleanup);
@@ -178,5 +185,70 @@ describe("opening the dialog", () => {
         const dialog = within(screen.getByRole("dialog"));
         expect(roleRadio(dialog, "teacher")).not.toBeChecked();
         expect(roleRadio(dialog, "student")).not.toBeChecked();
+    });
+});
+
+describe("switching roles", () => {
+    function openSignedIn(role: "student" | "teacher") {
+        mocks.session = { signedIn: true, username: "ada", role };
+        return openDialog();
+    }
+
+    async function switchRole(dialog: ReturnType<typeof openDialog>, to: "student" | "teacher") {
+        fireEvent.click(
+            dialog.getByRole("button", {
+                name: en(to === "teacher" ? "classroom.role.switchToTeacher" : "classroom.role.switchToStudent"),
+            }),
+        );
+        await act(async () => {
+            fireEvent.click(dialog.getByRole("button", { name: en("classroom.role.confirmAction") }));
+        });
+    }
+
+    it("switches after confirming", async () => {
+        mocks.setRole.mockResolvedValue({ ok: true, role: "teacher" });
+        const dialog = openSignedIn("student");
+        await switchRole(dialog, "teacher");
+
+        expect(mocks.setRole).toHaveBeenCalledWith("teacher");
+        expect(dialog.getByRole("status")).toHaveTextContent(
+            en("classroom.role.switched", { role: en("classroom.role.nameTeacher") }),
+        );
+    });
+
+    it("explains that a learner has to leave their classes first, and leads to them", async () => {
+        mocks.setRole.mockResolvedValue({ ok: false, code: "member_of_classes", status: 409, retryable: false });
+        const dialog = openSignedIn("student");
+        await switchRole(dialog, "teacher");
+
+        const alert = dialog.getByRole("alert");
+        expect(alert).toHaveTextContent(en("classroom.error.member_of_classes"));
+        expect(within(alert).getByRole("link", { name: en("classroom.role.openClasses") })).toHaveAttribute(
+            "href",
+            "/classroom",
+        );
+    });
+
+    it("explains that a teacher has to delete their classes first, and leads to them", async () => {
+        mocks.setRole.mockResolvedValue({ ok: false, code: "owns_classes", status: 409, retryable: false });
+        const dialog = openSignedIn("teacher");
+        await switchRole(dialog, "student");
+
+        const alert = dialog.getByRole("alert");
+        expect(alert).toHaveTextContent(en("classroom.error.owns_classes"));
+        expect(within(alert).getByRole("link", { name: en("classroom.role.openClasses") })).toHaveAttribute(
+            "href",
+            "/classroom",
+        );
+    });
+
+    it("offers no detour for a failure the classes have nothing to do with", async () => {
+        mocks.setRole.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
+        const dialog = openSignedIn("student");
+        await switchRole(dialog, "teacher");
+
+        const alert = dialog.getByRole("alert");
+        expect(alert).toHaveTextContent(en("classroom.error.network_error"));
+        expect(within(alert).queryByRole("link")).not.toBeInTheDocument();
     });
 });

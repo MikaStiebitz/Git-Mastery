@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, use
 import { useLanguage } from "~/contexts/LanguageContext";
 import { translations } from "~/translations";
 import { pluralKey } from "./format";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /** Small hooks the teacher screens share. None of them knows about classes. */
 
@@ -46,8 +47,8 @@ export function useNow(intervalMs = 30_000): number {
 
 /**
  * A ref that always holds the latest value. Timers and listeners read through it, so they can be
- * set up once instead of being torn down and restarted on every render (which would reset a
- * 60-second interval before it ever fired).
+ * set up once instead of being torn down and restarted on every render (which would reset an
+ * interval before it ever fired).
  */
 export function useLatest<T>(value: T) {
     const ref = useRef(value);
@@ -117,7 +118,7 @@ export function usePlural() {
             const strings = translations[language] as Record<string, string>;
             const english = translations.en as Record<string, string>;
             const key = pluralKey(language, base, count, candidate => candidate in strings || candidate in english);
-            return t(key).replace("{count}", count.toLocaleString(language));
+            return fillTemplate(t(key), { count: count.toLocaleString(language) });
         },
         [t, language],
     );

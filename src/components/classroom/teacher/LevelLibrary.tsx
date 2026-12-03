@@ -12,6 +12,7 @@ import type { LevelRef } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
 import { usePlural } from "./hooks";
 import { stageCoverage, type Plan } from "./planList";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /** dnd-kit ids for library rows. The plan uses its own prefix, so one ref can be in both at once. */
 export const LIBRARY_PREFIX = "lib:";
@@ -56,7 +57,13 @@ export function LevelLibrary({
     const plural = usePlural();
     const id = useId();
     const [query, setQuery] = useState("");
-    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+    // An empty plan opens on the first stage, so the first thing a new class shows is levels to
+    // pick, not a wall of closed headings. A plan with levels opens collapsed: the teacher came back
+    // to change it and knows where to look.
+    const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => {
+        const first = levelCatalog()[0]?.stages[0]?.stageId;
+        return new Set(plan.length === 0 && first ? [first] : []);
+    });
 
     const inPlan = useMemo(() => new Set(plan), [plan]);
     const terms = useMemo(() => fold(query, language).split(/\s+/).filter(Boolean), [query, language]);
@@ -129,7 +136,7 @@ export function LevelLibrary({
                 {groups.length === 0 ? (
                     <div className="border-gm-line rounded-2xl border-2 border-dashed px-4 py-8 text-center">
                         <p className="text-gm-ink-soft text-sm [overflow-wrap:anywhere]">
-                            {t("classroom.teacher.library.noMatch").replace("{query}", query.trim())}
+                            {fillTemplate(t("classroom.teacher.library.noMatch"), { query: query.trim() })}
                         </p>
                         <Button variant="outline" size="sm" className="mt-4" onClick={() => setQuery("")}>
                             {t("classroom.teacher.library.clearSearch")}
@@ -255,9 +262,10 @@ function StageGroup({
                         {coverage.inPlan}/{coverage.total}
                         <span className="sr-only">
                             {" "}
-                            {t("classroom.teacher.library.coverage")
-                                .replace("{done}", String(coverage.inPlan))
-                                .replace("{total}", String(coverage.total))}
+                            {fillTemplate(t("classroom.teacher.library.coverage"), {
+                                done: coverage.inPlan,
+                                total: coverage.total,
+                            })}
                         </span>
                     </span>
                 </button>
@@ -267,14 +275,18 @@ function StageGroup({
                     className="aria-disabled:hover:border-gm-line h-11 shrink-0 px-3 aria-disabled:cursor-default aria-disabled:opacity-60 aria-disabled:hover:translate-y-0 aria-disabled:hover:shadow-[0_4px_0_var(--color-gm-line)]"
                     aria-disabled={addDisabled || undefined}
                     onClick={() => !addDisabled && onAddStage(stage)}
-                    aria-label={(allIn
-                        ? t("classroom.teacher.library.stageAllIn")
-                        : t("classroom.teacher.library.addStageLabel")
-                    ).replace("{stage}", stageName)}
-                    title={(allIn
-                        ? t("classroom.teacher.library.stageAllIn")
-                        : t("classroom.teacher.library.addStageLabel")
-                    ).replace("{stage}", stageName)}>
+                    aria-label={fillTemplate(
+                        allIn
+                            ? t("classroom.teacher.library.stageAllIn")
+                            : t("classroom.teacher.library.addStageLabel"),
+                        { stage: stageName },
+                    )}
+                    title={fillTemplate(
+                        allIn
+                            ? t("classroom.teacher.library.stageAllIn")
+                            : t("classroom.teacher.library.addStageLabel"),
+                        { stage: stageName },
+                    )}>
                     {allIn ? (
                         <Check className="text-gm-lime h-4 w-4" aria-hidden="true" />
                     ) : (
@@ -397,7 +409,7 @@ function LevelRow({
                 type="button"
                 aria-pressed={added}
                 aria-disabled={blocked || undefined}
-                aria-label={t("classroom.teacher.library.toggle").replace("{level}", name)}
+                aria-label={fillTemplate(t("classroom.teacher.library.toggle"), { level: name })}
                 title={
                     added
                         ? t("classroom.teacher.library.inPlan")

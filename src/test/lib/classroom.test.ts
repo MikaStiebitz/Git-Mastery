@@ -1,10 +1,13 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { allStages } from "~/levels";
 import {
     CODE_ALPHABET,
+    ACTIVE_CLASS_EVENT,
     CODE_LENGTH,
+    DEFAULT_GRAPH_POLICY,
     catalogLevel,
+    classGraphPolicy,
     classLevelStates,
     classProgress,
     classHref,
@@ -26,6 +29,8 @@ import {
     parseLevelRef,
     setActiveClass,
     stageLevelRefs,
+    subscribeActiveClass,
+    type ActiveClass,
 } from "~/lib/classroom";
 import type { MemberProgress } from "~/lib/classroomApi";
 
@@ -40,7 +45,17 @@ describe("level refs", () => {
     });
 
     it("rejects malformed refs and levels this build does not have", () => {
-        for (const ref of ["", "intro", "intro/", "intro/0", "intro/01", "Intro/1", "intro/999", "nope/1", "intro/1/2"]) {
+        for (const ref of [
+            "",
+            "intro",
+            "intro/",
+            "intro/0",
+            "intro/01",
+            "Intro/1",
+            "intro/999",
+            "nope/1",
+            "intro/1/2",
+        ]) {
             expect(parseLevelRef(ref)).toBeNull();
         }
         expect(parseLevelRef("__proto__/1")).toBeNull();
@@ -60,7 +75,9 @@ describe("level refs", () => {
 
 describe("the level catalog", () => {
     it("contains every level of every stage exactly once", () => {
-        const fromCatalog = levelCatalog().flatMap(course => course.stages.flatMap(stage => stage.levels.map(l => l.ref)));
+        const fromCatalog = levelCatalog().flatMap(course =>
+            course.stages.flatMap(stage => stage.levels.map(l => l.ref)),
+        );
         const fromGame = Object.values(allStages).flatMap(stage =>
             Object.keys(stage.levels).map(level => `${stage.id.toLowerCase()}/${level}`),
         );
@@ -120,7 +137,11 @@ describe("class progress", () => {
     });
 
     it("ignores levels the game no longer has", () => {
-        expect(classProgress(["intro/1", "gone/1"], new Set(["intro/1"]))).toMatchObject({ done: 1, total: 1, next: null });
+        expect(classProgress(["intro/1", "gone/1"], new Set(["intro/1"]))).toMatchObject({
+            done: 1,
+            total: 1,
+            next: null,
+        });
     });
 
     it("opens every level when the class is not sequential", () => {
@@ -240,20 +261,136 @@ describe("join codes", () => {
     });
 });
 
+/** A class as the class page remembers it, with the game's own graph behaviour unless overridden. */
+function activeClass(overrides: Partial<ActiveClass> = {}): ActiveClass {
+    return {
+        id: 3,
+        name: "10b",
+        levels: ["intro/1", "teamwork/2"],
+        sequential: true,
+        graphVisible: true,
+        graphInteractive: true,
+        ...overrides,
+    };
+}
+
 describe("the active class", () => {
     afterEach(() => sessionStorage.clear());
 
     it("round-trips through sessionStorage", () => {
-        setActiveClass({ id: 3, name: "10b", levels: ["intro/1"], sequential: true });
-        expect(getActiveClass()).toEqual({ id: 3, name: "10b", levels: ["intro/1"], sequential: true, preview: false });
+        setActiveClass(activeClass({ levels: ["intro/1"], graphInteractive: false }));
+        expect(getActiveClass()).toEqual({
+            id: 3,
+            name: "10b",
+            levels: ["intro/1"],
+            sequential: true,
+            graphVisible: true,
+            graphInteractive: false,
+            preview: false,
+        });
         setActiveClass(null);
         expect(getActiveClass()).toBeNull();
     });
 
     it("rejects anything that is not a well-formed class", () => {
-        for (const raw of ["{", "null", '{"id":"3"}', '{"id":0,"name":"x","levels":[],"sequential":false}', '{"id":1,"name":"x","levels":[1],"sequential":false}']) {
+        for (const raw of [
+            "{",
+            "null",
+            '{"id":"3"}',
+            '{"id":0,"name":"x","levels":[],"sequential":false}',
+            '{"id":1,"name":"x","levels":[1],"sequential":false}',
+        ]) {
             sessionStorage.setItem("gm-active-class", raw);
             expect(getActiveClass()).toBeNull();
         }
+    });
+
+    it("reads a class stored before the graph settings existed as showing a clickable graph", () => {
+        sessionStorage.setItem("gm-active-class", '{"id":3,"name":"10b","levels":["intro/1"],"sequential":false}');
+        expect(getActiveClass()).toMatchObject({ graphVisible: true, graphInteractive: true });
+    });
+
+    it("reads anything but an explicit false as on", () => {
+        for (const value of ['"false"', "0", "null", '"no"', "{}"]) {
+            sessionStorage.setItem(
+                "gm-active-class",
+                `{"id":3,"name":"10b","levels":[],"sequential":false,"graphVisible":${value},"graphInteractive":${value}}`,
+            );
+            expect(getActiveClass(), value).toMatchObject({ graphVisible: true, graphInteractive: true });
+        }
+        sessionStorage.setItem(
+            "gm-active-class",
+            '{"id":3,"name":"10b","levels":[],"sequential":false,"graphVisible":false,"graphInteractive":false}',
+        );
+        expect(getActiveClass()).toMatchObject({ graphVisible: false, graphInteractive: false });
+    });
+
+    it("announces every change, so what shows the class can follow", () => {
+        const heard = vi.fn();
+        const unsubscribe = subscribeActiveClass(heard);
+        setActiveClass(activeClass());
+        setActiveClass(null);
+        expect(heard).toHaveBeenCalledTimes(2);
+
+        unsubscribe();
+        setActiveClass(activeClass());
+        expect(heard).toHaveBeenCalledTimes(2);
+
+        // The event's name is part of the contract: anything can listen for it on `window`.
+        const raw = vi.fn();
+        window.addEventListener(ACTIVE_CLASS_EVENT, raw);
+        setActiveClass(null);
+        window.removeEventListener(ACTIVE_CLASS_EVENT, raw);
+        expect(raw).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("the commit graph inside a class", () => {
+    afterEach(() => sessionStorage.clear());
+
+    const shown = { visible: true, interactive: true };
+    const viewOnly = { visible: true, interactive: false };
+    const hidden = { visible: false, interactive: false };
+
+    it("is the game's own (shown, clickable) without a class", () => {
+        expect(classGraphPolicy("Intro", 1, null)).toEqual(shown);
+        // Read from the tab when no class is passed.
+        expect(classGraphPolicy("Intro", 1)).toEqual(shown);
+    });
+
+    it("follows the class on the class's levels, in either stage spelling", () => {
+        const active = activeClass({ graphInteractive: false });
+        expect(classGraphPolicy("Intro", 1, active)).toEqual(viewOnly);
+        expect(classGraphPolicy("intro", 1, active)).toEqual(viewOnly);
+        expect(classGraphPolicy("TeamWork", 2, active)).toEqual(viewOnly);
+    });
+
+    it("is the game's own on a level outside the class", () => {
+        const active = activeClass({ graphVisible: false });
+        expect(classGraphPolicy("Intro", 2, active)).toEqual(shown);
+        expect(classGraphPolicy("Merge", 1, active)).toEqual(shown);
+    });
+
+    it("is never clickable while it is hidden, whatever the class keeps for later", () => {
+        expect(classGraphPolicy("Intro", 1, activeClass({ graphVisible: false, graphInteractive: true }))).toEqual(
+            hidden,
+        );
+        expect(classGraphPolicy("Intro", 1, activeClass({ graphVisible: false, graphInteractive: false }))).toEqual(
+            hidden,
+        );
+        expect(classGraphPolicy("Intro", 1, activeClass())).toEqual(shown);
+    });
+
+    it("reads the class remembered for the tab when none is passed", () => {
+        setActiveClass(activeClass({ graphVisible: false }));
+        expect(classGraphPolicy("Intro", 1)).toEqual(hidden);
+        expect(classGraphPolicy("Intro", 1, null)).toEqual(shown);
+    });
+
+    it("answers with shared objects, so an unchanged policy compares equal by identity", () => {
+        const active = activeClass({ graphInteractive: false });
+        expect(classGraphPolicy("Intro", 1, active)).toBe(classGraphPolicy("TeamWork", 2, active));
+        expect(classGraphPolicy("Merge", 1, active)).toBe(DEFAULT_GRAPH_POLICY);
+        expect(Object.isFrozen(classGraphPolicy("Intro", 1, active))).toBe(true);
     });
 });

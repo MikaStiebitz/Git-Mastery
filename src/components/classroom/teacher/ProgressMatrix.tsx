@@ -8,6 +8,7 @@ import { catalogLevel, levelCompletionCounts, memberDoneCount } from "~/lib/clas
 import type { LevelRef, MemberProgress } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
 import { formatDate, relativeTime } from "./format";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /**
  * Who has done what: one row per student, one column per class level, in the class's order.
@@ -135,11 +136,12 @@ export function ProgressMatrix({
                                         </span>
                                     </span>
                                     <span className="sr-only">
-                                        {t("classroom.teacher.matrix.column")
-                                            .replace("{level}", level.name)
-                                            .replace("{ref}", level.ref)
-                                            .replace("{done}", String(done))
-                                            .replace("{total}", String(rows))}
+                                        {fillTemplate(t("classroom.teacher.matrix.column"), {
+                                            level: level.name,
+                                            ref: level.ref,
+                                            done,
+                                            total: rows,
+                                        })}
                                     </span>
                                 </th>
                             );
@@ -151,10 +153,9 @@ export function ProgressMatrix({
                         const done = memberDoneCount(member, levels);
                         const total = levels.length;
                         const lastActive = member.lastActiveAt
-                            ? t("classroom.teacher.matrix.active").replace(
-                                  "{time}",
-                                  relativeTime(member.lastActiveAt, now, language),
-                              )
+                            ? fillTemplate(t("classroom.teacher.matrix.active"), {
+                                  time: relativeTime(member.lastActiveAt, now, language),
+                              })
                             : t("classroom.teacher.matrix.neverActive");
                         const isStop = (col: number) => stop.row === row && stop.col === col;
 
@@ -169,11 +170,12 @@ export function ProgressMatrix({
                                         tabIndex={isStop(0) ? 0 : -1}
                                         onFocus={() => setFocus({ row, col: 0 })}
                                         onClick={() => onOpenMember(member.username)}
-                                        aria-label={t("classroom.teacher.matrix.studentLabel")
-                                            .replace("{name}", member.username)
-                                            .replace("{done}", String(done))
-                                            .replace("{total}", String(total))
-                                            .replace("{active}", lastActive)}
+                                        aria-label={fillTemplate(t("classroom.teacher.matrix.studentLabel"), {
+                                            name: member.username,
+                                            done,
+                                            total,
+                                            active: lastActive,
+                                        })}
                                         className="group-hover/row:bg-gm-deep focus-visible:outline-gm-cyan flex w-[11rem] cursor-pointer flex-col gap-1.5 px-3 py-2.5 text-start transition-colors duration-150 focus-visible:outline-3 focus-visible:-outline-offset-[3px] sm:w-[14rem]">
                                         <span className="text-gm-ink truncate text-sm font-semibold">
                                             {member.username}
@@ -244,9 +246,10 @@ function MatrixCell({
     const stars = completed ? Math.min(3, Math.max(1, completed.stars)) : 0;
 
     const state = completed
-        ? t("classroom.teacher.matrix.cellDone")
-              .replace("{date}", formatDate(completed.at, language))
-              .replace("{stars}", t("stars.count").replace("{count}", String(stars)))
+        ? fillTemplate(t("classroom.teacher.matrix.cellDone"), {
+              date: formatDate(completed.at, language),
+              stars: fillTemplate(t("stars.count"), { count: stars }),
+          })
         : t("classroom.teacher.matrix.cellOpen");
     const label = `${username} · ${levelName}: ${state}${current ? ` · ${t("classroom.teacher.matrix.cellHead")}` : ""}`;
 

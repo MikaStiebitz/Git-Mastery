@@ -19,6 +19,7 @@ import { catalogLevel, memberDoneCount } from "~/lib/classroom";
 import { removeMember, type LevelRef, type MemberProgress } from "~/lib/classroomApi";
 import { cn } from "~/lib/utils";
 import { formatDate, relativeTime } from "./format";
+import { fillTemplate } from "~/lib/fillTemplate";
 
 /** Completion implies one star; the ledger can only add to that, up to three. */
 function starsFor(completed: { stars: number } | undefined): number {
@@ -112,28 +113,25 @@ function StudentDetail({
             <DialogHeader>
                 <DialogTitle className="[overflow-wrap:anywhere]">{member.username}</DialogTitle>
                 <DialogDescription>
-                    {t("classroom.teacher.student.joined").replace("{date}", formatDate(member.joinedAt, language))}
+                    {fillTemplate(t("classroom.teacher.student.joined"), {
+                        date: formatDate(member.joinedAt, language),
+                    })}
                     {" · "}
                     {member.lastActiveAt
-                        ? t("classroom.teacher.matrix.active").replace(
-                              "{time}",
-                              relativeTime(member.lastActiveAt, now, language),
-                          )
+                        ? fillTemplate(t("classroom.teacher.matrix.active"), {
+                              time: relativeTime(member.lastActiveAt, now, language),
+                          })
                         : t("classroom.teacher.matrix.neverActive")}
                 </DialogDescription>
             </DialogHeader>
 
             <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-4 gap-y-2">
                 <p className="text-gm-ink text-sm font-semibold">
-                    {t("classroom.teacher.student.done")
-                        .replace("{done}", String(done))
-                        .replace("{total}", String(levels.length))}
+                    {fillTemplate(t("classroom.teacher.student.done"), { done, total: levels.length })}
                 </p>
                 <p className="text-gm-gold flex items-center gap-1 text-sm font-semibold tabular-nums">
                     <Star className="fill-gm-gold h-4 w-4" aria-hidden="true" />
-                    {t("classroom.teacher.student.stars")
-                        .replace("{stars}", String(stars))
-                        .replace("{max}", String(levels.length * 3))}
+                    {fillTemplate(t("classroom.teacher.student.stars"), { stars, max: levels.length * 3 })}
                 </p>
                 <div
                     className="bg-gm-void col-span-2 h-2 overflow-hidden rounded-full"
@@ -155,10 +153,9 @@ function StudentDetail({
                         HEAD
                     </span>
                     <span>
-                        {t("classroom.teacher.student.current").replace(
-                            "{level}",
-                            current ? `${current.icon} ${t(current.nameKey)}` : member.current,
-                        )}
+                        {fillTemplate(t("classroom.teacher.student.current"), {
+                            level: current ? `${current.icon} ${t(current.nameKey)}` : member.current,
+                        })}
                     </span>
                     <span dir="ltr" className="text-gm-ink-dim [font-family:var(--font-code)] text-xs">
                         {member.current}
@@ -223,12 +220,10 @@ function StudentDetail({
                                             ))}
                                         </span>
                                         <span className="sr-only">
-                                            {t("classroom.teacher.matrix.cellDone")
-                                                .replace("{date}", formatDate(completed.at, language))
-                                                .replace(
-                                                    "{stars}",
-                                                    t("stars.count").replace("{count}", String(levelStars)),
-                                                )}
+                                            {fillTemplate(t("classroom.teacher.matrix.cellDone"), {
+                                                date: formatDate(completed.at, language),
+                                                stars: fillTemplate(t("stars.count"), { count: levelStars }),
+                                            })}
                                         </span>
                                     </>
                                 ) : (
@@ -249,9 +244,10 @@ function StudentDetail({
             {confirming ? (
                 <div className="border-gm-coral-edge mt-6 rounded-2xl border-2 p-4">
                     <p className="text-gm-ink text-sm font-semibold [overflow-wrap:anywhere]">
-                        {t("classroom.teacher.student.removeQuestion")
-                            .replace("{name}", member.username)
-                            .replace("{class}", className)}
+                        {fillTemplate(t("classroom.teacher.student.removeQuestion"), {
+                            name: member.username,
+                            class: className,
+                        })}
                     </p>
                     <p className="text-gm-ink-soft mt-1 text-sm leading-relaxed">
                         {t("classroom.teacher.student.removeHint")}
