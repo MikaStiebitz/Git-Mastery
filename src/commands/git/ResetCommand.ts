@@ -1,6 +1,7 @@
 import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Command";
 import { unknownFlagError } from "../base/GitErrors";
 import { headIsNowAt, matchPathspec, requireRepository, revisionError, toRepoPath } from "../helpers/gitFormat";
+import { startPatchSession } from "../helpers/patchMode";
 import { ambiguousArgument } from "~/models/git/revision";
 
 export class ResetCommand implements Command {
@@ -14,6 +15,7 @@ export class ResetCommand implements Command {
         "git reset --hard HEAD@{1}",
         "git reset --hard ORIG_HEAD",
         "git reset file.txt",
+        "git reset -p",
         "git reset --hard origin/main",
     ];
     includeInTabCompletion = true;
@@ -39,9 +41,9 @@ export class ResetCommand implements Command {
         const mode = explicitMode ?? "mixed";
         const quiet = args.flags.q !== undefined || args.flags.quiet !== undefined;
 
-        if (args.flags.p !== undefined || args.flags.patch !== undefined) {
-            return ["error: interactive reset needs a real terminal and is not available here."];
-        }
+        const patch = args.flags.p !== undefined || args.flags.patch !== undefined;
+        if (patch && explicitMode)
+            return ["fatal: options '--patch' and '--{hard,mixed,soft}' cannot be used together"];
 
         // Split the arguments into an optional commit and paths, the way Git disambiguates them.
         const dashDash = args.args.indexOf("--");
@@ -77,6 +79,8 @@ export class ResetCommand implements Command {
             }
         }
 
+        if (patch) return this.resetPatch(context, revision, paths, ["git reset", ...args.args].join(" "));
+
         if (paths.length > 0) {
             if (explicitMode && explicitMode !== "mixed") return [`fatal: Cannot do ${explicitMode} reset with paths.`];
             return this.resetPaths(context, revision ?? "HEAD", paths, quiet);
@@ -101,6 +105,25 @@ export class ResetCommand implements Command {
         if (mode === "hard" || mode === "merge" || mode === "keep") return [headIsNowAt(repo)];
         if (mode === "mixed") return this.unstagedAfterReset(context);
         return [];
+    }
+
+    /** `git reset -p [HEAD] [--] [<paths>]`: pick staged hunks to take back out of the index. */
+    private resetPatch(
+        context: CommandContext,
+        revision: string | undefined,
+        paths: string[],
+        command: string,
+    ): string[] {
+        const repo = context.gitRepository;
+        if (revision !== undefined && repo.getHeadCommitId() !== null && !repo.resolveCommit(revision)) {
+            return [`fatal: Failed to resolve '${revision}' as a valid tree.`];
+        }
+        // Git asks "Unstage this hunk" only for the literal HEAD; any other commit turns the questions
+        // around ("Apply this hunk to index"), and that variant is not part of the simulator.
+        if (revision !== undefined && revision !== "HEAD") {
+            return [`error: 'git reset -p ${revision}' is not available here; only 'git reset -p' (against HEAD) is.`];
+        }
+        return startPatchSession(context, "reset", paths, command);
     }
 
     /** `git reset [<commit>] -- <paths>`: copy those paths from the commit into the index only. */
