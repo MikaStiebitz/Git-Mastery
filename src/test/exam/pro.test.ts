@@ -121,6 +121,24 @@ describe("pro-rebase-onto-main", () => {
         expect(session.gitRepository.getCurrentBranch()).toBe("feature/api");
     });
 
+    // "main is up to date on origin" means the team's server, not wherever origin points now.
+    it.each([
+        ["pointing origin at another repository", ["git remote set-url origin https://github.com/x/y.git"]],
+        [
+            "re-adding origin with another address",
+            ["git remote remove origin", "git remote add origin https://github.com/x/y.git"],
+        ],
+    ])("is not solved by pushing main to a new server after %s", (_, hide) => {
+        const { session } = play(startTask(onto), [
+            "git fetch",
+            "git rebase origin/main",
+            ...hide,
+            "git push origin main",
+        ]);
+        expect(session.isSolved(), transcript(session)).toBe(false);
+        expect(metGoals(session)).not.toContain("main-updated");
+    });
+
     it("is solved by fetching, rebasing onto origin/main and moving main without switching", () => {
         const session = solve(onto, ["git fetch", "git rebase origin/main", "git branch -f main origin/main"]);
         expect(session.isSolved(), transcript(session)).toBe(true);

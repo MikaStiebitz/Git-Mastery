@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
@@ -36,6 +36,7 @@ import { StoryDialog } from "~/components/StoryDialog";
 import { GitMascot } from "~/components/GitMascot";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
 import { GraphTextDescription } from "~/components/GraphTextDescription";
+import { snapshotSignature } from "~/lib/graph/snapshot";
 import { VisualBoard } from "~/components/visual/VisualBoard";
 import { CommandLog } from "~/components/visual/CommandLog";
 import dynamic from "next/dynamic";
@@ -91,6 +92,9 @@ function LevelPageContent() {
         setShouldShowStoryDialog,
         resetCurrentLevel,
         resetAllProgress,
+        graphStep,
+        seenGraphStep,
+        markGraphStepSeen,
     } = useGameContext();
 
     const searchParams = useSearchParams();
@@ -126,6 +130,17 @@ function LevelPageContent() {
         resetReturnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
         setShowResetModal(true);
     }, []);
+    // The graph is on screen on its tab, and always on the visual board. A change it has not shown
+    // yet puts a dot on the graph tab, so the player knows there is something to watch there.
+    const graphShown = isVisualMode || activePanel === "side";
+    useEffect(() => {
+        if (graphShown && graphStep) markGraphStepSeen(graphStep.id);
+    }, [graphShown, graphStep, markGraphStepSeen]);
+    const graphStepChanged = useMemo(
+        () => !!graphStep && snapshotSignature(graphStep.before) !== snapshotSignature(graphStep.after),
+        [graphStep],
+    );
+    const graphNews = graphPolicy.visible && !graphShown && graphStepChanged && graphStep!.id > seenGraphStep;
 
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {
@@ -734,6 +749,13 @@ function LevelPageContent() {
                                             <span className="truncate">
                                                 {isVisualMode ? t("level.tab.log") : t("level.tab.graph")}
                                             </span>
+                                            {graphNews && (
+                                                <span
+                                                    className="bg-gm-lime h-2 w-2 shrink-0 rounded-full"
+                                                    role="img"
+                                                    aria-label={t("graph.tabNews")}
+                                                />
+                                            )}
                                         </button>
                                     )}
                                 </div>
@@ -794,7 +816,12 @@ function LevelPageContent() {
                                             <GraphTextDescription
                                                 className="min-h-0 flex-1"
                                                 swapFrom="lg"
-                                                graph={<LevelVisualizer className="min-h-[320px] lg:min-h-0" />}
+                                                graph={
+                                                    <LevelVisualizer
+                                                        className="min-h-[320px] lg:min-h-0"
+                                                        interactive={graphPolicy.interactive}
+                                                    />
+                                                }
                                             />
                                         )}
                                     </ClientOnly>

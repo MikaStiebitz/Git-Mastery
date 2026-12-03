@@ -89,6 +89,7 @@ export class ExamTaskSession {
     readonly commandProcessor: CommandProcessor;
     private lines: string[] = [];
     private marks: Record<string, string> = {};
+    private servers: Record<string, string> = {};
     private actions: ExamAction[] = [];
     private readonly text: ExamSessionText;
 
@@ -119,7 +120,7 @@ export class ExamTaskSession {
 
     /** What the goals are judged against. */
     get env(): ExamEnv {
-        return { repo: this.gitRepository, fs: this.fileSystem, marks: this.marks };
+        return { repo: this.gitRepository, fs: this.fileSystem, marks: this.marks, servers: this.servers };
     }
 
     /** The `git add -p` (or `reset -p`, `restore -p`) waiting for the hunk picker, if any. */
@@ -155,6 +156,7 @@ export class ExamTaskSession {
             this.gitRepository.clearEditorRequest();
             this.commandProcessor.setCurrentDirectory("/");
         }
+        this.servers = this.gitRepository.getRemotes();
     }
 
     /**

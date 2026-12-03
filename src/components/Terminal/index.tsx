@@ -14,7 +14,7 @@ import { HistoryService } from "./services/History";
 import { AutocompleteService } from "./services/Autocomplete";
 import { OutputFormatterService } from "./services/OutputFormatter";
 import type { TerminalProps, CompletionItem } from "./types";
-import { branchRole, type BranchRole } from "~/lib/describeGraph";
+import { branchRole, type BranchRole } from "~/lib/graph/legend";
 
 /** The default theme's branch pill per legend role: ink on grape, void on the light accents. */
 const BRANCH_PILL: Record<BranchRole, { fill: string; ink: string }> = {
@@ -22,6 +22,7 @@ const BRANCH_PILL: Record<BranchRole, { fill: string; ink: string }> = {
     feature: { fill: "var(--color-gm-cyan)", ink: "var(--color-gm-void)" },
     fix: { fill: "var(--color-gm-coral)", ink: "var(--color-gm-void)" },
 };
+import { normalizeCommandLine, splitChainedCommands } from "../../commands/base/CommandParser";
 
 /** A directory completes with its trailing slash, so the next Tab can descend into it. */
 function completionText(item: CompletionItem): string {
@@ -44,7 +45,7 @@ export function Terminal({
     session,
 }: TerminalProps) {
     const game = useGameContext();
-    const { resetCurrentLevel, currentStage, currentLevel, openCommitDialog } = game;
+    const { resetCurrentLevel, currentStage, currentLevel } = game;
 
     // A session brings its own engine; otherwise the terminal plays the game's current level.
     const terminalOutput = session?.output ?? game.terminalOutput;
@@ -55,22 +56,30 @@ export function Terminal({
     const sessionRun = session?.run;
     const sessionOpenEditor = session?.openFileEditor;
     const gameHandleCommand = game.handleCommand;
-    const gameOpenFileEditor = game.openFileEditor;
+    const gameHandleCommandLine = game.handleCommandLine;
     const handleCommand = useMemo(
         () => (sessionRun ? (command: string) => sessionRun(command) : gameHandleCommand),
         [sessionRun, gameHandleCommand],
     );
-    const openFileEditor = useMemo(
-        () => (sessionOpenEditor ? (fileName: string) => sessionOpenEditor(fileName) : gameOpenFileEditor),
-        [sessionOpenEditor, gameOpenFileEditor],
-    );
+    // A typed line. The game runs it as one step the graph explains; a session runs each command of
+    // `a && b` on its own and opens the editor after a `nano <file>`.
+    const handleCommandLine = useMemo(() => {
+        if (!sessionRun) return gameHandleCommandLine;
+        return (line: string) => {
+            for (const typed of splitChainedCommands(line)) {
+                sessionRun(typed);
+                const args = normalizeCommandLine(typed).split(/\s+/);
+                if (args[0] === "nano" && args[1] && sessionOpenEditor) sessionOpenEditor(args[1]);
+            }
+        };
+    }, [sessionRun, sessionOpenEditor, gameHandleCommandLine]);
 
     const { t } = useLanguage();
 
     // Initialize OOP service classes - use useMemo to maintain instances across renders
     const commandService = useMemo(
-        () => new CommandService(handleCommand, isPlaygroundMode, isLevelCompleted, openFileEditor, openCommitDialog),
-        [handleCommand, isPlaygroundMode, isLevelCompleted, openFileEditor, openCommitDialog],
+        () => new CommandService(handleCommandLine, isPlaygroundMode),
+        [handleCommandLine, isPlaygroundMode],
     );
 
     const historyService = useMemo(() => new HistoryService(), []);

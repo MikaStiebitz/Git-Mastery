@@ -2,7 +2,7 @@
 //
 // The sentences are read aloud, so they stay short and end with a full stop. Placeholders are
 // filled by src/lib/describeGraph.ts: {branch}, {base} and {remote} are branch names, {commit} and
-// {fork} are the labels the graph prints in its nodes (C0, C1, …), {head} is the word HEAD.
+// {fork} are the labels the graph prints in its nodes (C1, C2, …), {head} is the word HEAD.
 const graphText: Record<string, string> = {
     "graphText.toggle": "Graph as text",
     "graphText.moreBelow": "More below",

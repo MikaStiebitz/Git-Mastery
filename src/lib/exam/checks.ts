@@ -373,7 +373,8 @@ export const commitsAheadOf =
 
 /**
  * No branch, local or on any remote, still has the commit recorded under `mark` in its history: the
- * work is gone for good, not merely kept under another branch name.
+ * work is gone for good, not merely kept under another branch name. The task's own servers count
+ * even when no remote points at them any more: removing `origin` does not delete what it holds.
  */
 export const noBranchHoldsMark =
     (mark: string): ExamCheck =>
@@ -382,6 +383,7 @@ export const noBranchHoldsMark =
         if (id === undefined) return false;
         const tips = [
             ...env.repo.getBornBranches().map(branch => env.repo.getBranchTip(branch)),
+            ...Object.values(env.servers ?? {}).flatMap(url => Object.values(env.repo.getServerBranches(url))),
             ...Object.keys(env.repo.getRemotes()).flatMap(remote => Object.values(env.repo.getRemoteBranches(remote))),
         ];
         return tips.every(tip => tip === null || !env.repo.isAncestor(id, tip));
@@ -389,25 +391,40 @@ export const noBranchHoldsMark =
 
 // ------------------------------------------------------------------------------------------ remote
 
+/**
+ * What the server behind `remote` has (branch → commit). For a remote the task set up, that is the
+ * team's server, found by its URL; for one the player added, whatever it points at now.
+ */
+function serverBranches(env: ExamEnv, remote: string): Record<string, string> {
+    const url = env.servers?.[remote];
+    return url === undefined ? env.repo.getRemoteBranches(remote) : env.repo.getServerBranches(url);
+}
+
+/** The tags on the server behind `remote` (tag → commit), found the same way. */
+function serverTags(env: ExamEnv, remote: string): Record<string, string> {
+    const url = env.servers?.[remote];
+    return url === undefined ? env.repo.getRemoteTags(remote) : env.repo.getServerTags(url);
+}
+
 /** The remote's copy of `remoteBranch` is exactly where the local `localBranch` is. */
 export const remoteInSync =
     (remote: string, localBranch: string, remoteBranch = localBranch): ExamCheck =>
     env => {
         const local = tipOf(env, localBranch);
-        return local !== null && env.repo.getRemoteBranches(remote)[remoteBranch] === local;
+        return local !== null && serverBranches(env, remote)[remoteBranch] === local;
     };
 
 /** The remote has the branch at all. */
 export const remoteHasBranch =
     (remote: string, branch: string): ExamCheck =>
     env =>
-        env.repo.getRemoteBranches(remote)[branch] !== undefined;
+        serverBranches(env, remote)[branch] !== undefined;
 
 /** Some commit on the remote's copy of the branch has a message matching `message`. */
 export const remoteBranchHasMessage =
     (remote: string, branch: string, message: TextMatcher): ExamCheck =>
     env => {
-        const tip = env.repo.getRemoteBranches(remote)[branch];
+        const tip = serverBranches(env, remote)[branch];
         if (!tip) return false;
         return env.repo.revList([tip]).some(id => matches(env.repo.getCommit(id)?.message ?? "", message));
     };
@@ -431,7 +448,7 @@ export const markOnRemoteBranch =
     (remote: string, branch: string, mark: string): ExamCheck =>
     env => {
         const id = env.marks[mark];
-        const tip = env.repo.getRemoteBranches(remote)[branch];
+        const tip = serverBranches(env, remote)[branch];
         return id !== undefined && tip !== undefined && env.repo.isAncestor(id, tip);
     };
 
@@ -440,14 +457,14 @@ export const remoteBranchAtMark =
     (remote: string, branch: string, mark: string): ExamCheck =>
     env => {
         const id = env.marks[mark];
-        return id !== undefined && env.repo.getRemoteBranches(remote)[branch] === id;
+        return id !== undefined && serverBranches(env, remote)[branch] === id;
     };
 
 /** The file on the remote's copy of the branch matches `content`. */
 export const fileOnRemoteBranch =
     (remote: string, branch: string, path: string, content: TextMatcher): ExamCheck =>
     env => {
-        const tip = env.repo.getRemoteBranches(remote)[branch];
+        const tip = serverBranches(env, remote)[branch];
         const text = tip ? env.repo.treeOf(tip)[repoPath(path)] : undefined;
         return text !== undefined && matches(text, content);
     };
@@ -488,7 +505,7 @@ export const remoteHasTag =
     (remote: string, tag: string): ExamCheck =>
     env => {
         const local = env.repo.getTags().get(tag);
-        return local !== undefined && env.repo.getRemoteTags(remote)[tag] === local;
+        return local !== undefined && serverTags(env, remote)[tag] === local;
     };
 
 // ------------------------------------------------------------------------------------------- stash

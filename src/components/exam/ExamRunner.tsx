@@ -602,6 +602,7 @@ export function ExamRunner({
                                                 <LevelVisualizer
                                                     className="min-h-[320px] lg:min-h-0"
                                                     source={graphSource}
+                                                    describedBy="exam-graph-text"
                                                 />
                                             }
                                         />

@@ -7,6 +7,9 @@ import homeEn from "~/translations/en/home";
 import playgroundEn from "~/translations/en/playground";
 import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
+import graphEn from "~/translations/en/graph";
+import graphExplainEn from "~/translations/en/graphExplain";
+import graphActionsEn from "~/translations/en/graphActions";
 import classroomEn from "~/translations/en/classroom";
 import classroomTeacherEn from "~/translations/en/classroomTeacher";
 import simulationEn from "~/translations/en/simulation";
@@ -25,6 +28,9 @@ import homeDe from "~/translations/de/home";
 import playgroundDe from "~/translations/de/playground";
 import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
+import graphDe from "~/translations/de/graph";
+import graphExplainDe from "~/translations/de/graphExplain";
+import graphActionsDe from "~/translations/de/graphActions";
 import classroomDe from "~/translations/de/classroom";
 import classroomTeacherDe from "~/translations/de/classroomTeacher";
 import simulationDe from "~/translations/de/simulation";
@@ -43,6 +49,9 @@ import homeEs from "~/translations/es/home";
 import playgroundEs from "~/translations/es/playground";
 import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
+import graphEs from "~/translations/es/graph";
+import graphExplainEs from "~/translations/es/graphExplain";
+import graphActionsEs from "~/translations/es/graphActions";
 import classroomEs from "~/translations/es/classroom";
 import classroomTeacherEs from "~/translations/es/classroomTeacher";
 import simulationEs from "~/translations/es/simulation";
@@ -61,6 +70,9 @@ import homeFa from "~/translations/fa/home";
 import playgroundFa from "~/translations/fa/playground";
 import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
+import graphFa from "~/translations/fa/graph";
+import graphExplainFa from "~/translations/fa/graphExplain";
+import graphActionsFa from "~/translations/fa/graphActions";
 import classroomFa from "~/translations/fa/classroom";
 import classroomTeacherFa from "~/translations/fa/classroomTeacher";
 import simulationFa from "~/translations/fa/simulation";
@@ -79,6 +91,9 @@ import homeHi from "~/translations/hi/home";
 import playgroundHi from "~/translations/hi/playground";
 import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
+import graphHi from "~/translations/hi/graph";
+import graphExplainHi from "~/translations/hi/graphExplain";
+import graphActionsHi from "~/translations/hi/graphActions";
 import classroomHi from "~/translations/hi/classroom";
 import classroomTeacherHi from "~/translations/hi/classroomTeacher";
 import simulationHi from "~/translations/hi/simulation";
@@ -97,6 +112,9 @@ import homeTr from "~/translations/tr/home";
 import playgroundTr from "~/translations/tr/playground";
 import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
+import graphTr from "~/translations/tr/graph";
+import graphExplainTr from "~/translations/tr/graphExplain";
+import graphActionsTr from "~/translations/tr/graphActions";
 import classroomTr from "~/translations/tr/classroom";
 import classroomTeacherTr from "~/translations/tr/classroomTeacher";
 import simulationTr from "~/translations/tr/simulation";
@@ -132,6 +150,23 @@ const files: Record<string, Record<string, TranslationMap>> = {
         tr: installationTr,
     },
     faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
+    graph: { en: graphEn, de: graphDe, es: graphEs, fa: graphFa, hi: graphHi, tr: graphTr },
+    graphExplain: {
+        en: graphExplainEn,
+        de: graphExplainDe,
+        es: graphExplainEs,
+        fa: graphExplainFa,
+        hi: graphExplainHi,
+        tr: graphExplainTr,
+    },
+    graphActions: {
+        en: graphActionsEn,
+        de: graphActionsDe,
+        es: graphActionsEs,
+        fa: graphActionsFa,
+        hi: graphActionsHi,
+        tr: graphActionsTr,
+    },
     classroom: { en: classroomEn, de: classroomDe, es: classroomEs, fa: classroomFa, hi: classroomHi, tr: classroomTr },
     classroomTeacher: {
         en: classroomTeacherEn,

@@ -5,8 +5,8 @@ import { CommandProcessor } from "~/models/CommandProcessor";
 import { ProgressManager } from "~/models/ProgressManager";
 import { LevelManager } from "~/models/LevelManager";
 import { translations } from "~/translations";
-import { buildCommitGraph } from "~/lib/buildCommitGraph";
-import { branchRole, commitLabels, describeGraph, laneRoles, type GraphDescription } from "~/lib/describeGraph";
+import { commitLabels, describeGraph, type GraphDescription } from "~/lib/describeGraph";
+import { branchRole } from "~/lib/graph/legend";
 
 /**
  * The text twin of the commit graph, checked over real repositories driven by the same commands a
@@ -127,22 +127,22 @@ describe("describeGraph", () => {
         });
 
         it("summarises commits, branches and where HEAD is in one sentence", () => {
-            expect(describeGraph(git, en).summary.text).toBe("3 commits and 1 branch; HEAD is on main at C2.");
+            expect(describeGraph(git, en).summary.text).toBe("3 commits and 1 branch; HEAD is on main at C3.");
         });
 
         it("says where the branch points and lists the commits newest first, with their short ids", () => {
             expect(lines(describeGraph(git, en))).toEqual([
-                "main points to C2.",
+                "main points to C3.",
                 "Commits, newest first:",
-                `C2 (HEAD): Third (${short("HEAD")}).`,
-                `C1: Second (${short("HEAD~1")}).`,
-                `C0: First (${short("HEAD~2")}).`,
+                `C3 (HEAD): Third (${short("HEAD")}).`,
+                `C2: Second (${short("HEAD~1")}).`,
+                `C1: First (${short("HEAD~2")}).`,
             ]);
         });
 
         it("uses the singular for a single commit", () => {
             run("git reset --hard HEAD~2");
-            expect(describeGraph(git, en).summary.text).toBe("1 commit and 1 branch; HEAD is on main at C0.");
+            expect(describeGraph(git, en).summary.text).toBe("1 commit and 1 branch; HEAD is on main at C1.");
         });
 
         it("joins the summary and every line into one plain text for aria-describedby", () => {
@@ -150,11 +150,10 @@ describe("describeGraph", () => {
             expect(description.text).toBe([description.summary.text, ...lines(description)].join(" "));
         });
 
-        it("labels commits exactly like the graph does (C0 is the oldest)", () => {
-            const graph = buildCommitGraph(git.getAllCommits(), git.getBranchHeads(), git.getCurrentBranch());
-            const labels = commitLabels(graph);
-            expect(labels.get(git.resolveCommit("HEAD~2")!)).toBe("C0");
-            expect(labels.get(git.resolveCommit("HEAD")!)).toBe("C2");
+        it("labels commits exactly like the graph does (C{seq}, so the first commit is C1)", () => {
+            const labels = commitLabels(git.getAllCommits());
+            expect(labels.get(git.resolveCommit("HEAD~2")!)).toBe("C1");
+            expect(labels.get(git.resolveCommit("HEAD")!)).toBe("C3");
         });
     });
 
@@ -169,8 +168,8 @@ describe("describeGraph", () => {
             run("git branch feature");
 
             expect(lines(describeGraph(git, en)).slice(0, 2)).toEqual([
-                "main points to C1.",
-                "feature points to C1, the same commit as main.",
+                "main points to C2.",
+                "feature points to C2, the same commit as main.",
             ]);
         });
 
@@ -181,10 +180,10 @@ describe("describeGraph", () => {
 
             const description = describeGraph(git, en);
 
-            expect(description.summary.text).toBe("4 commits and 2 branches; HEAD is on feature at C3.");
+            expect(description.summary.text).toBe("4 commits and 2 branches; HEAD is on feature at C4.");
             expect(lines(description).slice(0, 2)).toEqual([
-                "main points to C1.",
-                "feature points to C3, branches off main at C1 and has 2 commits of its own.",
+                "main points to C2.",
+                "feature points to C4, branches off main at C2 and has 2 commits of its own.",
             ]);
         });
 
@@ -193,7 +192,7 @@ describe("describeGraph", () => {
             commit("login.txt", "Add login form");
 
             expect(lines(describeGraph(git, en))[1]).toBe(
-                "feature points to C2, branches off main at C1 and has 1 commit of its own.",
+                "feature points to C3, branches off main at C2 and has 1 commit of its own.",
             );
         });
 
@@ -204,10 +203,10 @@ describe("describeGraph", () => {
             run("git switch main");
             commit("docs.txt", "Update docs");
 
-            // The graph numbers main's newer commit C2, before the feature commits (C3, C4).
+            // Commits are numbered by when they were made, so main's newer commit is C5.
             expect(lines(describeGraph(git, en)).slice(0, 2)).toEqual([
-                "main points to C2.",
-                "feature points to C4, branches off main at C1 and has 2 commits of its own.",
+                "main points to C5.",
+                "feature points to C4, branches off main at C2 and has 2 commits of its own.",
             ]);
         });
 
@@ -218,9 +217,9 @@ describe("describeGraph", () => {
             commit("ui.txt", "Polish the login button");
 
             expect(lines(describeGraph(git, en)).slice(0, 3)).toEqual([
-                "main points to C1.",
-                "feature points to C2, branches off main at C1 and has 1 commit of its own.",
-                "feature-ui points to C3, branches off feature at C2 and has 1 commit of its own.",
+                "main points to C2.",
+                "feature points to C3, branches off main at C2 and has 1 commit of its own.",
+                "feature-ui points to C4, branches off feature at C3 and has 1 commit of its own.",
             ]);
         });
 
@@ -229,7 +228,7 @@ describe("describeGraph", () => {
             commit("login.txt", "Add login form");
             run("git branch feature-copy");
 
-            expect(lines(describeGraph(git, en))[2]).toBe("feature-copy points to C2, the same commit as feature.");
+            expect(lines(describeGraph(git, en))[2]).toBe("feature-copy points to C3, the same commit as feature.");
         });
 
         it("says a branch main simply moved past is behind, not merged", () => {
@@ -238,7 +237,7 @@ describe("describeGraph", () => {
             commit("d.txt", "Move on again");
 
             // Nothing was merged: main grew past the branch, so "merged" would teach the wrong thing.
-            expect(lines(describeGraph(git, en))[1]).toBe("old-idea points to C1 and is 2 commits behind main.");
+            expect(lines(describeGraph(git, en))[1]).toBe("old-idea points to C2 and is 2 commits behind main.");
         });
 
         it("says behind, not merged, after a fast-forward when main moves on", () => {
@@ -248,7 +247,7 @@ describe("describeGraph", () => {
             run("git merge feature");
             commit("docs.txt", "Update docs");
 
-            expect(lines(describeGraph(git, en))[1]).toBe("feature points to C2 and is 1 commit behind main.");
+            expect(lines(describeGraph(git, en))[1]).toBe("feature points to C3 and is 1 commit behind main.");
         });
 
         it("tells two branches that diverged from each other without contradicting itself", () => {
@@ -261,13 +260,13 @@ describe("describeGraph", () => {
 
             const description = describeGraph(git, en);
 
-            // Both share C2 beyond main, then each went its own way. Git does not record which one
+            // Both share C3 beyond main, then each went its own way. Git does not record which one
             // was cut from which, so the one told first is told against main and the other against
-            // it: never each against the other. The graph numbers feature's newer commit C3.
+            // it: never each against the other. feature's newer commit is C5.
             expect(lines(description).slice(0, 3)).toEqual([
-                "main points to C1.",
-                "feature points to C3, branches off main at C1 and has 2 commits of its own.",
-                "feature-ui points to C4, branches off feature at C2 and has 1 commit of its own.",
+                "main points to C2.",
+                "feature points to C5, branches off main at C2 and has 2 commits of its own.",
+                "feature-ui points to C4, branches off feature at C3 and has 1 commit of its own.",
             ]);
             expectNoCycle(description);
         });
@@ -280,9 +279,9 @@ describe("describeGraph", () => {
 
             // alpha sorts first by name, but it was cut from zeta: zeta is told first, as its base.
             expect(lines(describeGraph(git, en)).slice(0, 3)).toEqual([
-                "main points to C1.",
-                "zeta points to C2, branches off main at C1 and has 1 commit of its own.",
-                "alpha points to C3, branches off zeta at C2 and has 1 commit of its own.",
+                "main points to C2.",
+                "zeta points to C3, branches off main at C2 and has 1 commit of its own.",
+                "alpha points to C4, branches off zeta at C3 and has 1 commit of its own.",
             ]);
         });
 
@@ -299,7 +298,7 @@ describe("describeGraph", () => {
             expect(lines(description)).toEqual(
                 expect.arrayContaining([
                     "feature points to C4 and is merged into develop.",
-                    "develop points to C5, branches off main at C1 and has 4 commits of its own.",
+                    "develop points to C6, branches off main at C2 and has 4 commits of its own.",
                 ]),
             );
             expectNoCycle(description);
@@ -312,8 +311,8 @@ describe("describeGraph", () => {
             run("git merge feature");
 
             expect(lines(describeGraph(git, en)).slice(0, 2)).toEqual([
-                "main points to C2.",
-                "feature points to C2, the same commit as main.",
+                "main points to C3.",
+                "feature points to C3, the same commit as main.",
             ]);
         });
 
@@ -321,10 +320,8 @@ describe("describeGraph", () => {
             run("git switch --orphan docs");
             commit("guide.txt", "Start the docs");
 
-            // Two roots: the graph happens to number the docs root C0 and main's commits C1, C2.
-            const labels = commitLabels(
-                buildCommitGraph(git.getAllCommits(), git.getBranchHeads(), git.getCurrentBranch()),
-            );
+            // Two roots, numbered by creation: main's commits first, the docs root last.
+            const labels = commitLabels(git.getAllCommits());
             const docsLabel = labels.get(git.resolveCommit("docs")!);
             expect(lines(describeGraph(git, en))).toContain(
                 `docs points to ${docsLabel} and shares no history with main.`,
@@ -366,16 +363,16 @@ describe("describeGraph", () => {
         it("says the merged branch is merged and names both parents of the merge commit", () => {
             const description = describeGraph(git, en);
 
-            expect(description.summary.text).toBe("4 commits and 2 branches; HEAD is on main at C3.");
+            expect(description.summary.text).toBe("4 commits and 2 branches; HEAD is on main at C4.");
             expect(lines(description).slice(0, 3)).toEqual([
-                "main points to C3.",
+                "main points to C4.",
                 "feature points to C2 and is merged into main.",
-                "C3 is a merge commit joining C1 and C2.",
+                "C4 is a merge commit joining C3 and C2.",
             ]);
         });
 
         it("lists the merge commit with its message in the commit list", () => {
-            expect(lines(describeGraph(git, en))).toContain(`C3 (HEAD): Merge branch 'feature' (${short("HEAD")}).`);
+            expect(lines(describeGraph(git, en))).toContain(`C4 (HEAD): Merge branch 'feature' (${short("HEAD")}).`);
         });
 
         it("caps a long run of merges and says how many more there are", () => {
@@ -403,20 +400,20 @@ describe("describeGraph", () => {
         });
 
         it("says HEAD is detached and at which commit", () => {
-            expect(describeGraph(git, en).summary.text).toBe("3 commits and 1 branch; HEAD is detached at C1.");
+            expect(describeGraph(git, en).summary.text).toBe("3 commits and 1 branch; HEAD is detached at C2.");
         });
 
         it("explains what detached means before the branches", () => {
             expect(lines(describeGraph(git, en)).slice(0, 2)).toEqual([
                 "Detached means HEAD points at a commit, not at a branch.",
-                "main points to C2.",
+                "main points to C3.",
             ]);
         });
 
         it("still says so when no branch is left at all", () => {
             run("git branch -D main");
 
-            expect(describeGraph(git, en).summary.text).toBe("2 commits and no branches; HEAD is detached at C1.");
+            expect(describeGraph(git, en).summary.text).toBe("2 commits and no branches; HEAD is detached at C2.");
         });
     });
 
@@ -433,7 +430,7 @@ describe("describeGraph", () => {
             run('git tag -a v0.9 -m "Beta" HEAD~1');
 
             const tagLines = lines(describeGraph(git, en)).filter(line => line.startsWith("Tag "));
-            expect(tagLines).toEqual(["Tag v1.0 marks C2.", "Tag v0.9 marks C1."]);
+            expect(tagLines).toEqual(["Tag v1.0 marks C3.", "Tag v0.9 marks C2."]);
         });
 
         it("caps a long tag list", () => {
@@ -454,14 +451,14 @@ describe("describeGraph", () => {
         });
 
         it("says origin/main is on the same commit right after a push", () => {
-            expect(lines(describeGraph(git, en))).toContain("origin/main points to C0, the same commit as main.");
+            expect(lines(describeGraph(git, en))).toContain("origin/main points to C1, the same commit as main.");
         });
 
         it("says main is ahead when there are commits to push", () => {
             commit("b.txt", "Local work");
 
             expect(lines(describeGraph(git, en))).toContain(
-                "origin/main points to C0; main is 1 commit ahead (not pushed yet).",
+                "origin/main points to C1; main is 1 commit ahead (not pushed yet).",
             );
         });
 
@@ -473,9 +470,9 @@ describe("describeGraph", () => {
             run("git fetch");
 
             const description = describeGraph(git, en);
-            expect(description.summary.text).toBe("3 commits and 1 branch; HEAD is on main at C0.");
+            expect(description.summary.text).toBe("3 commits and 1 branch; HEAD is on main at C1.");
             expect(lines(description)).toContain(
-                "origin/main points to C2; main is 2 commits behind (not pulled yet).",
+                "origin/main points to C3; main is 2 commits behind (not pulled yet).",
             );
         });
 
@@ -484,7 +481,7 @@ describe("describeGraph", () => {
             run("git fetch");
             commit("b.txt", "Local work");
 
-            // Local work is the newer commit, so the graph numbers it C1 and the fetched one C2.
+            // The fetched commit came first (C2); the local work is the newer C3.
             expect(lines(describeGraph(git, en))).toContain(
                 "origin/main points to C2; main is 1 commit ahead and 1 commit behind.",
             );
@@ -542,9 +539,9 @@ describe("describeGraph", () => {
             const description = describeGraph(git, en);
             const commitLines = lines(description).filter(line => /^C\d+( \(HEAD\))?: /.test(line));
 
-            expect(description.summary.text).toBe("20 commits and 1 branch; HEAD is on main at C19.");
+            expect(description.summary.text).toBe("20 commits and 1 branch; HEAD is on main at C20.");
             expect(commitLines).toHaveLength(8);
-            expect(commitLines[0]).toBe(`C19 (HEAD): Commit number 20 (${short("HEAD")}).`);
+            expect(commitLines[0]).toBe(`C20 (HEAD): Commit number 20 (${short("HEAD")}).`);
             expect(lines(description).at(-1)).toBe("And 12 older commits.");
         });
 
@@ -566,7 +563,7 @@ describe("describeGraph", () => {
             );
 
             expect(lines(describeGraph(git, en))[2]).toBe(
-                `C20 (HEAD): Refactor the whole authentication flow so that sessions… (${short("HEAD")}).`,
+                `C21 (HEAD): Refactor the whole authentication flow so that sessions… (${short("HEAD")}).`,
             );
         });
     });
@@ -583,26 +580,25 @@ describe("describeGraph", () => {
             commit("docs.txt", "Update docs");
         });
 
-        it("is newest first even where the graph numbers the commits in another order", () => {
+        it("is newest first, by when each commit was made", () => {
             const description = describeGraph(git, en);
             const log = lines(description).slice(lines(description).indexOf("Commits, newest first:") + 1);
 
-            // The graph numbers main's newest commit C2, below the older feature commits C3 and C4;
-            // the list keeps each commit's label but goes by when it was made, like `git log`.
+            // The labels are creation numbers, so the list reads C5 down to C1, like `git log`.
             expect(log).toEqual([
-                `C2 (HEAD): Update docs (${short("main")}).`,
+                `C5 (HEAD): Update docs (${short("main")}).`,
                 `C4: Style login form (${short("feature")}).`,
                 `C3: Add login form (${short("feature~1")}).`,
-                `C1: Add README (${short("main~1")}).`,
-                `C0: Initial commit (${short("main~2")}).`,
+                `C2: Add README (${short("main~1")}).`,
+                `C1: Initial commit (${short("main~2")}).`,
             ]);
         });
 
-        it("cuts the oldest commits, not the ones the graph happens to draw lowest", () => {
+        it("cuts the oldest commits and keeps the newest ones", () => {
             const description = describeGraph(git, en, { maxCommits: 2 });
             const log = description.lines.filter(line => line.kind === "commit").map(line => line.text);
             expect(log).toEqual([
-                `C2 (HEAD): Update docs (${short("main")}).`,
+                `C5 (HEAD): Update docs (${short("main")}).`,
                 `C4: Style login form (${short("feature")}).`,
                 "And 3 older commits.",
             ]);
@@ -613,7 +609,7 @@ describe("describeGraph", () => {
 
             const description = describeGraph(git, en);
             const row = description.lines.find(line => line.kind === "commit" && line.text.includes("(HEAD)"));
-            expect(row?.text).toBe(`C1 (HEAD): Add README (${short("HEAD")}).`);
+            expect(row?.text).toBe(`C2 (HEAD): Add README (${short("HEAD")}).`);
             expect(row?.parts).toContainEqual({ type: "head" });
             // Only one row carries HEAD.
             expect(description.lines.filter(line => line.text.includes("(HEAD)"))).toHaveLength(1);
@@ -630,17 +626,17 @@ describe("describeGraph", () => {
             // other way round as well, each branch was said to branch off the other.
             const english = describeGraph(git, en);
             expect(english.lines.filter(line => line.kind === "branch").map(line => line.text)).toEqual([
-                "main points to C0.",
-                "feature points to C2, branches off main at C0 and has 2 commits of its own.",
-                "hotfix points to C3, branches off feature at C1 and has 1 commit of its own.",
+                "main points to C1.",
+                "feature points to C4, branches off main at C1 and has 2 commits of its own.",
+                "hotfix points to C3, branches off feature at C2 and has 1 commit of its own.",
             ]);
             expectNoCycle(english);
 
             const german = describeGraph(git, de);
             expect(german.lines.filter(line => line.kind === "branch").map(line => line.text)).toEqual([
-                "main zeigt auf C0.",
-                "feature zeigt auf C2, zweigt bei C0 von main ab und hat 2 eigene Commits.",
-                "hotfix zeigt auf C3, zweigt bei C1 von feature ab und hat 1 eigenen Commit.",
+                "main zeigt auf C1.",
+                "feature zeigt auf C4, zweigt bei C1 von main ab und hat 2 eigene Commits.",
+                "hotfix zeigt auf C3, zweigt bei C2 von feature ab und hat 1 eigenen Commit.",
             ]);
             expectNoCycle(german);
         });
@@ -710,10 +706,10 @@ describe("describeGraph", () => {
 
             const description = describeGraph(git, de);
 
-            expect(description.summary.text).toBe("4 Commits und 2 Branches; HEAD steht auf feature bei C3.");
+            expect(description.summary.text).toBe("4 Commits und 2 Branches; HEAD steht auf feature bei C4.");
             expect(lines(description).slice(0, 3)).toEqual([
-                "main zeigt auf C1.",
-                "feature zeigt auf C3, zweigt bei C1 von main ab und hat 2 eigene Commits.",
+                "main zeigt auf C2.",
+                "feature zeigt auf C4, zweigt bei C2 von main ab und hat 2 eigene Commits.",
                 "Commits, neueste zuerst:",
             ]);
         });
@@ -740,13 +736,13 @@ describe("describeGraph", () => {
             run("git switch --detach HEAD~1");
 
             const description = describeGraph(git, de);
-            expect(description.summary.text).toBe("4 Commits und 2 Branches; HEAD ist losgelöst und steht auf C1.");
+            expect(description.summary.text).toBe("4 Commits und 2 Branches; HEAD ist losgelöst und steht auf C3.");
             expect(lines(description).slice(0, 5)).toEqual([
                 "Losgelöst heißt: HEAD zeigt direkt auf einen Commit statt auf einen Branch.",
-                "main zeigt auf C3.",
+                "main zeigt auf C4.",
                 "feature zeigt auf C2 und ist in main gemergt.",
-                "C3 ist ein Merge-Commit, der C1 und C2 zusammenführt.",
-                "Tag v1.0 markiert C3.",
+                "C4 ist ein Merge-Commit, der C3 und C2 zusammenführt.",
+                "Tag v1.0 markiert C4.",
             ]);
         });
 
@@ -761,7 +757,7 @@ describe("describeGraph", () => {
 
             expect(lines(describeGraph(git, de))).toEqual(
                 expect.arrayContaining([
-                    "origin/main zeigt auf C1; main liegt 1 Commit zurück (noch nicht gepullt).",
+                    "origin/main zeigt auf C2; main liegt 1 Commit zurück (noch nicht gepullt).",
                     "Noch nicht committet: 1 geänderte Datei.",
                 ]),
             );
@@ -774,11 +770,11 @@ describe("describeGraph", () => {
             commit("b.txt", "Move on");
 
             expect(lines(describeGraph(git, de))).toEqual([
-                "main zeigt auf C1.",
-                "old-idea zeigt auf C0 und liegt 1 Commit hinter main.",
+                "main zeigt auf C2.",
+                "old-idea zeigt auf C1 und liegt 1 Commit hinter main.",
                 "Commits, neueste zuerst:",
-                `C1 (HEAD): Move on (${short("HEAD")}).`,
-                `C0: Initial commit (${short("HEAD~1")}).`,
+                `C2 (HEAD): Move on (${short("HEAD")}).`,
+                `C1: Initial commit (${short("HEAD~1")}).`,
             ]);
         });
 
@@ -803,52 +799,5 @@ describe("branchRole", () => {
         expect(branchRole("develop")).toBe("feature");
         // "prefix" contains "fix" but is not a fix branch.
         expect(branchRole("prefixed")).toBe("feature");
-    });
-});
-
-describe("laneRoles", () => {
-    const rolesNow = () => {
-        const graph = buildCommitGraph(git.getAllCommits(), git.getBranchHeads(), git.getCurrentBranch());
-        const roles = laneRoles(graph);
-        return (revision: string) => roles.get(git.resolveCommit(revision)!);
-    };
-
-    it("colours a lane by its branch, not by its column, so HEAD on a feature branch stays cyan", () => {
-        run("git init");
-        commit("a.txt", "Initial commit");
-        commit("b.txt", "Second");
-        run("git switch -c feature");
-        commit("c.txt", "Feature work");
-        run("git switch main");
-        run("git switch -c hotfix/login");
-        commit("d.txt", "Fix login");
-        run("git switch feature");
-
-        const role = rolesNow();
-        // HEAD is on feature, so the layout puts feature in column 0, where main used to be.
-        expect(role("feature")).toBe("feature");
-        expect(role("hotfix/login")).toBe("fix");
-        expect(role("main")).toBe("main");
-        expect(role("main~1")).toBe("main");
-    });
-
-    it("keeps main's lane for a branch with no commits of its own, and calls a deleted branch's tip a feature", () => {
-        run("git init");
-        commit("a.txt", "Initial commit");
-        run("git switch -c topic");
-        commit("b.txt", "Topic work");
-        run("git switch main");
-        commit("c.txt", "Main work");
-        run('git merge topic -m "Merge topic"');
-        const topicTip = git.resolveCommit("topic")!;
-        run("git branch -d topic");
-        run("git switch -c fix/next");
-
-        const graph = buildCommitGraph(git.getAllCommits(), git.getBranchHeads(), git.getCurrentBranch());
-        const roles = laneRoles(graph);
-        expect(roles.get(git.resolveCommit("HEAD")!)).toBe("main");
-        expect(roles.get(git.resolveCommit("HEAD^1")!)).toBe("main");
-        expect(roles.get(topicTip)).toBe("feature");
-        expect(roles.size).toBe(graph.nodes.length);
     });
 });

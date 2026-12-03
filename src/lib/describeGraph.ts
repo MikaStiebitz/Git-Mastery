@@ -1,4 +1,6 @@
-import { buildCommitGraph, type CommitGraph } from "~/lib/buildCommitGraph";
+import { buildCommitGraph } from "~/lib/buildCommitGraph";
+import { commitLabel } from "~/lib/graph/explain";
+import { branchRole, type BranchRole } from "~/lib/graph/legend";
 import type { GitRepository } from "~/models/GitRepository";
 
 /**
@@ -14,7 +16,7 @@ import type { GitRepository } from "~/models/GitRepository";
  * handed to the graph itself as the target of its `aria-describedby`.
  *
  * Three promises the callers rely on:
- *  - every commit is named with the label the graph prints in its node (`C0` is the oldest), so
+ *  - every commit is named with the label the graph prints in its node (`C1` is the first commit), so
  *    the text and the picture can be compared side by side;
  *  - every line comes twice, as plain `text` and as `parts` that spell out exactly the same
  *    characters, so a view can draw branch pills without ever drifting from what is read aloud;
@@ -46,7 +48,7 @@ export type GraphSource = Pick<
  * A branch's role in the Git legend: grape `main`, coral fix, cyan feature. Named by role rather
  * than by colour so a view picks the colour and this module stays about Git.
  */
-export type BranchRole = "main" | "fix" | "feature";
+export type { BranchRole };
 
 /** One run of a line: plain text, or a Git object a view may draw as a pill or chip. */
 export type GraphTextPart =
@@ -116,55 +118,13 @@ const DEFAULT_MAX_TAGS = 5;
 /** A subject longer than this is cut at a word boundary: the full text is one `git log` away. */
 const MAX_MESSAGE_LENGTH = 60;
 
-// The same reading of branch names as the terminal's `git log --graph` (GitGraph.tsx), so a
-// branch has one colour everywhere: trunk names are `main`, fix-like names are fixes.
-const MAIN_BRANCH = /^(main|master|trunk)$/i;
-const FIX_BRANCH = /(^|[/_-])(fix|hotfix|bugfix|bug|patch|revert)/i;
-
-/** Which colour of the Git legend a branch wears. */
-export function branchRole(name: string): BranchRole {
-    if (MAIN_BRANCH.test(name)) return "main";
-    if (FIX_BRANCH.test(name)) return "fix";
-    return "feature";
-}
-
 /**
- * The role of the branch each commit's lane belongs to, so the picture wears the same legend as
- * the text: a lane is coloured by the branch at its tip, not by its column, which is only where
- * the layout happened to put it (column 0 is whatever HEAD is on).
- *
- * Walking newest to oldest, a commit a branch points at takes that branch's role (`main` wins when
- * several point at it: a branch with nothing of its own yet is still `main`'s line), and passes it
- * down its first parent while that parent stays in the same column. A commit no branch reaches
- * that way, such as the tip of a deleted, merged branch, is a second line of history: feature.
+ * The label the graph prints in each commit's node: `C{seq}`, from the creation order the repository
+ * gave the commit. The numbers never change while a commit exists, so after a reset or a rebase some
+ * are missing (C1, C2, C4), exactly as in the picture.
  */
-export function laneRoles(graph: CommitGraph): Map<string, BranchRole> {
-    const roles = new Map<string, BranchRole>();
-    const byId = new Map(graph.nodes.map(node => [node.id, node]));
-    for (const node of [...graph.nodes].sort((a, b) => a.row - b.row)) {
-        if (node.branches.length > 0) {
-            const tipRoles = node.branches.map(branchRole);
-            roles.set(node.id, tipRoles.includes("main") ? "main" : tipRoles[0]!);
-        } else if (!roles.has(node.id)) {
-            roles.set(node.id, "feature");
-        }
-        const firstParent = node.parents[0] ? byId.get(node.parents[0]) : undefined;
-        if (firstParent && firstParent.col === node.col && !roles.has(firstParent.id)) {
-            roles.set(firstParent.id, roles.get(node.id)!);
-        }
-    }
-    return roles;
-}
-
-/**
- * The label the graph prints in each commit's node: `C0` for the oldest, counting up in the
- * graph's own order. It mirrors `commitLabel` in LevelVisualizer, which numbers rows of the same
- * `buildCommitGraph` result bottom-up; if the graph ever labels commits differently, this is the
- * one place to change so the text keeps naming what the picture shows.
- */
-export function commitLabels(graph: CommitGraph): Map<string, string> {
-    const maxRow = graph.nodes.length - 1;
-    return new Map(graph.nodes.map(node => [node.id, `C${maxRow - node.row}`]));
+export function commitLabels(commits: Record<string, { seq: number }>): Map<string, string> {
+    return new Map(Object.entries(commits).map(([id, commit]) => [id, commitLabel(commit)]));
 }
 
 /** What a placeholder in a template is filled with. */
@@ -302,9 +262,9 @@ export function describeGraph(repo: GraphSource, t: Translate, options: Describe
         );
     }
 
-    // The same graph LevelVisualizer draws, so the labels below are the labels in its nodes.
+    // The labels below are the labels in the graph's nodes: `C{seq}`.
     const graph = buildCommitGraph(commits, heads, head.kind === "branch" ? head.name : "HEAD");
-    const labels = commitLabels(graph);
+    const labels = commitLabels(commits);
     const commitPart = (id: string): GraphTextPart => ({
         type: "commit",
         label: labels.get(id) ?? id.substring(0, 7),

@@ -60,14 +60,14 @@ const pushRejected: Record<string, string> = {
     "sim.pushRejected.f.aylinLost.explanation":
         "A force push replaces the branch on GitHub with your version, and every commit only GitHub had is simply dropped. Here those were Aylin's payment changes. Everyone who pulls now gets a main without them, and everyone who already had them is left with a history that no longer fits GitHub's. That's why teams ban force pushes on shared branches: integrate first (`git pull --rebase`), then push normally.",
     "sim.pushRejected.f.aylinLost.rescue":
-        "Nothing is lost for good: Aylin still has her two commits on her laptop. Tell her and the team right away, before anyone else pulls. Aylin then runs `git pull --rebase` and `git push`: her commits go back on top of the new main, without another force push.",
+        "Nothing is lost for good: Aylin still has her two commits on her laptop. Tell her and the team right away, before anyone else pulls. Aylin then runs `git fetch`, `git rebase origin/main` and `git push`: her commits go back on top of the new main, without another force push. Not `git pull --rebase`: it remembers that her commits were on GitHub, takes them as removed on purpose and drops them from her laptop too.",
     "sim.pushRejected.f.jonasLost.line1":
         "Wait. Jonas just wrote that he pushed a hotfix… and now it's gone from main?! 😱",
     "sim.pushRejected.f.jonasLost.line2": "That was the CORS fix for checkout. Checkout is broken again.",
     "sim.pushRejected.f.jonasLost.explanation":
         "A force push replaces `main` on GitHub with your version, no matter what's there. Jonas had pushed his hotfix seconds earlier, so it was simply dropped, and checkout broke again. That's why nobody force-pushes a shared branch: you can't see what arrived a second ago. A normal push would have been rejected and kept it safe: then you pull once more and push again.",
     "sim.pushRejected.f.jonasLost.rescue":
-        "Jonas still has his hotfix on his laptop, so it isn't gone for good. Tell him right away, before anyone pulls. He runs `git pull --rebase` and `git push`, and the fix is back on top of main, without another force push.",
+        "Jonas still has his hotfix on his laptop, so it isn't gone for good. Tell him right away, before anyone pulls. He runs `git fetch`, `git rebase origin/main` and `git push`, and the fix is back on top of main, without another force push. Not `git pull --rebase`: it remembers that the hotfix was on GitHub, takes it as removed on purpose and drops it from his laptop too.",
 
     "sim.pushRejected.outro1": "It's through! Rate limiting is live on main 🎉",
     "sim.pushRejected.outro2": "And everything from Aylin and Jonas is still there. Thanks, I'm off home 👋",

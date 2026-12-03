@@ -81,7 +81,7 @@ describe("GraphTextDescription", () => {
         const description = document.getElementById(GRAPH_TEXT_DESCRIPTION_ID);
         expect(description).toHaveAttribute("hidden");
         expect(description?.childNodes).toHaveLength(1);
-        expect(description).toHaveTextContent("1 commit and 1 branch; HEAD is on main at C0.");
+        expect(description).toHaveTextContent("1 commit and 1 branch; HEAD is on main at C1.");
     });
 
     it("expands the same description as a visible list and collapses it again", () => {
@@ -95,10 +95,10 @@ describe("GraphTextDescription", () => {
         expect(panel).toBeVisible();
         expect(screen.getByRole("region", { name: "Graph as text" })).toBe(panel);
         expect(screen.getAllByRole("listitem").map(item => item.textContent)).toEqual(
-            expect.arrayContaining(["main points to C0."]),
+            expect.arrayContaining(["main points to C1."]),
         );
         // The visible list and the plain text say the same thing.
-        expect(document.getElementById(GRAPH_TEXT_DESCRIPTION_ID)).toHaveTextContent("main points to C0.");
+        expect(document.getElementById(GRAPH_TEXT_DESCRIPTION_ID)).toHaveTextContent("main points to C1.");
 
         fireEvent.click(toggle);
         expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -132,18 +132,18 @@ describe("GraphTextDescription", () => {
     });
 
     it("gives the graph it holds a complete accessible description, open or closed", () => {
-        renderWithLanguage(<GraphTextDescription graph={<button type="button">C0</button>} />);
+        renderWithLanguage(<GraphTextDescription graph={<button type="button">C1</button>} />);
 
         // The box around the graph is a named group, described by the text: the host's graph
         // (LevelVisualizer) needs no wiring of its own.
         const graph = screen.getByRole("group", { name: "Git Graph" });
         expect(graph).toHaveAttribute("aria-describedby", GRAPH_TEXT_DESCRIPTION_ID);
-        expect(graph).toContainElement(screen.getByRole("button", { name: "C0" }));
+        expect(graph).toContainElement(screen.getByRole("button", { name: "C1" }));
         const expected = [
-            "1 commit and 1 branch; HEAD is on main at C0.",
-            "main points to C0.",
+            "1 commit and 1 branch; HEAD is on main at C1.",
+            "main points to C1.",
             "Commits, newest first:",
-            `C0 (HEAD): Initial commit (${git.resolveCommit("HEAD")!.substring(0, 7)}).`,
+            `C1 (HEAD): Initial commit (${git.resolveCommit("HEAD")!.substring(0, 7)}).`,
         ].join(" ");
 
         // Closed: a hidden element that aria-describedby names directly still describes.
@@ -161,7 +161,7 @@ describe("GraphTextDescription", () => {
         expect(screen.queryByRole("group")).toBeNull();
         fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
         expect(screen.getByRole("region", { name: "Graph as text" })).toHaveTextContent(
-            "1 commit and 1 branch; HEAD is on main at C0.",
+            "1 commit and 1 branch; HEAD is on main at C1.",
         );
     });
 
@@ -187,7 +187,7 @@ describe("GraphTextDescription", () => {
             />,
         );
         const description = document.getElementById("exam-graph-text")!;
-        expect(description).toHaveTextContent("2 commits and 1 branch; HEAD is on main at C1.");
+        expect(description).toHaveTextContent("2 commits and 1 branch; HEAD is on main at C2.");
         expect(description).toHaveTextContent("Second exam commit");
         expect(description).not.toHaveTextContent("Initial commit");
 
@@ -202,7 +202,7 @@ describe("GraphTextDescription", () => {
                 />
             </LanguageProvider>,
         );
-        expect(description).toHaveTextContent("HEAD is on fix/typo at C1.");
+        expect(description).toHaveTextContent("HEAD is on fix/typo at C2.");
         expect(screen.getByRole("button", { name: "Graph as text" })).toHaveAttribute(
             "aria-controls",
             "exam-graph-text-panel",
@@ -212,7 +212,7 @@ describe("GraphTextDescription", () => {
     it("updates after a command ran", () => {
         const { rerender } = renderWithLanguage(<GraphTextDescription graph={<div />} />);
         const description = document.getElementById(GRAPH_TEXT_DESCRIPTION_ID)!;
-        expect(description).toHaveTextContent("1 commit and 1 branch; HEAD is on main at C0.");
+        expect(description).toHaveTextContent("1 commit and 1 branch; HEAD is on main at C1.");
 
         run("git switch -c feature");
         commit("login.txt", "Add login form");
@@ -222,14 +222,14 @@ describe("GraphTextDescription", () => {
             </LanguageProvider>,
         );
 
-        expect(description).toHaveTextContent("2 commits and 2 branches; HEAD is on feature at C1.");
+        expect(description).toHaveTextContent("2 commits and 2 branches; HEAD is on feature at C2.");
         expect(description).toHaveTextContent(
-            "feature points to C1, branches off main at C0 and has 1 commit of its own.",
+            "feature points to C2, branches off main at C1 and has 1 commit of its own.",
         );
         // The visible list follows too.
         fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
         expect(screen.getByRole("region", { name: "Graph as text" })).toHaveTextContent(
-            "2 commits and 2 branches; HEAD is on feature at C1.",
+            "2 commits and 2 branches; HEAD is on feature at C2.",
         );
     });
 
@@ -320,7 +320,7 @@ describe("GraphTextDescription", () => {
         // HEAD's commit is marked in the log for the eye, and its sentence says the same.
         const headBadge = screen.getAllByText("HEAD").find(el => el.closest("[aria-hidden=true]"));
         expect(headBadge).toBeDefined();
-        const sentence = `C0 (HEAD): Initial commit (${git.resolveCommit("HEAD")!.substring(0, 7)}).`;
+        const sentence = `C1 (HEAD): Initial commit (${git.resolveCommit("HEAD")!.substring(0, 7)}).`;
         expect(screen.getByText(sentence)).toHaveClass("sr-only");
     });
 
@@ -356,7 +356,7 @@ describe("GraphTextDescription", () => {
 
         expect(screen.getByRole("button", { name: "Graph als Text" })).toBeInTheDocument();
         expect(document.getElementById(GRAPH_TEXT_DESCRIPTION_ID)).toHaveTextContent(
-            "1 Commit und 1 Branch; HEAD steht auf main bei C0.",
+            "1 Commit und 1 Branch; HEAD steht auf main bei C1.",
         );
     });
 
