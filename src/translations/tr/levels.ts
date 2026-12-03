@@ -182,7 +182,7 @@ const levels = {
     "intro.level1.objective1": "Yeni bir repository başlat",
     "intro.level1.hint1": "`git init` komutunu kullan",
     "intro.level1.hint2":
-        "Bu komut gizli bir .git klasörü oluşturur — o klasör repository'nin *kendisidir*; Git her sürümü orada saklar",
+        "Bu komut gizli bir .git klasörü oluşturur — o klasör repository'nin kendisidir; Git her sürümü orada saklar",
     "intro.level1.requirement1.description": "Bir Git repository'si başlat",
     "intro.level1.requirement1.success": "Aferin! Bir Git repository'si oluşturdun.",
     "intro.level1.story.title": "Takıma Hoş Geldin",

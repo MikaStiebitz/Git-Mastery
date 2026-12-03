@@ -391,7 +391,7 @@ export function CertificatesSection() {
     return (
         <section
             id="certificates"
-            className="container mx-auto scroll-mt-24 px-4 pb-20"
+            className="scroll-mt-header container mx-auto px-4 pb-20"
             aria-labelledby="certificates-heading">
             <div className="mx-auto max-w-5xl">
                 <h2 id="certificates-heading" className="font-display text-gm-ink text-2xl sm:text-3xl">

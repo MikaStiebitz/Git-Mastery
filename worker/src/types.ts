@@ -24,6 +24,13 @@ export interface Env {
     RL_REGISTER_IP?: RateLimit;
     RL_SYNC_USER?: RateLimit;
     RL_LEADERBOARD_IP?: RateLimit;
+    RL_TELEMETRY_IP?: RateLimit;
+    /**
+     * The anonymous level funnel (`POST /v1/telemetry`), an Analytics Engine dataset rather than D1
+     * so it never spends the account database's daily write quota. Optional: without it the
+     * endpoint accepts and discards, and the game cannot tell the difference.
+     */
+    LEVEL_FUNNEL?: AnalyticsEngineDataset;
     /** Joining a class, per account. */
     RL_CLASS_JOIN?: RateLimit;
     /** Previewing a join code, per IP: high enough for a whole class behind one school address. */
@@ -119,6 +126,12 @@ export interface LedgerRow {
     subject: string;
     scoreDelta: number;
     coinsDelta: number;
+    /**
+     * The coin multiplier in effect at `occurredAt`: Double XP or a seasonal event, whichever is
+     * larger. It is what `coinsDelta` was priced at for a level, minigame or egg; on a purchase it is
+     * a record only, because prices are never multiplied. Score can be priced lower — an event
+     * doubles coins only — and needs no separate column because `scoreDelta` is stored as paid.
+     */
     multiplier: 1 | 2;
     occurredAt: string;
     imported: boolean;

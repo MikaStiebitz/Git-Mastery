@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "Oyna",
     "minigame.completed": "Tamamlandı",
     "minigame.playAgain": "Tekrar Oyna",
+    "minigame.rewardClaimed": "Ödül alındı",
     "minigame.close": "Kapat",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "Tam değil — sıralamayı kontrol edip tekrar dene.",
     "minigame.finalScore": "Final Skoru",
     "minigame.claimReward": "Ödülü Al",
+    "minigame.claimCoins": "+{coins} coin al",
+    "minigame.done": "Tamam",
 
     // Arcade
     "nav.arcade": "Arcade",
@@ -305,7 +308,7 @@ const common = {
     "achievement.star-collector.name": "Yıldız Koleksiyoncusu",
     "achievement.star-collector.desc": "75 yıldız topla.",
     "achievement.arcade-regular.name": "Salon Müdavimi",
-    "achievement.arcade-regular.desc": "Salondaki her mini oyunu yen.",
+    "achievement.arcade-regular.desc": "Salondaki dört farklı mini oyunu yen.",
     "achievement.maintainer.name": "Maintainer",
     "achievement.maintainer.desc": "Maintainer rütbesine ulaş.",
     "achievement.git-legend.name": "Git Efsanesi",

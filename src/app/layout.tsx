@@ -2,7 +2,7 @@ import "~/styles/globals.css";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import { Bungee } from "next/font/google";
-import { type Metadata } from "next";
+import { type Metadata, type Viewport } from "next";
 import Script from "next/script";
 import { GameProvider } from "~/contexts/GameContext";
 import { LanguageProvider } from "~/contexts/LanguageContext";
@@ -12,6 +12,9 @@ import { ShopProvider } from "~/components/Shop";
 import { AuthProvider } from "~/contexts/AuthContext";
 import { AccountProvider } from "~/components/account/AccountDialog";
 import { ReflogDialog } from "~/components/ReflogDialog";
+import { PwaRoot } from "~/components/pwa/PwaRoot";
+import { APP_BACKGROUND } from "~/lib/pwa/webManifest";
+import { OFFLINE_FLAG_SCRIPT } from "~/lib/pwa/offlineFlag";
 import { env } from "~/env";
 import { getPageUrl, getSiteUrl } from "~/lib/site";
 
@@ -76,12 +79,30 @@ export const metadata: Metadata = {
         // iOS ignores SVG here, so this has to stay a raster asset.
         { rel: "apple-touch-icon", url: "/apple-touch-icon.png", sizes: "180x180" },
     ],
+    // The label under the Home Screen icon on iPhone and iPad; without it iOS truncates the page title.
+    appleWebApp: {
+        title: "GitMastery",
+        statusBarStyle: "black",
+    },
+};
+
+// The browser chrome (Android's address bar, the installed app's title bar) in gm-void, like the page.
+export const viewport: Viewport = {
+    themeColor: APP_BACKGROUND,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
-        <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${bungee.variable}`}>
+        // suppressHydrationWarning: the inline script below may add data-offline to <html> before React
+        // hydrates it. It only silences this element's own attributes, nothing further down.
+        <html
+            lang="en"
+            className={`${GeistSans.variable} ${GeistMono.variable} ${bungee.variable}`}
+            suppressHydrationWarning>
             <body className="dark overflow-x-hidden">
+                {/* First in <body>, so <html data-offline> is set before anything is painted and the
+                    offline strip is laid out from the start (src/lib/pwa/offlineFlag.ts). */}
+                <script dangerouslySetInnerHTML={{ __html: OFFLINE_FLAG_SCRIPT }} />
                 {cloudflareAnalyticsToken ? (
                     <Script
                         defer
@@ -104,6 +125,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                                 </ShopProvider>
                             </SponsorProvider>
                             <ReflogDialog />
+                            <PwaRoot />
                         </TerminalThemeWrapper>
                     </GameProvider>
                 </LanguageProvider>

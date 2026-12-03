@@ -3,20 +3,11 @@
  * for Docker builds.
  */
 await import("./src/env.js");
+const { resolveBasePath } = await import("./src/config/basePath.js");
 
-const isGitHubActions = process.env.GITHUB_ACTIONS === "true";
-const repositoryName = process.env.GITHUB_REPOSITORY?.split("/")[1] ?? "";
-const siteUrl = process.env.SITE_URL ?? "";
-const siteHost =
-    siteUrl
-        .replace(/^https?:\/\//, "")
-        .split("/")[0]
-        ?.toLowerCase() ?? "";
-const siteUsesGithubPagesDomain = siteHost.endsWith("github.io");
-const hasCustomDomain =
-    Boolean(process.env.GITHUB_PAGES_CUSTOM_DOMAIN) || Boolean(siteHost && !siteUsesGithubPagesDomain);
-const useRepoBasePath = isGitHubActions && repositoryName && !hasCustomDomain;
-const basePath = useRepoBasePath ? `/${repositoryName}` : "";
+// GitHub project pages are served from /<repo-name>/, a custom domain from the root. The rule is
+// shared with the service-worker build (scripts/build-service-worker.mjs), so it lives in one module.
+const basePath = resolveBasePath(process.env);
 
 /** @type {import("next").NextConfig} */
 const config = {
@@ -26,6 +17,12 @@ const config = {
     // GitHub project pages are served from /<repo-name>/
     basePath,
     assetPrefix: basePath || undefined,
+
+    // The client registers the service worker and the manifest names its start URL and scope; both
+    // have to carry the same prefix as every other URL of the build.
+    env: {
+        NEXT_PUBLIC_BASE_PATH: basePath,
+    },
 
     // Exported pages work best with folder-style routes
     trailingSlash: true,

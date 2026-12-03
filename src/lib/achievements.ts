@@ -59,6 +59,16 @@ export function totalLevelCount(): number {
 const PERFECTIONIST_TARGET = 20;
 const STAR_COLLECTOR_TARGET = 75;
 
+/**
+ * Mini games "arcade-regular" asks for: the four the arcade had when the badge shipped as "beat
+ * every mini game". Achievements are derived from the save on every render, never stored, so
+ * there is nothing to grandfather: raising the bar to "every game" whenever a game is added would
+ * silently take the badge from everyone who earned it. A fixed four keeps every badge already
+ * earned and still asks a newcomer to play most of the arcade. Capped by the arcade's size so it
+ * stays reachable. The Worker mirrors it, and the achievements parity test holds the two together.
+ */
+export const ARCADE_REGULAR_TARGET = 4;
+
 function entry(id: AchievementId, current: number, target: number, options: { secret?: boolean } = {}): Achievement {
     const capped = Math.max(0, Math.min(current, target));
     return { id, secret: options.secret ?? false, current: capped, target, unlocked: capped >= target };
@@ -118,7 +128,11 @@ export function getAchievements(progress: UserProgress, context: AchievementCont
         entry("perfectionist", threeStarLevels, PERFECTIONIST_TARGET),
         entry("flawless-stage", flawlessStages, 1),
         entry("star-collector", totalStars(completed, stars), STAR_COLLECTOR_TARGET),
-        entry("arcade-regular", progress.completedMinigames.length, Math.max(1, context.minigameTotal)),
+        entry(
+            "arcade-regular",
+            progress.completedMinigames.length,
+            Math.max(1, Math.min(ARCADE_REGULAR_TARGET, context.minigameTotal)),
+        ),
         entry("maintainer", rank.index, maintainerIndex),
         entry("git-legend", progress.purchasedItems.includes("git-legend") ? 1 : 0, 1),
         entry("git-gud", progress.gitGudActivated ? 1 : 0, 1, { secret: true }),

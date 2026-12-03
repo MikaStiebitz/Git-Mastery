@@ -4,9 +4,13 @@ import { allStages } from "~/levels";
 import { difficulties } from "~/config/difficulties";
 import { MINIGAMES } from "~/components/minigames/registry";
 import { RANKS } from "~/lib/ranks";
-import { getAchievements } from "~/lib/achievements";
+import { ARCADE_REGULAR_TARGET, getAchievements } from "~/lib/achievements";
 import type { UserProgress } from "~/types";
-import { ACHIEVEMENT_IDS, unlockedAchievements } from "../../../worker/src/achievements";
+import {
+    ACHIEVEMENT_IDS,
+    ARCADE_REGULAR_TARGET as WORKER_ARCADE_REGULAR_TARGET,
+    unlockedAchievements,
+} from "../../../worker/src/achievements";
 import { DIFFICULTY_STAGES, MAINTAINER_MIN_SCORE, MINIGAME_SCORE_CEILING } from "../../../worker/src/catalog";
 
 /**
@@ -164,5 +168,29 @@ describe("the Worker's catalog of courses, ranks and arcade matches the game", (
 
     it("has a score ceiling for exactly the minigames the arcade has", () => {
         expect(Object.keys(MINIGAME_SCORE_CEILING).sort()).toEqual(MINIGAMES.map(game => game.id).sort());
+    });
+
+    it("asks for the same number of mini games for arcade-regular, and never more than exist", () => {
+        expect(WORKER_ARCADE_REGULAR_TARGET).toBe(ARCADE_REGULAR_TARGET);
+        expect(ARCADE_REGULAR_TARGET).toBeLessThanOrEqual(MINIGAMES.length);
+    });
+
+    it("keeps arcade-regular, on both sides, for a player who beat the four games it shipped with", () => {
+        const originalFour = ["branch-master", "graph-puzzle", "commit-champion", "merge-master"];
+        expect(originalFour.every(id => MINIGAMES.some(game => game.id === id))).toBe(true);
+
+        const save: Save = {
+            levels: new Set(),
+            stars: {},
+            minigamesCleared: originalFour.length,
+            purchases: new Set(),
+            eggFound: false,
+            score: 0,
+        };
+        const client = { ...toClient(save), completedMinigames: originalFour };
+        expect(unlockedAchievements(save)).toContain("arcade-regular");
+        expect(
+            getAchievements(client, { minigameTotal: MINIGAMES.length }).find(a => a.id === "arcade-regular")?.unlocked,
+        ).toBe(true);
     });
 });

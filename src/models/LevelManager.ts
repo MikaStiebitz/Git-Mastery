@@ -132,6 +132,10 @@ export class LevelManager {
 
     private resetLevelState(level: LevelType): void {
         level.completedRequirements = [];
+        // Levels that group requirements by objectiveId check their list off here instead, so it
+        // has to start empty too, or a reset level shows (and reports) objectives the fresh
+        // repository has not done.
+        level.completedObjectives = [];
     }
 
     // Set up the file structure based on configuration

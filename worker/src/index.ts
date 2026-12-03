@@ -35,6 +35,7 @@ import { checkUsername } from "./moderation/username";
 import { getSnapshot, listedAccountIds, presentSnapshot, rankOf, sanitizeBests } from "./leaderboard";
 import { clearFailures, leaderboardGate, loginGate, recordFailure, registerGate, syncGate } from "./ratelimit";
 import { isKnownLevel } from "./catalog";
+import { handleTelemetry } from "./telemetry";
 import { validateSyncRequest } from "./validate";
 import { handleClassPreview, handleSetRole, isRole, routeClasses } from "./classes";
 import type { Env, Role, SyncResponse } from "./types";
@@ -406,6 +407,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     if (path === "/v1/leaderboard" && method === "GET") return handleLeaderboard(request, env);
 
+    // Anonymous and secret-free: answered even by a Worker that was deployed without its pepper.
+    if (path === "/v1/telemetry" && method === "POST") return handleTelemetry(request, env);
     // Public, like the leaderboard: the invite page shows what a code leads to before the visitor
     // has an account. It reads one class by its code and never needs the pepper.
     if (path === "/v1/classes/preview" && method === "GET") return handleClassPreview(request, env, url);

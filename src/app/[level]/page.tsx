@@ -35,6 +35,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { StoryDialog } from "~/components/StoryDialog";
 import { GitMascot } from "~/components/GitMascot";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
 import { snapshotSignature } from "~/lib/graph/snapshot";
 import { VisualBoard } from "~/components/visual/VisualBoard";
 import { CommandLog } from "~/components/visual/CommandLog";
@@ -45,6 +46,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { RotateCcw } from "lucide-react";
 import { getDifficultyConfigForStage } from "~/config/difficulties";
 import { getDifficultyForStage, getDifficultyScore } from "~/lib/courseProgress";
+import { useLevelTelemetry } from "~/hooks/useLevelTelemetry";
 import { ClassBanner } from "~/components/classroom/ClassBanner";
 import { useClassGraphPolicy } from "~/hooks/useClassGraphPolicy";
 import { ShareLevelButton } from "~/components/share/ShareButtons";
@@ -115,6 +117,19 @@ function LevelPageContent() {
     const graphPolicy = useClassGraphPolicy();
     const isVisualMode = prefersVisualMode && graphPolicy.interactive;
     const activePanel = graphPolicy.visible ? selectedPanel : "challenge";
+    // Anonymous level funnel: where players give up and where they need the hints. A no-op unless
+    // the build has the account Worker and the browser does not ask not to be tracked.
+    const { noteReset } = useLevelTelemetry({ ready: urlParamsProcessed, hintsOpen: showHints });
+
+    // The reset dialog opens from the terminal's (or the board's) own reset button, which Radix never
+    // sees as its trigger, so on closing it would drop focus on <body> and send a keyboard player to
+    // the top of the page. Remember what had focus and hand it back.
+    const resetReturnFocus = useRef<HTMLElement | null>(null);
+    const openResetDialog = useCallback(() => {
+        const active = document.activeElement;
+        resetReturnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        setShowResetModal(true);
+    }, []);
     // The graph is on screen on its tab, and always on the visual board. A change it has not shown
     // yet puts a dot on the graph tab, so the player knows there is something to watch there.
     const graphShown = isVisualMode || activePanel === "side";
@@ -794,9 +809,19 @@ function LevelPageContent() {
                                                 className="min-h-[320px] flex-1"
                                             />
                                         ) : (
-                                            <LevelVisualizer
-                                                className="min-h-[320px]"
-                                                interactive={graphPolicy.interactive}
+                                            // The graph and its text twin. From lg the card has a
+                                            // fixed height, so the open text takes the graph's place
+                                            // there instead of squeezing both; below lg the card
+                                            // grows and the text follows the graph.
+                                            <GraphTextDescription
+                                                className="min-h-0 flex-1"
+                                                swapFrom="lg"
+                                                graph={
+                                                    <LevelVisualizer
+                                                        className="min-h-[320px] lg:min-h-0"
+                                                        interactive={graphPolicy.interactive}
+                                                    />
+                                                }
                                             />
                                         )}
                                     </ClientOnly>
@@ -811,13 +836,13 @@ function LevelPageContent() {
                     ) : isVisualMode ? (
                         <VisualBoard
                             className="order-2 lg:order-1 lg:h-[760px]"
-                            onResetClick={() => setShowResetModal(true)}
+                            onResetClick={openResetDialog}
                             onNextLevel={handleNextLevelWithStory}
                         />
                     ) : (
                         <Terminal
                             className="order-2 h-[450px] min-w-0 sm:h-[500px] lg:order-1 lg:h-[580px]"
-                            onResetClick={() => setShowResetModal(true)}
+                            onResetClick={openResetDialog}
                         />
                     )}
                 </div>
@@ -846,7 +871,14 @@ function LevelPageContent() {
 
             {/* Reset Modal */}
             <Dialog open={showResetModal} onOpenChange={setShowResetModal}>
-                <DialogContent>
+                <DialogContent
+                    onCloseAutoFocus={event => {
+                        const target = resetReturnFocus.current;
+                        resetReturnFocus.current = null;
+                        if (!target?.isConnected) return;
+                        event.preventDefault();
+                        target.focus();
+                    }}>
                     <DialogHeader>
                         <DialogTitle>{t("level.resetOptions")}</DialogTitle>
                         <DialogDescription>{t("level.resetDescription")}</DialogDescription>
@@ -856,6 +888,7 @@ function LevelPageContent() {
                             variant="outline"
                             className="w-full"
                             onClick={() => {
+                                noteReset();
                                 resetCurrentLevel();
                                 setShowResetModal(false);
                             }}>

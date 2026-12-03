@@ -95,10 +95,12 @@ export function ProgressBar({
                     {milestones.map(milestone => (
                         <div
                             key={milestone.at}
-                            className={`absolute -translate-x-1/2 ${
-                                percentage >= milestone.at ? "text-gm-lime" : "text-gm-ink-dim"
-                            }`}
-                            style={{ insetInlineStart: `${milestone.at}%` }}>
+                            // Centred under its marker, except the last: centred on the bar's very end,
+                            // half of "100%" hung past the page edge and scrolled a phone sideways.
+                            className={`absolute ${
+                                milestone.at === 100 ? "end-0" : "-translate-x-1/2 rtl:translate-x-1/2"
+                            } ${percentage >= milestone.at ? "text-gm-lime" : "text-gm-ink-dim"}`}
+                            style={milestone.at === 100 ? undefined : { insetInlineStart: `${milestone.at}%` }}>
                             {milestone.at}%
                         </div>
                     ))}

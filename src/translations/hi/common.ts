@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "खेलें",
     "minigame.completed": "पूर्ण",
     "minigame.playAgain": "फिर से खेलें",
+    "minigame.rewardClaimed": "इनाम मिल गया",
     "minigame.close": "बंद करें",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "लगभग — क्रम जांचें और फिर से प्रयास करें।",
     "minigame.finalScore": "अंतिम स्कोर",
     "minigame.claimReward": "इनाम पाएं",
+    "minigame.claimCoins": "+{coins} सिक्के पाएं",
+    "minigame.done": "हो गया",
 
     // Arcade
     "nav.arcade": "आर्केड",
@@ -298,7 +301,7 @@ const common = {
     "achievement.star-collector.name": "सितारा संग्राहक",
     "achievement.star-collector.desc": "75 सितारे जमा करें।",
     "achievement.arcade-regular.name": "आर्केड नियमित",
-    "achievement.arcade-regular.desc": "आर्केड का हर मिनी गेम जीतें।",
+    "achievement.arcade-regular.desc": "आर्केड के चार अलग-अलग मिनी गेम जीतें।",
     "achievement.maintainer.name": "मेंटेनर",
     "achievement.maintainer.desc": "मेंटेनर रैंक तक पहुँचें।",
     "achievement.git-legend.name": "गिट लेजेंड",

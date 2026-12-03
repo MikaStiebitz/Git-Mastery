@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
 
-interface TerminalTheme {
+export interface TerminalTheme {
     id: string;
     name: string;
     /**
@@ -105,7 +105,71 @@ const TERMINAL_THEMES: TerminalTheme[] = [
         },
         locked: true,
     },
+    // The limited themes. Same rule as above — the identity lives in the frame and the accents,
+    // never in a body text you cannot read for twenty minutes — and every role is its own colour.
+    // Each one is measured against its own background: body text 14.8–15.9:1, the dimmest role
+    // (an error line) 6.5:1, all above AA. They are sold only while their seasonal event runs —
+    // SEASONAL_EVENTS in src/lib/seasonalEvents.ts says which event sells which — and owning one is
+    // still the only thing that unlocks it, so once bought it behaves like any other theme, all year.
+    {
+        id: "frost-terminal",
+        name: "Frost",
+        frameClass: "gm-term-frost",
+        colors: {
+            // Glacier night with snow-white text. Ice cyan for the prompt and aurora colours for
+            // the rest, so it reads as cold without collapsing into Dark Blue's single sky blue.
+            background: "#0a1824",
+            text: "#dcecf5",
+            accent: "#c3b5ff",
+            border: "#2c5672",
+            prompt: "#9fe3ff",
+            success: "#7ff0c6",
+            error: "#ff8fa3",
+            warning: "#ffd88f",
+        },
+        locked: true,
+    },
+    {
+        id: "confetti-terminal",
+        name: "Confetti",
+        frameClass: "gm-term-confetti",
+        colors: {
+            // Birthday cake: vanilla frosting on dark chocolate, sprinkles for every role.
+            background: "#1f1218",
+            text: "#fbeee4",
+            accent: "#7ddfe0",
+            border: "#5a2f45",
+            prompt: "#ff8cc6",
+            success: "#c3f07a",
+            error: "#ff6b5b",
+            warning: "#ffd25e",
+        },
+        locked: true,
+    },
+    {
+        id: "lantern-terminal",
+        name: "Lantern",
+        frameClass: "gm-term-lantern",
+        colors: {
+            // A carved pumpkin at night: candle-lit text on aubergine, pumpkin orange for the prompt.
+            // Kept clear of Golden Luxury's amber-on-brown by the violet night behind it.
+            background: "#150c16",
+            text: "#f4e6dc",
+            accent: "#c9a2ff",
+            border: "#4d2a3f",
+            prompt: "#ff9b3d",
+            success: "#a6e36e",
+            error: "#ff5f6e",
+            warning: "#ffd166",
+        },
+        locked: true,
+    },
 ];
+
+/** A theme by id, for previews of a theme the player may not own yet (the shop, the event banner). */
+export function getTerminalTheme(id: string): TerminalTheme | undefined {
+    return TERMINAL_THEMES.find(theme => theme.id === id);
+}
 
 interface TerminalThemeContextType {
     currentTheme: TerminalTheme;

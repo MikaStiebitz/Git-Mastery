@@ -33,13 +33,16 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
  * One modal shape for the whole app: a raised night panel with the system's 2px border,
  * capped at the viewport height so long dialogs (shop, mini games) scroll inside
  * themselves instead of escaping the screen on a phone.
+ *
+ * `closeLabel` names the X button for screen readers; pass it translated.
  */
 const DialogContent = React.forwardRef<
     React.ElementRef<typeof DialogPrimitive.Content>,
     React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
         showClose?: boolean;
+        closeLabel?: string;
     }
->(({ className, children, showClose = true, ...props }, ref) => (
+>(({ className, children, showClose = true, closeLabel = "Close", ...props }, ref) => (
     <DialogPortal>
         <DialogOverlay />
         <DialogPrimitive.Content
@@ -53,7 +56,7 @@ const DialogContent = React.forwardRef<
             {showClose && (
                 <DialogPrimitive.Close
                     className="border-gm-line bg-gm-void text-gm-ink-soft hover:border-gm-coral hover:text-gm-coral focus-visible:outline-gm-cyan absolute end-4 top-4 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-[0.7rem] border-2 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:pointer-events-none"
-                    aria-label="Close">
+                    aria-label={closeLabel}>
                     <X className="h-4 w-4" aria-hidden="true" />
                 </DialogPrimitive.Close>
             )}

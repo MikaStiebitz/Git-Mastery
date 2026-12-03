@@ -185,7 +185,7 @@ const levels = {
     "intro.level1.objective1": "Initialisiere ein neues Repository",
     "intro.level1.hint1": "Verwende den Befehl `git init`",
     "intro.level1.hint2":
-        "Das erzeugt einen versteckten .git-Ordner — dieser Ordner *ist* das Repository, dort liegt jede Version",
+        "Das erzeugt einen versteckten .git-Ordner — dieser Ordner ist das Repository, dort liegt jede Version",
     "intro.level1.requirement1.description": "Initialisiere ein Git-Repository",
     "intro.level1.requirement1.success": "Gut gemacht! Du hast ein Git-Repository erstellt.",
     "intro.level1.story.title": "Willkommen im Team",

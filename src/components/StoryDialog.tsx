@@ -60,7 +60,9 @@ export function StoryDialog({
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-3xl">
+            {/* The story is the dialog's whole body, so there is no separate description to point
+                at; saying so explicitly keeps Radix from warning about a missing one. */}
+            <DialogContent className="sm:max-w-3xl" aria-describedby={undefined} closeLabel={t("minigame.close")}>
                 <DialogHeader>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <DialogTitle className="flex min-w-0 items-center gap-2 text-lg sm:text-xl">

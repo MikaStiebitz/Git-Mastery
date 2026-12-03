@@ -182,7 +182,7 @@ const levels = {
     "intro.level1.objective1": "یک مخزن جدید مقداردهی اولیه کنید",
     "intro.level1.hint1": "از دستور `git init` استفاده کنید",
     "intro.level1.hint2":
-        "این کار یک پوشه مخفی .git می‌سازد — همان پوشه *خودِ* مخزن است؛ جایی که Git هر نسخه را نگه می‌دارد",
+        "این کار یک پوشه مخفی .git می‌سازد — همان پوشه خودِ مخزن است؛ جایی که Git هر نسخه را نگه می‌دارد",
     "intro.level1.requirement1.description": "یک مخزن Git مقداردهی اولیه کنید",
     "intro.level1.requirement1.success": "آفرین! شما یک مخزن Git ایجاد کردید.",
     "intro.level1.story.title": "به تیم خوش آمدید",

@@ -306,7 +306,7 @@ export function RescueDetail({ slug }: { slug: string }) {
                         </section>
                     </div>
 
-                    <aside className="flex min-w-0 flex-col gap-10 lg:sticky lg:top-24">
+                    <aside className="lg:top-header-gap flex min-w-0 flex-col gap-10 lg:sticky">
                         <PracticeCard situation={situation} />
                         <Related slugs={situation.related} />
                     </aside>

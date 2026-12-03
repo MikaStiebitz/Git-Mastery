@@ -16,6 +16,7 @@ import { useGameContext } from "~/contexts/GameContext";
 import { MinigameGrid } from "~/components/minigames/MinigameGrid";
 import { MinigameResult } from "~/components/minigames/MinigameResult";
 import { useMinigameSession } from "~/components/minigames/useMinigameSession";
+import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 
 interface MinigamesProps {
     isOpen: boolean;
@@ -25,6 +26,7 @@ interface MinigamesProps {
 export function Minigames({ isOpen, onClose }: MinigamesProps) {
     const { t } = useLanguage();
     const { progressManager, currentDifficulty } = useGameContext();
+    const coinMultiplier = useCoinMultiplier();
     const { activeDef, run, round, play, playAgain, leave, complete } = useMinigameSession(progressManager);
 
     return (
@@ -60,6 +62,11 @@ export function Minigames({ isOpen, onClose }: MinigamesProps) {
                                 <activeDef.Component
                                     key={round}
                                     onComplete={score => complete(activeDef.id, round, score)}
+                                    reward={{
+                                        coins: activeDef.coins * coinMultiplier,
+                                        base: activeDef.coins,
+                                        claimed: progressManager.isMinigameCompleted(activeDef.id),
+                                    }}
                                     onClose={leave}
                                     difficulty={currentDifficulty}
                                 />
@@ -81,6 +88,7 @@ export function Minigames({ isOpen, onClose }: MinigamesProps) {
 
                         <MinigameGrid
                             className="mt-5"
+                            layout="dialog"
                             completedMinigames={progressManager.getCompletedMinigames()}
                             onPlay={play}
                         />

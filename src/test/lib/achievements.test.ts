@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { allStages } from "~/levels";
-import { getAchievements, maxStars, totalLevelCount, type AchievementId } from "~/lib/achievements";
+import {
+    ARCADE_REGULAR_TARGET,
+    getAchievements,
+    maxStars,
+    totalLevelCount,
+    type AchievementId,
+} from "~/lib/achievements";
 import { getStageLevelIds } from "~/lib/courseProgress";
 import { difficulties } from "~/config/difficulties";
 import { starKey } from "~/lib/stars";
@@ -130,6 +136,32 @@ describe("achievements", () => {
         expect(byId(list, "arcade-regular").unlocked).toBe(true);
         const some = getAchievements(progress({ completedMinigames: ["a"] }), context);
         expect(byId(some, "arcade-regular").unlocked).toBe(false);
+    });
+
+    it("keeps the arcade achievement for players who earned it before the arcade grew", () => {
+        // The badge shipped as "every mini game" with four games. It is derived, not stored, so a
+        // fifth game must not move the bar, or every existing holder would silently lose it.
+        const originalFour = ["branch-master", "graph-puzzle", "commit-champion", "merge-master"];
+        for (const minigameTotal of [4, 5, 9]) {
+            const earned = byId(
+                getAchievements(progress({ completedMinigames: originalFour }), { minigameTotal }),
+                "arcade-regular",
+            );
+            expect(earned.unlocked, `${minigameTotal} games`).toBe(true);
+            expect(earned.target).toBe(ARCADE_REGULAR_TARGET);
+        }
+    });
+
+    it("never asks for more mini games than the arcade has", () => {
+        const small = byId(
+            getAchievements(progress({ completedMinigames: ["a", "b"] }), { minigameTotal: 2 }),
+            "arcade-regular",
+        );
+        expect(small.target).toBe(2);
+        expect(small.unlocked).toBe(true);
+        const empty = byId(getAchievements(progress(), { minigameTotal: 0 }), "arcade-regular");
+        expect(empty.target).toBe(1);
+        expect(empty.unlocked).toBe(false);
     });
 
     it("unlocks the Maintainer achievement from the rank, not a separate score", () => {
