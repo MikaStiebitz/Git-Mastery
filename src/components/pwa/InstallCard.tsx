@@ -4,6 +4,7 @@ import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalS
 import { MonitorSmartphone, X } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
+import { textDirection } from "~/lib/languages";
 import { focusBefore } from "~/lib/pwa/focus";
 import { useInstall } from "~/lib/pwa/hooks";
 import { cn } from "~/lib/utils";
@@ -74,7 +75,7 @@ function subscribeProgress(listener: () => void) {
  * otherwise it sits this visit out, and the footer's install row is there instead.
  */
 export function InstallCard({ className }: { className?: string }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const { mode, install } = useInstall();
     const { progressManager } = useGameContext();
     const titleId = useId();
@@ -115,8 +116,12 @@ export function InstallCard({ className }: { className?: string }) {
     return (
         // A plain block with its own heading, not an <aside>: an install offer is no complementary
         // landmark, and one nested in <main> would only clutter a screen reader's landmark list.
+        // In the reader's direction, so a Persian sentence that starts with "GitMastery" still reads
+        // from the right; every class here is logical, so keycap and close button mirror with it.
         <div
             ref={cardRef}
+            dir={textDirection(language)}
+            lang={language}
             className={cn(
                 // A grid rather than nested rows so that on a phone the body text gets the full width
                 // under the keycap and title, instead of a narrow column squeezed beside the keycap.

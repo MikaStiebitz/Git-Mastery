@@ -129,6 +129,34 @@ export function branchRole(name: string): BranchRole {
 }
 
 /**
+ * The role of the branch each commit's lane belongs to, so the picture wears the same legend as
+ * the text: a lane is coloured by the branch at its tip, not by its column, which is only where
+ * the layout happened to put it (column 0 is whatever HEAD is on).
+ *
+ * Walking newest to oldest, a commit a branch points at takes that branch's role (`main` wins when
+ * several point at it: a branch with nothing of its own yet is still `main`'s line), and passes it
+ * down its first parent while that parent stays in the same column. A commit no branch reaches
+ * that way, such as the tip of a deleted, merged branch, is a second line of history: feature.
+ */
+export function laneRoles(graph: CommitGraph): Map<string, BranchRole> {
+    const roles = new Map<string, BranchRole>();
+    const byId = new Map(graph.nodes.map(node => [node.id, node]));
+    for (const node of [...graph.nodes].sort((a, b) => a.row - b.row)) {
+        if (node.branches.length > 0) {
+            const tipRoles = node.branches.map(branchRole);
+            roles.set(node.id, tipRoles.includes("main") ? "main" : tipRoles[0]!);
+        } else if (!roles.has(node.id)) {
+            roles.set(node.id, "feature");
+        }
+        const firstParent = node.parents[0] ? byId.get(node.parents[0]) : undefined;
+        if (firstParent && firstParent.col === node.col && !roles.has(firstParent.id)) {
+            roles.set(firstParent.id, roles.get(node.id)!);
+        }
+    }
+    return roles;
+}
+
+/**
  * The label the graph prints in each commit's node: `C0` for the oldest, counting up in the
  * graph's own order. It mirrors `commitLabel` in LevelVisualizer, which numbers rows of the same
  * `buildCommitGraph` result bottom-up; if the graph ever labels commits differently, this is the

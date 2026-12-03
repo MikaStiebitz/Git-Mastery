@@ -65,8 +65,15 @@ export const LANGUAGES: LanguageConfig[] = [
     },
 ];
 
-/** Languages written right to left. */
-const RTL_LANGUAGES: ReadonlySet<Language> = new Set<Language>(["fa"]);
+/**
+ * Languages written right to left. The one list in the app: every component that sets `dir` or
+ * isolates a sentence asks `isRightToLeft` or `textDirection`, so a second right-to-left language
+ * is one edit here.
+ */
+const RTL_LANGUAGES: ReadonlySet<string> = new Set<Language>(["fa"]);
+
+/** True for a language written right to left. Takes any string, so an unknown code is simply false. */
+export const isRightToLeft = (language: string): boolean => RTL_LANGUAGES.has(language);
 
 /**
  * The writing direction of a language. The site shell is still laid out left to right in every
@@ -74,7 +81,7 @@ const RTL_LANGUAGES: ReadonlySet<Language> = new Set<Language>(["fa"]);
  * sentence that mixes in Git commands reads in the right order instead of being split into
  * left-to-right runs.
  */
-export const textDirection = (language: Language): "ltr" | "rtl" => (RTL_LANGUAGES.has(language) ? "rtl" : "ltr");
+export const textDirection = (language: string): "ltr" | "rtl" => (isRightToLeft(language) ? "rtl" : "ltr");
 
 export const isLanguage = (value: unknown): value is Language =>
     typeof value === "string" && LANGUAGES.some(l => l.code === value);

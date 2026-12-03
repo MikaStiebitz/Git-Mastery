@@ -405,7 +405,11 @@
    runs light-dark-light around the frame, so the frame is never flat on the
    side the highlight is not on. Over it a specular pair laps the perimeter —
    two highlights 180° apart, because polished metal under a light source never
-   shows just one. This is the only thing in the app that glows.
+   shows just one. The bought themes are the only things in the app that glow:
+   Golden here, and the three limited themes (Frost, Confetti, Lantern) below,
+   each with a soft bloom of its own. That bloom belongs to the terminal and its
+   full-size previews only (DESIGN.md, the Theme Exception); every small preview
+   drops it through .gm-term-preview.
 
    Bloom budget: no stop may reach further than the level grid's gutter, or the
    gold bleeds onto the Challenge Card sitting beside it. Reach is
@@ -837,9 +841,28 @@
     }
 }
 
-/* Anchors and keyboard focus stop below the sticky navbar (66px) instead of under it. */
+/*
+ * The sticky header's height: the one number everything that sits or stops below it reads. Online it
+ * is the 4rem bar and its 2px rule (Navbar.tsx); while <html data-offline> shows the offline strip
+ * (OfflineNotice.tsx: a 2px rule, 2 x 0.5rem padding and one 1.25rem line) it grows by that strip.
+ * Anchors and keyboard focus stop a little below it instead of under it.
+ */
 :root {
-    scroll-padding-top: 5.5rem;
+    --gm-header-h: calc(4rem + 2px);
+    scroll-padding-top: calc(var(--gm-header-h) + 1.375rem);
+}
+
+:root[data-offline] {
+    --gm-header-h: calc(6.25rem + 4px);
+}
+
+/* Where a scrolled-to section or a sticky aside stops: clear of the header, with room to breathe. */
+@utility scroll-mt-header {
+    scroll-margin-top: calc(var(--gm-header-h) + 1.875rem);
+}
+
+@utility top-header-gap {
+    top: calc(var(--gm-header-h) + 1.875rem);
 }
 
 @media (prefers-reduced-motion: no-preference) {

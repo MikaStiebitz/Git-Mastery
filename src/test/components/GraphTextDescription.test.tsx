@@ -65,7 +65,7 @@ afterEach(() => {
 
 describe("GraphTextDescription", () => {
     it("renders a collapsed disclosure button that controls the panel", () => {
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
 
         const toggle = screen.getByRole("button", { name: "Graph as text" });
         expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -85,7 +85,7 @@ describe("GraphTextDescription", () => {
     });
 
     it("expands the same description as a visible list and collapses it again", () => {
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
         const toggle = screen.getByRole("button", { name: "Graph as text" });
         const panel = document.getElementById(`${GRAPH_TEXT_DESCRIPTION_ID}-panel`)!;
 
@@ -107,7 +107,7 @@ describe("GraphTextDescription", () => {
     });
 
     it("is a tab stop with a 'more below' line only where the open panel actually scrolls", () => {
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
         fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
 
         // Everything fits (jsdom lays nothing out): no extra tab stop, no scroll cue.
@@ -131,15 +131,14 @@ describe("GraphTextDescription", () => {
         expect(region).toHaveAttribute("tabindex", "0");
     });
 
-    it("gives a graph that points at it a complete accessible description, open or closed", () => {
-        renderWithLanguage(
-            <>
-                <div role="img" aria-label="Commit graph" aria-describedby={GRAPH_TEXT_DESCRIPTION_ID} />
-                <GraphTextDescription />
-            </>,
-        );
+    it("gives the graph it holds a complete accessible description, open or closed", () => {
+        renderWithLanguage(<GraphTextDescription graph={<button type="button">C0</button>} />);
 
-        const graph = screen.getByRole("img", { name: "Commit graph" });
+        // The box around the graph is a named group, described by the text: the host's graph
+        // (LevelVisualizer) needs no wiring of its own.
+        const graph = screen.getByRole("group", { name: "Git Graph" });
+        expect(graph).toHaveAttribute("aria-describedby", GRAPH_TEXT_DESCRIPTION_ID);
+        expect(graph).toContainElement(screen.getByRole("button", { name: "C0" }));
         const expected = [
             "1 commit and 1 branch; HEAD is on main at C0.",
             "main points to C0.",
@@ -155,8 +154,63 @@ describe("GraphTextDescription", () => {
         expect(graph).toHaveAccessibleDescription(expected);
     });
 
+    it("leaves out the hidden text where there is no graph to describe, as on the playground", () => {
+        renderWithLanguage(<GraphTextDescription />);
+
+        expect(document.getElementById(GRAPH_TEXT_DESCRIPTION_ID)).toBeNull();
+        expect(screen.queryByRole("group")).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
+        expect(screen.getByRole("region", { name: "Graph as text" })).toHaveTextContent(
+            "1 commit and 1 branch; HEAD is on main at C0.",
+        );
+    });
+
+    it("describes the repository it is given instead of the game's, as the final exam needs", () => {
+        const examFs = new FileSystem();
+        const examGit = new GitRepository(examFs);
+        const examCp = new CommandProcessor(examFs, examGit, new ProgressManager());
+        examCp.processCommand("git init");
+        for (const [file, message] of [
+            ["a.txt", "Start the exam repo"],
+            ["b.txt", "Second exam commit"],
+        ] as const) {
+            examFs.writeFile(`/${file}`, message);
+            examCp.processCommand(`git add ${file}`);
+            examCp.processCommand(`git commit -m "${message}"`);
+        }
+
+        const { rerender } = renderWithLanguage(
+            <GraphTextDescription
+                id="exam-graph-text"
+                source={{ gitRepository: examGit, refreshKey: "task-1-0" }}
+                graph={<div />}
+            />,
+        );
+        const description = document.getElementById("exam-graph-text")!;
+        expect(description).toHaveTextContent("2 commits and 1 branch; HEAD is on main at C1.");
+        expect(description).toHaveTextContent("Second exam commit");
+        expect(description).not.toHaveTextContent("Initial commit");
+
+        // A command in the task's terminal changes the key, not the game's terminal output.
+        examCp.processCommand("git switch -c fix/typo");
+        rerender(
+            <LanguageProvider>
+                <GraphTextDescription
+                    id="exam-graph-text"
+                    source={{ gitRepository: examGit, refreshKey: "task-1-1" }}
+                    graph={<div />}
+                />
+            </LanguageProvider>,
+        );
+        expect(description).toHaveTextContent("HEAD is on fix/typo at C1.");
+        expect(screen.getByRole("button", { name: "Graph as text" })).toHaveAttribute(
+            "aria-controls",
+            "exam-graph-text-panel",
+        );
+    });
+
     it("updates after a command ran", () => {
-        const { rerender } = renderWithLanguage(<GraphTextDescription />);
+        const { rerender } = renderWithLanguage(<GraphTextDescription graph={<div />} />);
         const description = document.getElementById(GRAPH_TEXT_DESCRIPTION_ID)!;
         expect(description).toHaveTextContent("1 commit and 1 branch; HEAD is on main at C0.");
 
@@ -164,7 +218,7 @@ describe("GraphTextDescription", () => {
         commit("login.txt", "Add login form");
         rerender(
             <LanguageProvider>
-                <GraphTextDescription />
+                <GraphTextDescription graph={<div />} />
             </LanguageProvider>,
         );
 
@@ -182,8 +236,8 @@ describe("GraphTextDescription", () => {
     it("keeps two descriptions on one page apart by id, sharing the one open preference", () => {
         renderWithLanguage(
             <>
-                <GraphTextDescription />
-                <GraphTextDescription id="board-graph-text" />
+                <GraphTextDescription graph={<div />} />
+                <GraphTextDescription id="board-graph-text" graph={<div />} />
             </>,
         );
 
@@ -248,13 +302,13 @@ describe("GraphTextDescription", () => {
     });
 
     it("never announces itself: the terminal is the feedback, the description is on demand", () => {
-        const { container } = renderWithLanguage(<GraphTextDescription />);
+        const { container } = renderWithLanguage(<GraphTextDescription graph={<div />} />);
         expect(container.querySelector("[aria-live]")).toBeNull();
         expect(container.querySelector("[role=status], [role=alert], [role=log]")).toBeNull();
     });
 
     it("draws branch names as legend-coloured pills and marks HEAD in the commit list", () => {
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
         fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
 
         // The pill's colour comes from the Git legend role, which the name itself already says,
@@ -272,7 +326,7 @@ describe("GraphTextDescription", () => {
 
     it("lines the commit subjects up in one column, whatever the width of the labels", () => {
         for (let i = 1; i <= 11; i++) commit(`file-${i}.txt`, `Step ${i}`);
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
         fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
 
         // One grid for the whole list, every row a subgrid of it: the label column is as wide as
@@ -285,11 +339,11 @@ describe("GraphTextDescription", () => {
     });
 
     it("remembers that the player opened it", () => {
-        const { unmount } = renderWithLanguage(<GraphTextDescription />);
+        const { unmount } = renderWithLanguage(<GraphTextDescription graph={<div />} />);
         fireEvent.click(screen.getByRole("button", { name: "Graph as text" }));
         unmount();
 
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
         expect(screen.getByRole("button", { name: "Graph as text" })).toHaveAttribute("aria-expanded", "true");
     });
 
@@ -297,7 +351,7 @@ describe("GraphTextDescription", () => {
         localStorage.setItem("gitgud-language", "de");
         localStorage.setItem("gitgud-language-explicit", "1");
 
-        renderWithLanguage(<GraphTextDescription />);
+        renderWithLanguage(<GraphTextDescription graph={<div />} />);
         await act(async () => {});
 
         expect(screen.getByRole("button", { name: "Graph als Text" })).toBeInTheDocument();
@@ -310,7 +364,7 @@ describe("GraphTextDescription", () => {
         localStorage.setItem("gitgud-language", "fa");
         localStorage.setItem("gitgud-language-explicit", "1");
 
-        const { container } = renderWithLanguage(<GraphTextDescription />);
+        const { container } = renderWithLanguage(<GraphTextDescription graph={<div />} />);
         await act(async () => {});
 
         const panel = document.getElementById(`${GRAPH_TEXT_DESCRIPTION_ID}-panel`)!;

@@ -5,6 +5,7 @@ import { Check, Share, SquarePlus, type LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { useLanguage } from "~/contexts/LanguageContext";
+import { textDirection } from "~/lib/languages";
 import { useIosStepsOpen } from "~/lib/pwa/hooks";
 import { AppKeycap } from "./AppKeycap";
 
@@ -15,7 +16,7 @@ import { AppKeycap } from "./AppKeycap";
  * the browser's interface, not ours.
  */
 export function IosInstallDialog() {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [open, setOpen] = useIosStepsOpen();
     // The "Install app" button that opened the dialog. Radix hands focus back only to a DialogTrigger,
     // and this dialog is opened from the install store by several buttons, none of them a trigger.
@@ -30,6 +31,8 @@ export function IosInstallDialog() {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent
+                dir={textDirection(language)}
+                lang={language}
                 className="max-w-md"
                 closeLabel={t("pwa.ios.close")}
                 // Runs before focus moves into the dialog, so the active element is still the opener.

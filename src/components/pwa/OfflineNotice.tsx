@@ -2,6 +2,7 @@
 
 import { CloudOff } from "lucide-react";
 import { useLanguage } from "~/contexts/LanguageContext";
+import { textDirection } from "~/lib/languages";
 import { useOnlineStatus } from "~/lib/pwa/hooks";
 import { cn } from "~/lib/utils";
 
@@ -12,8 +13,10 @@ import { cn } from "~/lib/utils";
  * the one thing a player wonders — "is my progress lost?" — is answered in the same line. That is why
  * it uses no accent colour (coral would say "error", and nothing has gone wrong) and sits in the
  * `gm-deep` strip the design keeps for inset bars. It is part of the sticky header so it stays in view,
- * and full width so it costs the crowded phone navbar no space. It is one line at every width: on a
- * phone the reassurance is shortened, so the header does not grow by a second line on every page.
+ * and full width so it costs the crowded phone navbar no space. It is one line at every width: below
+ * `md` the reassurance is shortened, so the header does not grow by a second line on every page, and
+ * its height is what `--gm-header-h` in globals.css adds while offline (the exam HUD and every
+ * scroll clearance below the header read that token).
  *
  * Two halves, for two reasons:
  * - The visible strip is always in the markup and shown by CSS while <html data-offline> is set. An
@@ -28,7 +31,7 @@ import { cn } from "~/lib/utils";
  */
 export function OfflineNotice({ stripHidden = false }: { stripHidden?: boolean }) {
     const online = useOnlineStatus();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
 
     return (
         <>
@@ -39,14 +42,20 @@ export function OfflineNotice({ stripHidden = false }: { stripHidden?: boolean }
                     // Must match OFFLINE_ATTRIBUTE in src/lib/pwa/offlineFlag.ts.
                     !stripHidden && "[html[data-offline]_&]:block",
                 )}>
-                {/* Centred as a group; if a long translation ever wraps on a very narrow screen, the
-                    text stays start-aligned beside the icon instead of drifting away from it. */}
-                <p className="text-gm-ink-soft container mx-auto flex items-center justify-center gap-2 px-4 py-2 text-sm leading-5">
+                {/* Centred as a group, in the reader's direction: in Persian the icon leads from the
+                    right and the full stops land at the end of each sentence. One line at every width
+                    (the header height in globals.css counts on it), so the long reassurance waits for
+                    a screen wide enough for its longest translation, and anything still too long is
+                    cut rather than wrapped; screen readers get the whole sentence from the region below. */}
+                <p
+                    dir={textDirection(language)}
+                    lang={language}
+                    className="text-gm-ink-soft container mx-auto flex h-9 items-center justify-center gap-2 px-4 text-sm leading-5">
                     <CloudOff className="text-gm-ink-dim h-4 w-4 shrink-0" />
-                    <span className="min-w-0 text-start text-pretty">
+                    <span className="min-w-0 truncate">
                         <span className="text-gm-ink font-semibold">{t("pwa.offline.title")}</span>{" "}
-                        <span className="sm:hidden">{t("pwa.offline.short")}</span>
-                        <span className="hidden sm:inline">{t("pwa.offline.body")}</span>
+                        <span className="md:hidden">{t("pwa.offline.short")}</span>
+                        <span className="hidden md:inline">{t("pwa.offline.body")}</span>
                     </span>
                 </p>
             </div>

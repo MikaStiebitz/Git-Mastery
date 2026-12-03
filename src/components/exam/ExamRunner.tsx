@@ -7,6 +7,7 @@ import { ClientOnly } from "~/components/ClientOnly";
 import { CommitDialog } from "~/components/CommitDialog";
 import { PatchDialog, type PatchDialogController } from "~/components/PatchDialog";
 import { FileEditor, type FileEditorTarget } from "~/components/FileEditor";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
 import type { TerminalSession } from "~/components/Terminal/types";
 import { Button } from "~/components/ui/button";
@@ -431,6 +432,12 @@ export function ExamRunner({
         [attempt.solved, tasks, t],
     );
 
+    // What the graph tab draws and describes: this task's repository, refreshed after every command.
+    const graphSource = useMemo(
+        () => ({ gitRepository: session.gitRepository, refreshKey: `${task.id}-${revision}` }),
+        [session, task.id, revision],
+    );
+
     const solvedCount = attempt.solved.length;
     const tabClass = (active: boolean) =>
         cn(
@@ -461,7 +468,7 @@ export function ExamRunner({
                     <h1
                         ref={headingRef}
                         tabIndex={-1}
-                        className="font-display text-gm-ink mt-1 scroll-mt-40 text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] outline-none sm:text-3xl sm:[overflow-wrap:normal]">
+                        className="font-display text-gm-ink mt-1 scroll-mt-[calc(var(--gm-header-h)+5.75rem)] text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] outline-none sm:text-3xl sm:[overflow-wrap:normal]">
                         {title}
                     </h1>
                 </header>
@@ -583,12 +590,20 @@ export function ExamRunner({
                                     dir="ltr"
                                     className="flex min-h-0 flex-1 flex-col">
                                     <ClientOnly>
-                                        <LevelVisualizer
-                                            className="min-h-[320px]"
-                                            source={{
-                                                gitRepository: session.gitRepository,
-                                                refreshKey: `${task.id}-${revision}`,
-                                            }}
+                                        {/* The graph and its text twin, as on the level page: from
+                                            lg the card has a fixed height, so the open text takes
+                                            the graph's place there. Both draw the task's repository. */}
+                                        <GraphTextDescription
+                                            id="exam-graph-text"
+                                            className="min-h-0 flex-1"
+                                            swapFrom="lg"
+                                            source={graphSource}
+                                            graph={
+                                                <LevelVisualizer
+                                                    className="min-h-[320px] lg:min-h-0"
+                                                    source={graphSource}
+                                                />
+                                            }
                                         />
                                     </ClientOnly>
                                 </div>

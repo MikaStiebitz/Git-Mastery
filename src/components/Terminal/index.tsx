@@ -14,6 +14,14 @@ import { HistoryService } from "./services/History";
 import { AutocompleteService } from "./services/Autocomplete";
 import { OutputFormatterService } from "./services/OutputFormatter";
 import type { TerminalProps, CompletionItem } from "./types";
+import { branchRole, type BranchRole } from "~/lib/describeGraph";
+
+/** The default theme's branch pill per legend role: ink on grape, void on the light accents. */
+const BRANCH_PILL: Record<BranchRole, { fill: string; ink: string }> = {
+    main: { fill: "var(--color-gm-grape)", ink: "var(--color-gm-ink)" },
+    feature: { fill: "var(--color-gm-cyan)", ink: "var(--color-gm-void)" },
+    fix: { fill: "var(--color-gm-coral)", ink: "var(--color-gm-void)" },
+};
 
 /** A directory completes with its trailing slash, so the next Tab can descend into it. */
 function completionText(item: CompletionItem): string {
@@ -347,17 +355,15 @@ export function Terminal({
         // terminalOutput is the signal that a command ran and the repository may have moved on.
     }, [commandProcessor, gitRepository, terminalOutput]);
 
-    // The branch pill keeps the Git legend on the default theme (grape is `main`, cyan is any
-    // other line of history) and hands the choice to a purchased theme, which owns its own
-    // palette. Both pairings are checked for contrast, not assumed.
+    // The branch pill keeps the Git legend on the default theme (grape is `main`, coral a fix,
+    // cyan any other line of history), by the same `branchRole` the graph and its text twin use,
+    // and hands the choice to a purchased theme, which owns its own palette. Every pairing is
+    // checked for contrast, not assumed.
     const branchPill = useMemo(() => {
-        const isMain = /^(main|master|trunk)$/i.test(gitStatus.branch);
         if (currentTheme.id !== "default") {
             return { fill: currentTheme.colors.accent, ink: currentTheme.colors.background };
         }
-        return isMain
-            ? { fill: "var(--color-gm-grape)", ink: "var(--color-gm-ink)" }
-            : { fill: "var(--color-gm-cyan)", ink: "var(--color-gm-void)" };
+        return BRANCH_PILL[branchRole(gitStatus.branch)];
     }, [gitStatus.branch, currentTheme]);
 
     // The title bar shows the session you are in, the way a real shell shows its cwd.

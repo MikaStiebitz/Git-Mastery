@@ -6,7 +6,7 @@ import { ProgressManager } from "~/models/ProgressManager";
 import { LevelManager } from "~/models/LevelManager";
 import { translations } from "~/translations";
 import { buildCommitGraph } from "~/lib/buildCommitGraph";
-import { branchRole, commitLabels, describeGraph, type GraphDescription } from "~/lib/describeGraph";
+import { branchRole, commitLabels, describeGraph, laneRoles, type GraphDescription } from "~/lib/describeGraph";
 
 /**
  * The text twin of the commit graph, checked over real repositories driven by the same commands a
@@ -803,5 +803,52 @@ describe("branchRole", () => {
         expect(branchRole("develop")).toBe("feature");
         // "prefix" contains "fix" but is not a fix branch.
         expect(branchRole("prefixed")).toBe("feature");
+    });
+});
+
+describe("laneRoles", () => {
+    const rolesNow = () => {
+        const graph = buildCommitGraph(git.getAllCommits(), git.getBranchHeads(), git.getCurrentBranch());
+        const roles = laneRoles(graph);
+        return (revision: string) => roles.get(git.resolveCommit(revision)!);
+    };
+
+    it("colours a lane by its branch, not by its column, so HEAD on a feature branch stays cyan", () => {
+        run("git init");
+        commit("a.txt", "Initial commit");
+        commit("b.txt", "Second");
+        run("git switch -c feature");
+        commit("c.txt", "Feature work");
+        run("git switch main");
+        run("git switch -c hotfix/login");
+        commit("d.txt", "Fix login");
+        run("git switch feature");
+
+        const role = rolesNow();
+        // HEAD is on feature, so the layout puts feature in column 0, where main used to be.
+        expect(role("feature")).toBe("feature");
+        expect(role("hotfix/login")).toBe("fix");
+        expect(role("main")).toBe("main");
+        expect(role("main~1")).toBe("main");
+    });
+
+    it("keeps main's lane for a branch with no commits of its own, and calls a deleted branch's tip a feature", () => {
+        run("git init");
+        commit("a.txt", "Initial commit");
+        run("git switch -c topic");
+        commit("b.txt", "Topic work");
+        run("git switch main");
+        commit("c.txt", "Main work");
+        run('git merge topic -m "Merge topic"');
+        const topicTip = git.resolveCommit("topic")!;
+        run("git branch -d topic");
+        run("git switch -c fix/next");
+
+        const graph = buildCommitGraph(git.getAllCommits(), git.getBranchHeads(), git.getCurrentBranch());
+        const roles = laneRoles(graph);
+        expect(roles.get(git.resolveCommit("HEAD")!)).toBe("main");
+        expect(roles.get(git.resolveCommit("HEAD^1")!)).toBe("main");
+        expect(roles.get(topicTip)).toBe("feature");
+        expect(roles.size).toBe(graph.nodes.length);
     });
 });

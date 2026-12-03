@@ -9,10 +9,9 @@ export const RESCUE_BASE_PATH = "/rescue";
 /**
  * Writing direction for these pages. The rest of the app does not switch to right-to-left yet,
  * but this content is mostly running text, so Persian readers get it the right way round here.
+ * The app's one definition, re-exported so these pages keep importing it from here.
  */
-export function textDirection(language: string): "rtl" | undefined {
-    return language === "fa" ? "rtl" : undefined;
-}
+export { textDirection } from "~/lib/languages";
 
 export function rescueHref(slug?: string): string {
     return slug ? `${RESCUE_BASE_PATH}/${slug}` : RESCUE_BASE_PATH;

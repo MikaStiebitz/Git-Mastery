@@ -80,7 +80,7 @@ export const ExamHud = memo(function ExamHud({
 
     return (
         // One layer under the navigation: its mobile menu opens downwards over this bar, not under it.
-        <div className="border-gm-line bg-gm-void sticky top-[66px] z-[calc(var(--z-sticky)_-_1)] border-b-2">
+        <div className="border-gm-line bg-gm-void sticky top-(--gm-header-h) z-[calc(var(--z-sticky)_-_1)] border-b-2">
             <div className="container mx-auto flex items-center gap-2 px-3 py-2.5 min-[380px]:gap-3 sm:gap-4 sm:px-4">
                 <nav aria-label={t("exam.hud.tasks")} className="shrink-0">
                     <ol className="flex items-center gap-1 min-[380px]:gap-1.5 sm:gap-2">

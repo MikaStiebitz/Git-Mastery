@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { buildCommitGraph, type GraphNode } from "~/lib/buildCommitGraph";
+import { branchRole, laneRoles, type BranchRole } from "~/lib/describeGraph";
 import type { GitRepository } from "~/models/GitRepository";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -20,17 +21,16 @@ const PAD_BOTTOM = 36;
 const BADGE_W_CHAR = 7.2;
 const BADGE_H = 22;
 
-// Lane palette straight out of the Git legend, so a lane's colour always means the same
-// thing: the first lane is `main` (grape), the ones branching off it are feature (cyan),
-// fix (coral) and commit (lime). Gold stays reserved for points and never shows up here.
-const LANE_COLORS = [
-    "var(--color-gm-grape-hi)",
-    "var(--color-gm-cyan)",
-    "var(--color-gm-coral)",
-    "var(--color-gm-lime)",
-];
-
-const laneColor = (col: number): string => LANE_COLORS[col % LANE_COLORS.length]!;
+// Lane palette straight out of the Git legend, so a lane's colour always means the same thing
+// here, in the graph's text twin and on the terminal's branch pill: `main` grape, a fix coral, any
+// other line of history cyan. A lane wears the role of the branch it belongs to (`laneRoles`), never
+// its column. Lime stays HEAD's and gold stays the points'; neither shows up as a lane.
+const ROLE_COLORS: Record<BranchRole, string> = {
+    main: "var(--color-gm-grape-hi)",
+    feature: "var(--color-gm-cyan)",
+    fix: "var(--color-gm-coral)",
+};
+const ROLES = Object.keys(ROLE_COLORS) as BranchRole[];
 
 const pseudoAuthors = ["Sam", "Alex", "Taylor", "Lee"];
 const getPseudoAuthor = (id: string) =>
@@ -107,7 +107,7 @@ export function LevelVisualizer({
     // Rebuild the graph whenever a command ran or the level changed
     const refreshKey =
         source?.refreshKey ?? `${game.currentStage}-${game.currentLevel}-${game.terminalOutput.length}`;
-    const { graph, branchHeads, currentBranch, initialized, tagsByCommit } = useMemo(() => {
+    const { graph, roles, branchHeads, currentBranch, initialized, tagsByCommit } = useMemo(() => {
         const isInit = gitRepository.isInitialized();
         const tagMap: Record<string, string[]> = {};
         for (const [name, commitId] of gitRepository.getTags()) (tagMap[commitId] ??= []).push(name);
@@ -117,8 +117,10 @@ export function LevelVisualizer({
         const enriched = Object.fromEntries(
             Object.entries(allCommits).map(([id, c]) => [id, { ...c, author: getPseudoAuthor(id) }]),
         );
+        const built = buildCommitGraph(enriched, heads, branch);
         return {
-            graph: buildCommitGraph(enriched, heads, branch),
+            graph: built,
+            roles: laneRoles(built),
             branchHeads: heads,
             currentBranch: branch,
             initialized: isInit,
@@ -129,6 +131,7 @@ export function LevelVisualizer({
 
     const rowCount = graph.nodes.length;
     const maxRow = rowCount - 1;
+    const roleOf = (node: GraphNode): BranchRole => roles.get(node.id) ?? "feature";
 
     // Oldest commit at the top (like a growing tree), newest at the bottom
     const yOf = (node: GraphNode) => PAD_TOP + (maxRow - node.row) * ROW_H;
@@ -428,17 +431,17 @@ export function LevelVisualizer({
                     className="transition-transform duration-300 ease-[var(--ease-out-expo)] motion-reduce:transition-none">
                     <svg width={svgWidth} height={svgHeight} className="overflow-visible select-none">
                         <defs>
-                            {LANE_COLORS.map((c, i) => (
+                            {ROLES.map(role => (
                                 <marker
-                                    key={i}
-                                    id={`gm-arrow-${i}`}
+                                    key={role}
+                                    id={`gm-arrow-${role}`}
                                     viewBox="0 0 10 10"
                                     refX="8"
                                     refY="5"
                                     markerWidth="7"
                                     markerHeight="7"
                                     orient="auto-start-reverse">
-                                    <path d="M 0 1 L 9 5 L 0 9 z" fill={c} opacity="0.9" />
+                                    <path d="M 0 1 L 9 5 L 0 9 z" fill={ROLE_COLORS[role]} opacity="0.9" />
                                 </marker>
                             ))}
                         </defs>
@@ -452,7 +455,7 @@ export function LevelVisualizer({
                             const y1 = yOf(fromNode) - R - 3;
                             const x2 = xOf(toNode);
                             const y2 = yOf(toNode) + R + 5;
-                            const colorIdx = fromNode.col % LANE_COLORS.length;
+                            const role = roleOf(fromNode);
                             const isNew = !prevNodeIdsRef.current.has(edge.fromId);
                             const d =
                                 x1 === x2
@@ -466,11 +469,11 @@ export function LevelVisualizer({
                                     data-edge-to={edge.toId}
                                     data-edge-new={isNew ? "true" : undefined}
                                     d={d}
-                                    stroke={laneColor(colorIdx)}
+                                    stroke={ROLE_COLORS[role]}
                                     strokeWidth={2.25}
                                     fill="none"
                                     opacity={0.8}
-                                    markerEnd={`url(#gm-arrow-${colorIdx})`}
+                                    markerEnd={`url(#gm-arrow-${role})`}
                                 />
                             );
                         })}
@@ -479,7 +482,7 @@ export function LevelVisualizer({
                         {graph.nodes.map(node => {
                             const x = xOf(node);
                             const y = yOf(node);
-                            const color = laneColor(node.col);
+                            const color = ROLE_COLORS[roleOf(node)];
                             const isSelected = selected?.id === node.id;
                             return (
                                 <g key={node.id} data-node-group={node.id}>
@@ -599,7 +602,7 @@ export function LevelVisualizer({
                                                             ? "var(--color-gm-cyan)"
                                                             : isCurrentHead
                                                               ? "var(--color-gm-lime-edge)"
-                                                              : color
+                                                              : ROLE_COLORS[branchRole(branch)]
                                                     }
                                                     strokeWidth={2}
                                                     strokeDasharray={pickBranches ? "4 3" : undefined}
@@ -675,7 +678,7 @@ export function LevelVisualizer({
                                     <Badge
                                         variant="outline"
                                         className="border-2 [font-family:var(--font-code)] font-bold"
-                                        style={{ borderColor: laneColor(selected.col) }}>
+                                        style={{ borderColor: ROLE_COLORS[roleOf(selected)] }}>
                                         {commitLabel(selected)} · {selected.shortId}
                                     </Badge>
                                     {selected.isHead && (

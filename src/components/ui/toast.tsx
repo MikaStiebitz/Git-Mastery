@@ -176,6 +176,13 @@ interface ToastProps {
     onShown?: () => void;
     /** Closes by itself after this long. Leave unset for a notice that needs a decision. */
     autoCloseMs?: number;
+    /**
+     * The text's direction and language. The corner the toast sits in follows the page, but its
+     * content follows the reader: in Persian the keycap leads from the right, the close button
+     * moves to the left, and a sentence keeps its full stop at its end.
+     */
+    dir?: "ltr" | "rtl";
+    lang?: string;
     className?: string;
 }
 
@@ -189,6 +196,8 @@ export function Toast({
     onClose,
     onShown,
     autoCloseMs,
+    dir,
+    lang,
     className,
 }: ToastProps) {
     const ref = useRef<HTMLDivElement>(null);
@@ -252,6 +261,8 @@ export function Toast({
         <div
             ref={ref}
             role="group"
+            dir={dir}
+            lang={lang}
             aria-labelledby={titleId}
             // The F8 target. Focusable by script only, so Tab still goes straight to the buttons.
             tabIndex={-1}

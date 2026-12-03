@@ -5,6 +5,7 @@ import { GitPullRequestArrow, RotateCw, TrainFront } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { Toast, ToastViewport } from "~/components/ui/toast";
 import { useLanguage } from "~/contexts/LanguageContext";
+import { textDirection } from "~/lib/languages";
 import { createUpdateApplier, serviceWorkerUrls, watchForUpdates } from "~/lib/pwa/serviceWorkerClient";
 // Imported for its side effect too: it starts listening for `beforeinstallprompt` as soon as the
 // client bundle runs, before any component has mounted (see installStore.ts).
@@ -61,7 +62,7 @@ async function removeWorkersInDevelopment() {
  * worker, reports "ready for offline" and "update available", and hosts the iPhone install dialog.
  */
 export function PwaRoot() {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [updateReady, setUpdateReady] = useState(false);
     const [offlineReady, setOfflineReady] = useState(false);
     const [reloading, setReloading] = useState(false);
@@ -140,6 +141,8 @@ export function PwaRoot() {
                         icon={<TrainFront />}
                         title={t("pwa.ready.title")}
                         closeLabel={t("pwa.toast.close")}
+                        dir={textDirection(language)}
+                        lang={language}
                         onClose={closeOfflineReady}
                         onShown={rememberOfflineReadyNoticeShown}
                         autoCloseMs={OFFLINE_READY_VISIBLE_MS}>
@@ -152,6 +155,8 @@ export function PwaRoot() {
                         icon={<GitPullRequestArrow />}
                         title={t("pwa.update.title")}
                         closeLabel={t("pwa.toast.close")}
+                        dir={textDirection(language)}
+                        lang={language}
                         onClose={closeUpdate}
                         action={
                             <Button onClick={reload} disabled={reloading}>

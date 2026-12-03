@@ -16,7 +16,8 @@ import {
 import { Button } from "~/components/ui/button";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
-import type { Language } from "~/lib/languages";
+import { isRightToLeft } from "~/lib/languages";
+import type { GitRepository } from "~/models/GitRepository";
 import {
     describeGraph,
     type BranchRole,
@@ -27,9 +28,9 @@ import {
 import { cn } from "~/lib/utils";
 
 /**
- * The id a page's commit graph points its `aria-describedby` at: the whole description as one
- * plain-text node. A page with two graphs gives each of them its own id through the `id` prop,
- * and passes the same id to the graph.
+ * The id of the whole description as one plain-text node, which the box around the `graph` it is
+ * given points its `aria-describedby` at. A page with two graphs gives each its own id through the
+ * `id` prop.
  */
 export const GRAPH_TEXT_DESCRIPTION_ID = "graph-text-description";
 
@@ -112,10 +113,10 @@ const TOKEN =
     "border-2 px-1.5 [box-decoration-break:clone] [font-family:var(--font-code)] text-[11px] font-bold [overflow-wrap:anywhere] [-webkit-box-decoration-break:clone]";
 
 // Persian reads right to left. The page around the panel does not flip yet, so the panel's text
-// sets its own direction: without it a Persian sentence that holds a branch name or a commit label
-// comes out in the wrong order. The toggle stays in the page's direction, in line with the other
-// controls of the card. Git names inside keep `dir="ltr"`, the way a terminal prints them.
-const RIGHT_TO_LEFT: ReadonlySet<Language> = new Set<Language>(["fa"]);
+// sets its own direction (`isRightToLeft`): without it a Persian sentence that holds a branch name
+// or a commit label comes out in the wrong order. The toggle stays in the page's direction, in line
+// with the other controls of the card. Git names inside keep `dir="ltr"`, the way a terminal prints
+// them.
 
 /**
  * Where the open text goes once the host has a fixed height (the level card from `lg`, the visual
@@ -267,7 +268,8 @@ interface GraphTextDescriptionProps {
     /**
      * The graph this text describes. Given, the two are laid out together: the toggle sits under
      * the graph and the open text follows it, or takes its place from `swapFrom` up. The graph is
-     * rendered as it is, never wrapped in anything but a box that sizes it.
+     * rendered as it is, inside one box that sizes it and, as a named group, is described by the
+     * text.
      */
     graph?: ReactNode;
     /** Classes for the box that holds the graph, such as its minimum height on a phone. */
@@ -287,14 +289,20 @@ interface GraphTextDescriptionProps {
      * playground), so a raised surface never sits inside another one.
      */
     surface?: "inset" | "panel";
+    /**
+     * Describe this repository instead of the game's current level, as `LevelVisualizer`'s prop of
+     * the same name draws it (the final exam passes its task's repository). `refreshKey` must change
+     * whenever the repository may have changed.
+     */
+    source?: { gitRepository: GitRepository; refreshKey: string };
 }
 
 /**
  * The commit graph as text, mounted next to the graph.
  *
  * One description, told twice from the same `describeGraph` result:
- *  - for the graph's `aria-describedby`, a hidden element holding the whole text as one plain
- *    string. Hidden content counts when it is referenced directly, and as a single text node it
+ *  - for the `aria-describedby` of the group around the graph, a hidden element holding the whole
+ *    text as one plain string. Hidden content counts when it is referenced directly, and as a single text node it
  *    comes out whole: Chrome walks a hidden subtree of pills and rows without layout, so it spaces
  *    it wrongly ("C4 .") and gives up partway, which cut the commit list off in testing;
  *  - for everyone, the panel the button opens: the same sentences as a readable list, with
@@ -314,8 +322,13 @@ export function GraphTextDescription({
     swapFrom,
     holdGraph = false,
     surface = "inset",
+    source,
 }: GraphTextDescriptionProps) {
-    const { gitRepository, terminalOutput, currentStage, currentLevel } = useGameContext();
+    const game = useGameContext();
+    const gitRepository = source?.gitRepository ?? game.gitRepository;
+    // What says "the repository may have moved on": the host's key for a repository of its own,
+    // otherwise the terminal output changing after every command, and the level changing.
+    const changed = source ? source.refreshKey : game.terminalOutput;
     const { t, language } = useLanguage();
     // The remembered preference, read as an external store so the server render (closed) and the
     // first client render agree.
@@ -323,11 +336,11 @@ export function GraphTextDescription({
     const open = preferred && !holdGraph;
 
     // `t` is rebuilt on every render of the language provider, so the language stands in for it;
-    // the terminal output, stage and level are the "the repository may have moved on" signal.
+    // `changed`, stage and level are the "the repository may have moved on" signal.
     const description = useMemo(
         () => describeGraph(gitRepository, t),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [gitRepository, terminalOutput, currentStage, currentLevel, language],
+        [gitRepository, changed, game.currentStage, game.currentLevel, language],
     );
 
     const facts = description.lines.filter(line => line.kind !== "log" && line.kind !== "commit");
@@ -368,7 +381,7 @@ export function GraphTextDescription({
     const toggleId = `${id}-toggle`;
     const panelId = `${id}-panel`;
     const swap = graph !== undefined && swapFrom ? SWAP[swapFrom] : null;
-    const rightToLeft = RIGHT_TO_LEFT.has(language);
+    const rightToLeft = isRightToLeft(language);
 
     const toggle = (
         <Button
@@ -470,17 +483,11 @@ export function GraphTextDescription({
         </div>
     );
 
-    // What the graph's aria-describedby reads: the same sentences, as one hidden text node.
-    const describedBy = (
-        <span id={id} dir={rightToLeft ? "rtl" : "ltr"} hidden>
-            {description.text}
-        </span>
-    );
-
     if (graph === undefined) {
+        // No picture to describe (the playground draws its graph as text in the terminal): the
+        // toggle and the panel are the whole description.
         return (
             <div lang={language} className={cn("flex flex-col", className)}>
-                {describedBy}
                 {toggle}
                 {panel}
             </div>
@@ -490,9 +497,16 @@ export function GraphTextDescription({
     // Graph, toggle and text share one grid column. The graph fills the first row and the toggle
     // sits under it; the open text takes the third row, or from `swapFrom` up the graph's own
     // row, where the graph turns invisible but keeps its size, zoom and state for when it returns.
+    //
+    // The graph's box is a named group described by the hidden text below, so a screen reader that
+    // moves into the graph hears the whole history in words before the first commit button, with
+    // the panel closed as well as open. The text is the same sentences as one hidden text node.
     return (
         <div lang={language} className={cn("grid min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)_auto_auto]", className)}>
             <div
+                role="group"
+                aria-label={t("level.tab.graph")}
+                aria-describedby={id}
                 className={cn(
                     "col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col",
                     graphClassName,
@@ -502,7 +516,9 @@ export function GraphTextDescription({
             </div>
             <div className="col-start-1 row-start-2 mt-3 flex">{toggle}</div>
             {panel}
-            {describedBy}
+            <span id={id} dir={rightToLeft ? "rtl" : "ltr"} hidden>
+                {description.text}
+            </span>
         </div>
     );
 }
