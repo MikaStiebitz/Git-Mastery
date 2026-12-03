@@ -62,14 +62,14 @@ const pushRejected: Record<string, string> = {
     "sim.pushRejected.f.aylinLost.explanation":
         "Force push, GitHub'daki branch'i senin versiyonunla değiştirir ve sadece GitHub'da olan her commit düpedüz atılır. Burada bunlar Aylin'in payment değişiklikleriydi. Şimdi pull çeken herkes onlarsız bir main alıyor, onları zaten almış olanlar da artık GitHub'la uyuşmayan bir geçmişle baş başa kalıyor. Takımların paylaşılan branch'lerde force push'u yasaklamasının sebebi bu: önce entegre et (`git pull --rebase`), sonra normal şekilde push'la.",
     "sim.pushRejected.f.aylinLost.rescue":
-        "Hiçbir şey kalıcı olarak kaybolmadı: Aylin'in iki commit'i hâlâ kendi laptopunda. Başka biri pull çekmeden hemen ona ve takıma haber ver. Sonra Aylin `git pull --rebase` ve `git push` çalıştırır: commit'leri yeni main'in üstüne geri gelir, bir force push daha gerekmeden.",
+        "Hiçbir şey kalıcı olarak kaybolmadı: Aylin'in iki commit'i hâlâ kendi laptopunda. Başka biri pull çekmeden hemen ona ve takıma haber ver. Sonra Aylin `git fetch`, `git rebase origin/main` ve `git push` çalıştırır: commit'leri yeni main'in üstüne geri gelir, bir force push daha gerekmeden. `git pull --rebase` değil: commit'lerin daha önce GitHub'da olduğunu hatırlar, onları bilerek silinmiş sayar ve onun laptopundan da atar.",
     "sim.pushRejected.f.jonasLost.line1":
         "Dur. Jonas az önce bir hotfix push'ladığını yazmıştı… şimdi o main'den gitmiş mi?! 😱",
     "sim.pushRejected.f.jonasLost.line2": "O, checkout'un CORS fix'iydi. Checkout yine bozuldu.",
     "sim.pushRejected.f.jonasLost.explanation":
         "Force push, GitHub'daki `main` branch'ini orada ne olursa olsun senin versiyonunla değiştirir. Jonas hotfix'ini saniyeler önce push'lamıştı, o da düpedüz atıldı ve checkout yine bozuldu. Kimsenin paylaşılan bir branch'e force push yapmamasının sebebi bu: bir saniye önce neyin geldiğini göremezsin. Normal bir push reddedilir ve hotfix'i korurdu: o zaman bir kez daha pull çeker ve tekrar push'larsın.",
     "sim.pushRejected.f.jonasLost.rescue":
-        "Hotfix hâlâ Jonas'ın laptopunda, yani kalıcı olarak kaybolmadı. Kimse pull çekmeden hemen ona haber ver. O `git pull --rebase` ve `git push` çalıştırır, fix de bir force push daha gerekmeden main'in üstüne geri gelir.",
+        "Hotfix hâlâ Jonas'ın laptopunda, yani kalıcı olarak kaybolmadı. Kimse pull çekmeden hemen ona haber ver. O `git fetch`, `git rebase origin/main` ve `git push` çalıştırır, fix de bir force push daha gerekmeden main'in üstüne geri gelir. `git pull --rebase` değil: hotfix'in daha önce GitHub'da olduğunu hatırlar, onu bilerek silinmiş sayar ve onun laptopundan da atar.",
 
     "sim.pushRejected.outro1": "Geçti! Rate limiting main'de, canlıda 🎉",
     "sim.pushRejected.outro2": "Aylin'in ve Jonas'ın her şeyi de hâlâ yerinde. Sağ ol, ben kaçtım 👋",

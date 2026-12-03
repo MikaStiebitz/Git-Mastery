@@ -350,9 +350,19 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                     <span className="sr-only">{t("shop.coins")}</span>
                 </span>
                 {/* Coins are the actionable number, so they stay on a phone; the running
-                    total joins them once there is room. */}
-                <span className="bg-gm-line hidden h-4 w-px shrink-0 sm:block" aria-hidden="true"></span>
-                <span className="text-gm-ink-soft hidden items-center gap-1 text-xs font-semibold sm:flex">
+                    total joins them once there is room. An account build's desktop bar has none
+                    to spare below 2xl: it also carries the board, the classroom and the account. */}
+                <span
+                    className={cn(
+                        "bg-gm-line hidden h-4 w-px shrink-0 sm:block",
+                        auth.enabled && "lg:hidden 2xl:block",
+                    )}
+                    aria-hidden="true"></span>
+                <span
+                    className={cn(
+                        "text-gm-ink-soft hidden items-center gap-1 text-xs font-semibold sm:flex",
+                        auth.enabled && "lg:hidden 2xl:flex",
+                    )}>
                     <Trophy className="text-gm-ink-dim h-3.5 w-3.5" aria-hidden="true" />
                     <span className="tabular-nums">{purse.score}</span>
                     <span className="text-gm-ink-dim" aria-hidden="true">
@@ -384,17 +394,22 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                     the level page's own header already states "Level 4 · Remote Repositories" directly
                     above the content, and a second truncated copy of it ("L4 Remote Repositori…") only
                     cost the bar its scarcest resource — width — to say something already on screen.
-                    For the same reason it steps aside from lg to 2xl: there the bar holds every link and
-                    already shows the page you're on as a pressed key, and the space left over is too
-                    narrow for the label to appear as anything but cut off ("Leaderb…"). */}
+                    For the same reason the label shows whole or not at all: it takes the room the
+                    links leave, and a word cut to "Leaderb…" or a sliver says nothing. The empty
+                    first item is the trick: a label wider than the room wraps onto a second line,
+                    which the one-line box clips, so no width has to be measured in any language. */}
                 {!showLevelInfo && pageLabel && (
-                    <span className="text-gm-ink-soft hidden shrink truncate text-sm font-semibold md:inline lg:hidden 2xl:inline">
-                        {pageLabel}
+                    <span className="hidden h-5 min-w-0 flex-1 flex-wrap overflow-hidden md:flex">
+                        <span className="h-5" aria-hidden="true"></span>
+                        <span className="text-gm-ink-soft text-sm leading-5 font-semibold whitespace-nowrap">
+                            {pageLabel}
+                        </span>
                     </span>
                 )}
 
-                {/* Account builds carry two more controls (board, account); they only fit at xl with
-                    the tighter lg spacing, measured at 1280px with a signed-in user. */}
+                {/* Account builds carry three more controls (board, classroom, account); they only fit
+                    up to 2xl with the tighter lg spacing and padding, measured at 1280 to 1440px with
+                    a signed-in user in Spanish and Turkish, the longest languages. */}
                 <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-3" : "xl:gap-3")}>
                     <div className="hidden 2xl:block">
                         <BadgeDisplay />
@@ -409,7 +424,10 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                             .filter(link => link.href !== "/")
                             .map(({ href, label, icon: Icon, current }) => (
                                 <li key={href}>
-                                    <Button variant={current ? "secondary" : "ghost"} className="px-3 xl:px-4" asChild>
+                                    <Button
+                                        variant={current ? "secondary" : "ghost"}
+                                        className={cn("px-3", auth.enabled ? "2xl:px-4" : "xl:px-4")}
+                                        asChild>
                                         <Link href={href} aria-current={current ? "page" : undefined} title={label}>
                                             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                                             <span className="hidden xl:inline">{label}</span>

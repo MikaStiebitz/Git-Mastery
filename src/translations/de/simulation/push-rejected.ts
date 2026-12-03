@@ -63,14 +63,14 @@ const pushRejected: Record<string, string> = {
     "sim.pushRejected.f.aylinLost.explanation":
         "Ein Force-Push ersetzt den Branch auf GitHub durch deine Version, und jeder Commit, den nur GitHub hatte, fliegt einfach raus. Hier waren das Aylins Payment-Änderungen. Wer jetzt pullt, bekommt ein main ohne sie, und wer sie schon hatte, hat plötzlich eine Historie, die nicht mehr zu GitHub passt. Deshalb verbieten Teams Force-Pushes auf geteilten Branches: erst integrieren (`git pull --rebase`), dann ganz normal pushen.",
     "sim.pushRejected.f.aylinLost.rescue":
-        "Endgültig weg ist nichts: Aylin hat ihre zwei Commits noch auf ihrem Laptop. Sag ihr und dem Team sofort Bescheid, bevor noch jemand pullt. Aylin macht dann `git pull --rebase` und `git push`: Ihre Commits landen wieder oben auf dem neuen main, ganz ohne weiteren Force-Push.",
+        "Endgültig weg ist nichts: Aylin hat ihre zwei Commits noch auf ihrem Laptop. Sag ihr und dem Team sofort Bescheid, bevor noch jemand pullt. Aylin macht dann `git fetch`, `git rebase origin/main` und `git push`: Ihre Commits landen wieder oben auf dem neuen main, ganz ohne weiteren Force-Push. Nicht `git pull --rebase`: Das merkt sich, dass ihre Commits schon auf GitHub waren, hält sie für absichtlich entfernt und wirft sie auch auf ihrem Laptop raus.",
     "sim.pushRejected.f.jonasLost.line1":
         "Moment. Jonas hat doch gerade geschrieben, dass er einen Hotfix gepusht hat… und der ist jetzt weg von main?! 😱",
     "sim.pushRejected.f.jonasLost.line2": "Das war der CORS-Fix für den Checkout. Der Checkout ist wieder kaputt.",
     "sim.pushRejected.f.jonasLost.explanation":
         "Ein Force-Push ersetzt `main` auf GitHub durch deine Version, egal was dort gerade liegt. Jonas hatte seinen Hotfix Sekunden vorher gepusht, also flog er einfach raus, und der Checkout war wieder kaputt. Genau deshalb force-pusht niemand auf geteilte Branches: Du siehst nicht, was vor einer Sekunde angekommen ist. Ein normaler Push wäre abgelehnt worden und hätte den Hotfix gerettet: Dann pullst du nochmal und pushst noch einmal.",
     "sim.pushRejected.f.jonasLost.rescue":
-        "Jonas hat seinen Hotfix noch auf seinem Laptop, endgültig verloren ist er also nicht. Sag ihm sofort Bescheid, bevor jemand pullt. Er macht `git pull --rebase` und `git push`, und der Fix ist wieder oben auf main, ganz ohne weiteren Force-Push.",
+        "Jonas hat seinen Hotfix noch auf seinem Laptop, endgültig verloren ist er also nicht. Sag ihm sofort Bescheid, bevor jemand pullt. Er macht `git fetch`, `git rebase origin/main` und `git push`, und der Fix ist wieder oben auf main, ganz ohne weiteren Force-Push. Nicht `git pull --rebase`: Das merkt sich, dass der Hotfix schon auf GitHub war, hält ihn für absichtlich entfernt und wirft ihn auch auf seinem Laptop raus.",
 
     "sim.pushRejected.outro1": "Es ist durch! Rate Limiting ist live auf main 🎉",
     "sim.pushRejected.outro2":
