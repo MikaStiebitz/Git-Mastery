@@ -140,39 +140,58 @@ export class RealGit {
         this.git(["init", "-q", "-b", "main"]);
     }
 
+    /** The environment every real `git` runs in: no user config, fixed identity, no pager surprises. */
+    env(): NodeJS.ProcessEnv {
+        return {
+            ...process.env,
+            GIT_EDITOR: "true",
+            GIT_AUTHOR_NAME: "You",
+            GIT_AUTHOR_EMAIL: "you@example.com",
+            GIT_COMMITTER_NAME: "You",
+            GIT_COMMITTER_EMAIL: "you@example.com",
+            GIT_CONFIG_NOSYSTEM: "1",
+            HOME: this.dir,
+            GIT_CONFIG_COUNT: "5",
+            GIT_CONFIG_KEY_0: "advice.detachedHead",
+            GIT_CONFIG_VALUE_0: "false",
+            GIT_CONFIG_KEY_1: "commit.gpgsign",
+            GIT_CONFIG_VALUE_1: "false",
+            GIT_CONFIG_KEY_2: "core.autocrlf",
+            GIT_CONFIG_VALUE_2: "false",
+            GIT_CONFIG_KEY_3: "merge.conflictStyle",
+            GIT_CONFIG_VALUE_3: "merge",
+            // The game's terminal behaves like a real one, where ref names decorate log output.
+            GIT_CONFIG_KEY_4: "log.decorate",
+            GIT_CONFIG_VALUE_4: "short",
+        };
+    }
+
     git(args: string[]): { ok: boolean; out: string } {
         try {
             const out = execFileSync("git", args, {
                 cwd: this.dir,
                 encoding: "utf8",
                 stdio: ["ignore", "pipe", "pipe"],
-                env: {
-                    ...process.env,
-                    GIT_EDITOR: "true",
-                    GIT_AUTHOR_NAME: "You",
-                    GIT_AUTHOR_EMAIL: "you@example.com",
-                    GIT_COMMITTER_NAME: "You",
-                    GIT_COMMITTER_EMAIL: "you@example.com",
-                    GIT_CONFIG_NOSYSTEM: "1",
-                    HOME: this.dir,
-                    GIT_CONFIG_COUNT: "5",
-                    GIT_CONFIG_KEY_0: "advice.detachedHead",
-                    GIT_CONFIG_VALUE_0: "false",
-                    GIT_CONFIG_KEY_1: "commit.gpgsign",
-                    GIT_CONFIG_VALUE_1: "false",
-                    GIT_CONFIG_KEY_2: "core.autocrlf",
-                    GIT_CONFIG_VALUE_2: "false",
-                    GIT_CONFIG_KEY_3: "merge.conflictStyle",
-                    GIT_CONFIG_VALUE_3: "merge",
-                    // The game's terminal behaves like a real one, where ref names decorate log output.
-                    GIT_CONFIG_KEY_4: "log.decorate",
-                    GIT_CONFIG_VALUE_4: "short",
-                },
+                env: this.env(),
             });
             return { ok: true, out };
         } catch (error) {
             const e = error as { stdout?: string; stderr?: string };
             return { ok: false, out: `${e.stdout ?? ""}${e.stderr ?? ""}` };
+        }
+    }
+
+    /** Run git with `input` on stdin, stdout and stderr interleaved as a terminal would show them. */
+    gitWithInput(args: string[], input: string): string {
+        try {
+            return execFileSync("sh", ["-c", 'exec git "$@" 2>&1', "sh", ...args], {
+                cwd: this.dir,
+                encoding: "utf8",
+                input,
+                env: this.env(),
+            });
+        } catch (error) {
+            return (error as { stdout?: string }).stdout ?? "";
         }
     }
 

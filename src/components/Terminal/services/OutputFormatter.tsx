@@ -78,8 +78,36 @@ export class OutputFormatterService {
     }
 
     renderTerminalOutput(line: string): React.ReactNode {
-        // An editor request (git rebase -i) is handled by the terminal, never shown.
-        if (line.startsWith("__OPEN_EDITOR__:")) return null;
+        // An editor request (git rebase -i), the hunk picker (git add -p) and the merge tool
+        // (git mergetool) are opened by the terminal, never shown.
+        if (
+            line.startsWith("__OPEN_EDITOR__:") ||
+            line.startsWith("__OPEN_MERGETOOL__:") ||
+            line === "__OPEN_PATCH__"
+        ) {
+            return null;
+        }
+
+        // A patch-mode prompt with the key that answered it: "(1/2) Stage this hunk [y,n,q,…]? y".
+        // The question reads quietly, the answer stands out — it is what decided the hunk.
+        const prompt = /^(\(\d+\/\d+\) )(.*\]\? )(\S?)$/.exec(line);
+        if (prompt) {
+            return (
+                <div className="mt-1">
+                    <span className="text-[var(--term-text)] opacity-60">{prompt[1]}</span>
+                    <span className="text-[var(--term-accent)]">{prompt[2]}</span>
+                    <span className="font-semibold text-[var(--term-prompt)]">{prompt[3]}</span>
+                </div>
+            );
+        }
+
+        // `git mergetool`: the conflict it is about to open, and a merge that was given up.
+        if (/^(Normal|Deleted) merge conflict for '/.test(line)) {
+            return <div className="font-semibold text-[var(--term-warning)]">{line}</div>;
+        }
+        if (/^merge of .+ failed$/.test(line)) {
+            return <div className="text-[var(--term-error)]">{line}</div>;
+        }
 
         // A conflict is the line to notice in a merge, pull, rebase or cherry-pick.
         if (line.startsWith("CONFLICT ") || line.startsWith("ERROR: content conflict")) {

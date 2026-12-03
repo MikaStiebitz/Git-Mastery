@@ -1,4 +1,11 @@
-import { createLevel, createStory, createInitialState, createFileStructure, createGitState } from "../LevelCreator";
+import {
+    createLevel,
+    createRequirement,
+    createStory,
+    createInitialState,
+    createFileStructure,
+    createGitState,
+} from "../LevelCreator";
 
 const workflowLevel1 = createLevel({
     id: 1,
@@ -394,9 +401,97 @@ const workflowLevel4 = createLevel({
     }),
 });
 
+// Level 5: Git aliases — your own short commands, stored with git config
+const workflowLevel5 = createLevel({
+    id: 5,
+    name: "workflow.level5.name",
+    description: "workflow.level5.description",
+    objectives: [
+        "workflow.level5.objective1",
+        "workflow.level5.objective2",
+        "workflow.level5.objective3",
+        "workflow.level5.objective4",
+    ],
+    hints: ["workflow.level5.hint1", "workflow.level5.hint2", "workflow.level5.hint3", "workflow.level5.hint4"],
+    requirementLogic: "all",
+    requirements: [
+        createRequirement({
+            id: "alias-st",
+            command: "git config",
+            requiresArgs: ["--global", "alias.st", "status"],
+            checkConfigSet: "alias.st",
+            description: "workflow.level5.requirement1.description",
+            successMessage: "workflow.level5.requirement1.success",
+        }),
+        createRequirement({
+            // `git st` runs (and counts) as `git status` once the alias exists.
+            id: "use-alias-st",
+            command: "git status",
+            description: "workflow.level5.requirement2.description",
+            successMessage: "workflow.level5.requirement2.success",
+        }),
+        createRequirement({
+            id: "alias-lg",
+            command: "git config",
+            requiresArgs: ["--global", "alias.lg"],
+            checkConfigSet: "alias.lg",
+            description: "workflow.level5.requirement3.description",
+            successMessage: "workflow.level5.requirement3.success",
+        }),
+        createRequirement({
+            id: "use-alias-lg",
+            command: "git log",
+            description: "workflow.level5.requirement4.description",
+            successMessage: "workflow.level5.requirement4.success",
+        }),
+    ],
+    story: createStory({
+        title: "workflow.level5.story.title",
+        narrative: "workflow.level5.story.narrative",
+        realWorldContext: "workflow.level5.story.realWorldContext",
+        taskIntroduction: "workflow.level5.story.taskIntroduction",
+    }),
+    initialState: createInitialState({
+        files: [
+            createFileStructure("/README.md", "# TechStart Shop\n\nThe TechStart online shop."),
+            createFileStructure("/src/app.js", 'console.log("TechStart shop is running");'),
+            createFileStructure("/src/cart.js", "// Shopping cart\nmodule.exports = {};"),
+        ],
+        git: createGitState({
+            initialized: true,
+            currentBranch: "main",
+            branches: ["main", "feature/wishlist"],
+            commits: [
+                { message: "Initial commit", files: ["/README.md", "/src/app.js"] },
+                { message: "Add shopping cart", files: ["/src/cart.js"] },
+                {
+                    message: "Start wishlist",
+                    branch: "feature/wishlist",
+                    files: ["/src/wishlist.js"],
+                    contents: { "/src/wishlist.js": "// Wishlist\nmodule.exports = [];" },
+                },
+                { message: "", files: [], branch: "main" },
+                {
+                    message: "Show cart badge in header",
+                    files: ["/src/app.js"],
+                    contents: { "/src/app.js": 'console.log("TechStart shop is running");\nrenderCartBadge();' },
+                },
+            ],
+            fileChanges: [
+                {
+                    path: "/src/cart.js",
+                    status: "modified",
+                    content: "// Shopping cart\nmodule.exports = { items: [] };",
+                },
+            ],
+        }),
+    }),
+});
+
 export const workflowLevels = {
     1: workflowLevel1,
     2: workflowLevel2,
     3: workflowLevel3,
     4: workflowLevel4,
+    5: workflowLevel5,
 };

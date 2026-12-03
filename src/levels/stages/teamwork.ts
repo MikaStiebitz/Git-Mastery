@@ -407,9 +407,106 @@ const teamworkLevel4 = createLevel({
     }),
 });
 
+// Level 5: git pull --rebase — catch up with the team without a merge bubble
+const teamworkLevel5 = createLevel({
+    id: 5,
+    name: "teamwork.level5.name",
+    description: "teamwork.level5.description",
+    objectives: [
+        "teamwork.level5.objective1",
+        "teamwork.level5.objective2",
+        "teamwork.level5.objective3",
+        "teamwork.level5.objective4",
+    ],
+    hints: ["teamwork.level5.hint1", "teamwork.level5.hint2", "teamwork.level5.hint3", "teamwork.level5.hint4"],
+    requirementLogic: "all",
+    requirements: [
+        createRequirement({
+            id: "commit-search-fix",
+            command: "git commit",
+            requiresArgs: ["-m"],
+            description: "teamwork.level5.requirement1.description",
+            successMessage: "teamwork.level5.requirement1.success",
+        }),
+        createRequirement({
+            id: "pull-rebase",
+            command: "git pull",
+            requiresArgs: ["--rebase"],
+            // The teammate's commit has to be in your history afterwards.
+            checkCommitMessageContains: "Update changelog for 2.3",
+            description: "teamwork.level5.requirement2.description",
+            successMessage: "teamwork.level5.requirement2.success",
+        }),
+        createRequirement({
+            id: "log-linear-history",
+            command: "git log",
+            requiresArgs: ["--oneline"],
+            description: "teamwork.level5.requirement3.description",
+            successMessage: "teamwork.level5.requirement3.success",
+        }),
+        createRequirement({
+            id: "push-after-rebase",
+            command: "git push",
+            description: "teamwork.level5.requirement4.description",
+            successMessage: "teamwork.level5.requirement4.success",
+        }),
+    ],
+    story: createStory({
+        title: "teamwork.level5.story.title",
+        narrative: "teamwork.level5.story.narrative",
+        realWorldContext: "teamwork.level5.story.realWorldContext",
+        taskIntroduction: "teamwork.level5.story.taskIntroduction",
+    }),
+    initialState: createInitialState({
+        files: [
+            createFileStructure("/CHANGELOG.md", "# Changelog\n\n## 2.2\n- Faster product pages"),
+            createFileStructure(
+                "/src/search.js",
+                "function search(products, query) {\n  return products.filter(p => p.name.includes(query));\n}",
+            ),
+        ],
+        git: createGitState({
+            initialized: true,
+            currentBranch: "main",
+            commits: [
+                {
+                    message: "Release 2.2",
+                    files: ["/CHANGELOG.md", "/src/search.js"],
+                },
+            ],
+            // Your finished fix, already staged: search should not care about upper or lower case.
+            fileChanges: [
+                {
+                    path: "/src/search.js",
+                    status: "staged",
+                    content:
+                        "function search(products, query) {\n  const q = query.toLowerCase();\n  return products.filter(p => p.name.toLowerCase().includes(q));\n}",
+                },
+            ],
+            // Meanwhile a teammate pushed to main.
+            remoteCommits: [
+                {
+                    branch: "main",
+                    commits: [
+                        {
+                            id: "remote-changelog",
+                            message: "Update changelog for 2.3",
+                            files: {
+                                "/CHANGELOG.md":
+                                    "# Changelog\n\n## 2.3\n- New checkout page\n\n## 2.2\n- Faster product pages",
+                            },
+                        },
+                    ],
+                },
+            ],
+        }),
+    }),
+});
+
 export const teamworkLevels = {
     1: teamworkLevel1,
     2: teamworkLevel2,
     3: teamworkLevel3,
     4: teamworkLevel4,
+    5: teamworkLevel5,
 };
