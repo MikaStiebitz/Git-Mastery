@@ -1,9 +1,0 @@
-{
-    "version": 1,
-    "sessions": {
-        "03dda915-695f-5d87-a2aa-ca07369a0313": {
-            "updatedAt": 1796336670254,
-            "files": { "/home/user/Git-Mastery/packages/sql-engine/src/compare.ts": { "editCount": 1, "findings": [] } }
-        }
-    }
-}

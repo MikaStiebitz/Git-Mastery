@@ -58,3 +58,6 @@ worker/coverage/
 
 # impeccable design-hook cache (generated)
 .impeccable/hook.cache.json
+
+# Local cache of the impeccable design hook
+**/.impeccable/hook.cache.json

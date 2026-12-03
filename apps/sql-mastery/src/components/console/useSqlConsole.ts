@@ -1,0 +1,248 @@
+"use client";
+
+import type { ExecOutcome, ResultSet } from "@mastery/sql-engine";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { useI18n } from "~/contexts/LanguageContext";
+import { announceEngineReady, getEngine } from "~/lib/engine";
+import type { Feedback } from "~/lib/feedback";
+
+/**
+ * The state behind one SQL console: a live database opened from a seed, what was typed and what
+ * came back, the schema for completion and the table view, and the dot commands of the sqlite3
+ * shell that a beginner actually needs (.tables, .schema, .help, .clear).
+ */
+
+export interface ConsoleEntry {
+    id: number;
+    kind: "sql" | "command" | "info";
+    /** What was typed (SQL or a dot command). */
+    input?: string;
+    outcome?: ExecOutcome;
+    /** Plain lines for dot commands and notices. */
+    lines?: string[];
+    tone?: "info" | "error" | "success";
+    /** The grader's verdict, attached once it is known. */
+    feedback?: Feedback;
+}
+
+export interface ColumnInfo {
+    name: string;
+    type: string;
+    primaryKey: boolean;
+}
+
+export interface TableInfo {
+    name: string;
+    columns: ColumnInfo[];
+}
+
+export type ConsoleStatus = "loading" | "ready" | "failed";
+
+export interface UseSqlConsoleOptions {
+    seed: string;
+    /** Called after every SQL script; may return feedback to show under it. */
+    onScript?: (script: string, outcome: ExecOutcome) => Promise<Feedback | undefined> | Feedback | undefined;
+    /** Called after a reset, so the caller can forget its own per-attempt state. */
+    onReset?: () => void;
+}
+
+export const quoteIdentifier = (name: string) => `"${name.replaceAll('"', '""')}"`;
+const quoteLiteral = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+const SCHEMA_QUERY = `SELECT m.name, p.name, p.type, p.pk
+FROM sqlite_schema AS m JOIN pragma_table_info(m.name) AS p
+WHERE m.type = 'table' AND m.name NOT LIKE 'sqlite_%'
+ORDER BY m.rowid, p.cid;`;
+
+export function parseSchema(set: ResultSet | undefined): TableInfo[] {
+    const tables: TableInfo[] = [];
+    for (const [table, column, type, pk] of set?.rows ?? []) {
+        const name = String(table);
+        let info = tables[tables.length - 1];
+        if (info?.name !== name) {
+            info = { name, columns: [] };
+            tables.push(info);
+        }
+        info.columns.push({ name: String(column), type: String(type ?? ""), primaryKey: Number(pk) > 0 });
+    }
+    return tables;
+}
+
+export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions) {
+    const { t } = useI18n();
+    const [status, setStatus] = useState<ConsoleStatus>("loading");
+    const [entries, setEntries] = useState<ConsoleEntry[]>([]);
+    const [schema, setSchema] = useState<TableInfo[]>([]);
+    const [busy, setBusy] = useState(false);
+    /** Bumped after anything that may have changed data, so views of the data re-read it. */
+    const [dataVersion, setDataVersion] = useState(0);
+    const [dbId, setDbId] = useState<number>();
+    const dbRef = useRef<number | undefined>(undefined);
+    const nextId = useRef(1);
+    // The latest callbacks, without re-opening the database when the caller re-renders.
+    const callbacks = useRef({ onScript, onReset, t });
+    callbacks.current = { onScript, onReset, t };
+
+    const push = useCallback((entry: Omit<ConsoleEntry, "id">) => {
+        const id = nextId.current++;
+        setEntries(previous => [...previous, { ...entry, id }]);
+        return id;
+    }, []);
+
+    const refreshSchema = useCallback(async (id: number) => {
+        const outcome = await getEngine().exec(id, SCHEMA_QUERY);
+        if (outcome.ok) setSchema(parseSchema(outcome.results[0]));
+    }, []);
+
+    const welcome = useCallback(
+        (version: string | null): Omit<ConsoleEntry, "id"> => ({
+            kind: "info",
+            tone: "info",
+            lines: [callbacks.current.t("console.welcome", { version: version ?? "3" })],
+        }),
+        [],
+    );
+
+    // Open the database for this seed; close it when the seed changes or the console goes away.
+    useEffect(() => {
+        let cancelled = false;
+        const engine = getEngine();
+        setStatus("loading");
+        setEntries([]);
+        setSchema([]);
+        engine.open(seed).then(
+            async id => {
+                if (cancelled) {
+                    void engine.close(id);
+                    return;
+                }
+                dbRef.current = id;
+                setDbId(id);
+                await refreshSchema(id);
+                if (cancelled) return;
+                setEntries([{ ...welcome(engine.version), id: nextId.current++ }]);
+                setStatus("ready");
+                announceEngineReady();
+            },
+            () => {
+                if (!cancelled) setStatus("failed");
+            },
+        );
+        return () => {
+            cancelled = true;
+            const id = dbRef.current;
+            dbRef.current = undefined;
+            setDbId(undefined);
+            if (id !== undefined) void engine.close(id);
+        };
+    }, [seed, refreshSchema, welcome]);
+
+    const runCommand = useCallback(
+        async (input: string) => {
+            const { t } = callbacks.current;
+            const [command = "", ...args] = input.trim().split(/\s+/);
+            const id = dbRef.current;
+            switch (command.toLowerCase()) {
+                case ".clear":
+                    setEntries([]);
+                    return;
+                case ".help":
+                    push({ kind: "command", input, lines: [t("console.help")], tone: "info" });
+                    return;
+                case ".tables": {
+                    const names = schema.map(table => table.name);
+                    push({
+                        kind: "command",
+                        input,
+                        lines: [
+                            names.length ? t("console.tables", { tables: names.join("  ") }) : t("console.noTables"),
+                        ],
+                        tone: "info",
+                    });
+                    return;
+                }
+                case ".schema": {
+                    if (id === undefined) return;
+                    const filter = args[0] ? ` AND name = ${quoteLiteral(args[0])} COLLATE NOCASE` : "";
+                    const outcome = await getEngine().exec(
+                        id,
+                        `SELECT sql FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'${filter} ORDER BY rowid;`,
+                    );
+                    const sql = outcome.ok ? (outcome.results[0]?.rows ?? []).map(row => `${String(row[0])};`) : [];
+                    push({
+                        kind: "command",
+                        input,
+                        lines: sql.length
+                            ? sql
+                            : [args[0] ? t("console.noSuchTable", { table: args[0] }) : t("console.noTables")],
+                        tone: sql.length ? "info" : "error",
+                    });
+                    return;
+                }
+                default:
+                    push({ kind: "command", input, lines: [t("console.unknownCommand", { command })], tone: "error" });
+            }
+        },
+        [push, schema],
+    );
+
+    const run = useCallback(
+        async (text: string) => {
+            const input = text.trim();
+            const id = dbRef.current;
+            if (!input || id === undefined || busy) return;
+            if (input.startsWith(".")) {
+                await runCommand(input);
+                return;
+            }
+            setBusy(true);
+            try {
+                const outcome = await getEngine().exec(id, input);
+                const entryId = push({ kind: "sql", input, outcome });
+                await refreshSchema(id);
+                setDataVersion(version => version + 1);
+                const feedback = await callbacks.current.onScript?.(input, outcome);
+                if (feedback) {
+                    setEntries(previous =>
+                        previous.map(entry => (entry.id === entryId ? { ...entry, feedback } : entry)),
+                    );
+                }
+            } finally {
+                setBusy(false);
+            }
+        },
+        [busy, push, refreshSchema, runCommand],
+    );
+
+    /** Back to the seed: a fresh database, an empty screen, no history for the grader. */
+    const reset = useCallback(async () => {
+        const engine = getEngine();
+        const old = dbRef.current;
+        setBusy(true);
+        try {
+            const id = await engine.open(seed);
+            dbRef.current = id;
+            setDbId(id);
+            if (old !== undefined) void engine.close(old);
+            await refreshSchema(id);
+            callbacks.current.onReset?.();
+            setEntries([
+                { ...welcome(engine.version), id: nextId.current++ },
+                {
+                    kind: "info",
+                    tone: "success",
+                    lines: [callbacks.current.t("level.resetDone")],
+                    id: nextId.current++,
+                },
+            ]);
+            setDataVersion(version => version + 1);
+        } finally {
+            setBusy(false);
+        }
+    }, [seed, refreshSchema, welcome]);
+
+    return { status, entries, schema, busy, dataVersion, dbId, run, reset };
+}
+
+export type SqlConsoleState = ReturnType<typeof useSqlConsole>;

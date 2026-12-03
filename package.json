@@ -3,14 +3,16 @@
     "version": "0.0.0",
     "private": true,
     "type": "module",
-    "description": "Git Mastery and its sister apps: one platform, one learning engine per app.",
+    "description": "Git Mastery and SQL Mastery: one platform, one learning engine per app.",
     "workspaces": [
         "packages/*",
         "apps/*"
     ],
     "scripts": {
         "dev": "npm run dev -w git-mastery",
+        "dev:sql": "npm run dev -w sql-mastery",
         "build": "npm run build -w git-mastery",
+        "build:sql": "npm run build -w sql-mastery",
         "test": "npm run test -w git-mastery",
         "test:run": "npm run test:run --workspaces --if-present",
         "typecheck": "npm run typecheck --workspaces --if-present",

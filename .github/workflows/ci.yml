@@ -91,3 +91,22 @@ jobs:
             - run: npm ci
             - run: npm run typecheck
             - run: npm test
+
+    # SQL Mastery: typecheck, the course checks (every level solved in real SQLite) and the export.
+    sql-mastery:
+        name: SQL Mastery
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: apps/sql-mastery
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+            - run: npm ci
+              working-directory: .
+            - run: npm run typecheck
+            - run: npm run test:run
+            - run: npm run build

@@ -1,0 +1,206 @@
+import type { ResultSet } from "@mastery/sql-engine";
+import { describe, expect, it } from "vitest";
+
+import { complete } from "~/lib/completion";
+import { changesData, feedbackFor, formatRow } from "~/lib/feedback";
+import {
+    EMPTY_PROGRESS,
+    isUnlocked,
+    nextOpenLevel,
+    parseProgress,
+    starsFor,
+    summary,
+    withCompletion,
+} from "~/lib/progress";
+import { diffTable } from "~/lib/tableDiff";
+import { ALL_LEVELS } from "~/content";
+import { de } from "~/translations/de";
+import { en } from "~/translations/en";
+
+const set = (columns: string[], display: string[][]): ResultSet => ({
+    columns,
+    display,
+    rows: display,
+    types: display.map(row => row.map(() => "text" as const)),
+    truncated: false,
+});
+
+describe("diffTable", () => {
+    const before = set(
+        ["__rowid", "id", "stock"],
+        [
+            ["1", "1", "0"],
+            ["2", "2", "4"],
+            ["3", "3", "0"],
+        ],
+    );
+
+    it("marks changed cells, added rows and deleted rows in place", () => {
+        const after = set(
+            ["__rowid", "id", "stock"],
+            [
+                ["1", "1", "5"],
+                ["3", "3", "0"],
+                ["4", "4", "9"],
+            ],
+        );
+        const diff = diffTable(before, after);
+        expect(diff.columns).toEqual(["id", "stock"]);
+        expect(diff.rows.map(row => [row.key, row.state])).toEqual([
+            ["1", "changed"],
+            ["removed-2", "removed"],
+            ["3", "same"],
+            ["4", "added"],
+        ]);
+        expect([...diff.rows[0]!.changedColumns]).toEqual([1]);
+        expect(diff.rows[1]!.cells).toEqual(["2", "4"]);
+        expect(diff.counts).toEqual({ added: 1, changed: 1, removed: 1 });
+    });
+
+    it("treats a table the learner created as plain data", () => {
+        const diff = diffTable(undefined, set(["__rowid", "x"], [["1", "a"]]));
+        expect(diff.rows.map(row => row.state)).toEqual(["same"]);
+        expect(diff.counts).toEqual({ added: 0, changed: 0, removed: 0 });
+    });
+});
+
+describe("complete", () => {
+    const context = { tables: ["products", "orders"], columns: ["price", "product_id", "name"] };
+
+    it("completes keywords in the case they were started in", () => {
+        expect(complete("sel", 3, context)?.replacement).toBe("select");
+        expect(complete("SEL", 3, context)?.replacement).toBe("SELECT");
+    });
+
+    it("completes names and stops at a shared prefix", () => {
+        expect(complete("SELECT na", 9, context)?.replacement).toBe("name");
+        // `orders` and the keyword ORDER share "order", so that is as far as Tab can go.
+        expect(complete("SELECT * FROM ord", 17, context)?.candidates).toEqual(["orders", "order"]);
+        const ambiguous = complete("SELECT pro", 10, context)!;
+        expect(ambiguous.replacement).toBe("product");
+        expect(ambiguous.candidates).toEqual(["products", "product_id"]);
+    });
+
+    it("completes dot commands only at the start", () => {
+        expect(complete(".ta", 3, context)?.replacement).toBe(".tables");
+        expect(complete("SELECT .ta", 10, context)).toBeUndefined();
+    });
+
+    it("returns nothing when nothing fits", () => {
+        expect(complete("SELECT zzz", 10, context)).toBeUndefined();
+        expect(complete("SELECT ", 7, context)).toBeUndefined();
+    });
+});
+
+describe("feedback", () => {
+    const t = (key: keyof typeof en, values?: Record<string, string | number>) =>
+        Object.entries(values ?? {}).reduce<string>(
+            (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+            en[key],
+        );
+    const task = { kind: "query" as const, solution: "SELECT 1;" };
+
+    it("writes rows the way they would be typed", () => {
+        expect(formatRow(["O'Brien", null, 3.5])).toBe("('O''Brien', NULL, 3.5)");
+    });
+
+    it("explains a shape mismatch before anything else", () => {
+        const feedback = feedbackFor(
+            {
+                passed: false,
+                visible: { comparison: { equal: false, mismatch: { kind: "columnCount", expected: 2, actual: 6 } } },
+                missingKeywords: ["WHERE"],
+            },
+            task,
+            ["SELECT * FROM products;"],
+            t,
+        );
+        expect(feedback).toEqual({
+            tone: "hint",
+            title: en["feedback.notYet"],
+            detail: "Expected 2 columns, yours has 6.",
+        });
+    });
+
+    it("says when an answer only fits the visible rows", () => {
+        const feedback = feedbackFor(
+            {
+                passed: false,
+                visible: { comparison: { equal: true } },
+                hidden: { comparison: { equal: false, mismatch: { kind: "rowCount", expected: 3, actual: 2 } } },
+                missingKeywords: [],
+            },
+            task,
+            ["SELECT 1;"],
+            t,
+        );
+        expect(feedback?.detail).toBe(en["feedback.hiddenOnly"]);
+    });
+
+    it("stays quiet about a query that failed, whose error is already shown", () => {
+        const feedback = feedbackFor(
+            {
+                passed: false,
+                visible: { comparison: { equal: false, mismatch: { kind: "noResult" } }, error: "x" },
+                missingKeywords: [],
+            },
+            task,
+            ["SELECT nope;"],
+            t,
+        );
+        expect(feedback).toBeUndefined();
+    });
+
+    it("knows which scripts change data", () => {
+        expect(changesData(["SELECT 1;", "BEGIN; COMMIT;"])).toBe(false);
+        expect(changesData(["SELECT 1; DELETE FROM t;"])).toBe(true);
+    });
+});
+
+describe("progress", () => {
+    const first = ALL_LEVELS[0]!.level.id;
+    const second = ALL_LEVELS[1]!.level.id;
+    const now = new Date("2026-12-03T10:00:00Z");
+
+    it("gives stars like Git Mastery", () => {
+        expect([0, 1, 2, 3, 9].map(starsFor)).toEqual([3, 2, 2, 1, 1]);
+    });
+
+    it("unlocks levels one after another", () => {
+        expect(isUnlocked(EMPTY_PROGRESS, first)).toBe(true);
+        expect(isUnlocked(EMPTY_PROGRESS, second)).toBe(false);
+        const progress = withCompletion(EMPTY_PROGRESS, first, 2, now);
+        expect(isUnlocked(progress, second)).toBe(true);
+        expect(nextOpenLevel(progress)?.level.id).toBe(second);
+        expect(isUnlocked(progress, "no-such-level")).toBe(false);
+    });
+
+    it("only ever raises the stars of a replayed level", () => {
+        const once = withCompletion(EMPTY_PROGRESS, first, 2, now);
+        expect(withCompletion(once, first, 1, new Date())).toBe(once);
+        const better = withCompletion(once, first, 3, new Date("2027-01-01"));
+        expect(better.levels[first]).toEqual({ stars: 3, at: now.toISOString() });
+        expect(summary(better)).toMatchObject({ completed: 1, xp: 10, stars: 3 });
+    });
+
+    it("survives anything stored under its key", () => {
+        expect(parseProgress(null)).toEqual(EMPTY_PROGRESS);
+        expect(parseProgress("{nope")).toEqual(EMPTY_PROGRESS);
+        expect(parseProgress(JSON.stringify({ version: 2, levels: {} }))).toEqual(EMPTY_PROGRESS);
+        expect(
+            parseProgress(
+                JSON.stringify({ version: 1, levels: { a: { stars: 4, at: "x" }, b: { stars: 1, at: "y" } } }),
+            ),
+        ).toEqual({ version: 1, levels: { b: { stars: 1, at: "y" } } });
+    });
+});
+
+describe("translations", () => {
+    it("keep the same placeholders in every language", () => {
+        const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort();
+        for (const key of Object.keys(en) as (keyof typeof en)[]) {
+            expect(de[key].trim(), key).not.toBe("");
+            expect(placeholders(de[key]), key).toEqual(placeholders(en[key]));
+        }
+    });
+});
