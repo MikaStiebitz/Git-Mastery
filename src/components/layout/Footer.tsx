@@ -8,13 +8,16 @@ import {
     HelpCircle,
     Home,
     LifeBuoy,
+    MessagesSquare,
     Scale,
+    School,
 } from "lucide-react";
 import { useSponsor } from "../SponsorDialog";
 import Link from "next/link";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { ProTipDisplay } from "../ProTipDisplay";
 import { InstallAppButton } from "../pwa/InstallAppButton";
+import { accountsEnabled } from "~/lib/accountApi";
 
 interface FooterProps {
     className?: string;
@@ -34,9 +37,12 @@ export function Footer({ className = "", hideProTips = false }: FooterProps) {
         { href: "/", label: t("nav.home"), icon: Home },
         { href: "/playground", label: t("nav.playground"), icon: BookCopy },
         { href: "/arcade", label: t("nav.arcade"), icon: Gamepad2 },
+        { href: "/simulation", label: t("nav.simulation"), icon: MessagesSquare },
         { href: "/installation", label: t("nav.installation"), icon: Download },
         { href: "/faq", label: t("nav.faq"), icon: HelpCircle },
         { href: "/rescue", label: t("nav.rescue"), icon: LifeBuoy },
+        // Classes need accounts, so the door exists only in builds that have them, as in the top bar.
+        ...(accountsEnabled() ? [{ href: "/classroom", label: t("classroom.nav"), icon: School }] : []),
     ];
 
     return (

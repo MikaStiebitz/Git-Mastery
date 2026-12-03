@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "~/components/ui/button";
 import { Textarea } from "~/components/ui/textarea";
 import { GitMerge, Timer, Trophy, X, ChevronDown, ChevronRight, Copy, CheckCircle, XCircle } from "lucide-react";
@@ -172,6 +172,12 @@ export function MergeMaster({ onComplete, onClose, difficulty = "beginner" }: Me
     const [currentScenario, setCurrentScenario] = useState(0);
     const [score, setScore] = useState(0);
     const [timeLeft, setTimeLeft] = useState(120); // 2 minutes for more complex tasks
+    // The final score is reported from a timeout set when the last answer came in, and the closures
+    // there still hold the score and clock of that earlier render: the last answer's points went
+    // missing from the result. Refs always hold the current values.
+    const scoreRef = useRef(0);
+    const timeLeftRef = useRef(120);
+    const endedRef = useRef(false);
     const [gameStarted, setGameStarted] = useState(false);
     const [gameEnded, setGameEnded] = useState(false);
     const [resolution, setResolution] = useState("");
@@ -204,12 +210,11 @@ export function MergeMaster({ onComplete, onClose, difficulty = "beginner" }: Me
     };
 
     const endGame = useCallback(() => {
-        if (!gameEnded) {
-            setGameEnded(true);
-            const finalScore = Math.max(0, score + Math.floor(timeLeft / 2)); // Smaller time bonus
-            onComplete(finalScore);
-        }
-    }, [gameEnded, score, timeLeft, onComplete]);
+        if (endedRef.current) return;
+        endedRef.current = true;
+        setGameEnded(true);
+        onComplete(Math.max(0, scoreRef.current + Math.floor(timeLeftRef.current / 2)));
+    }, [onComplete]);
 
     const startGame = () => {
         const scenarios = getFilteredScenarios(difficulty);
@@ -217,6 +222,9 @@ export function MergeMaster({ onComplete, onClose, difficulty = "beginner" }: Me
         setGameStarted(true);
         setCurrentScenario(0);
         setScore(0);
+        scoreRef.current = 0;
+        timeLeftRef.current = 120;
+        endedRef.current = false;
         setTimeLeft(120);
         setGameEnded(false);
         setResolution("");
@@ -227,7 +235,11 @@ export function MergeMaster({ onComplete, onClose, difficulty = "beginner" }: Me
     // Timer effect
     useEffect(() => {
         if (gameStarted && !gameEnded && timeLeft > 0) {
-            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+            const timer = setTimeout(() => {
+                if (endedRef.current) return;
+                timeLeftRef.current = timeLeft - 1;
+                setTimeLeft(timeLeft - 1);
+            }, 1000);
             return () => clearTimeout(timer);
         } else if (timeLeft === 0) {
             endGame();
@@ -318,14 +330,15 @@ export function MergeMaster({ onComplete, onClose, difficulty = "beginner" }: Me
     };
 
     const handleSubmitResolution = () => {
-        if (!resolution.trim()) return;
+        if (!resolution.trim() || feedback.type !== null) return;
 
         const scenario = selectedScenarios[currentScenario];
         if (!scenario) return;
 
         const result = evaluateResolution(resolution, scenario.correctResolution);
 
-        setScore(score + result.points);
+        scoreRef.current += result.points;
+        setScore(scoreRef.current);
         setFeedback({
             type: result.isCorrect ? "good" : "bad",
             message: result.reason,

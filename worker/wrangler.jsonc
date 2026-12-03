@@ -36,8 +36,10 @@
     // on the D1 lockout in `ratelimit.ts` for the guarantee. `period` accepts only 10 or 60.
     "ratelimits": [
         { "name": "RL_LOGIN_USER", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } },
-        { "name": "RL_LOGIN_IP", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
-        { "name": "RL_REGISTER_IP", "namespace_id": "1003", "simple": { "limit": 4, "period": 60 } },
+        // Per IP, and a school lab shares one: a class of 30 signs in or signs up together at the
+        // start of a lesson. Sized so that takes a minute or two, not a quarter of an hour.
+        { "name": "RL_LOGIN_IP", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
+        { "name": "RL_REGISTER_IP", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
         { "name": "RL_SYNC_USER", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
         { "name": "RL_LEADERBOARD_IP", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } },
         // The anonymous level funnel, counted in data points (one per event), not in requests. It
@@ -47,6 +49,19 @@
         // a classroom of about thirty behind one address still fits. Numbered apart from the
         // account limiters (100x) so a new one of those can never share its counter.
         { "name": "RL_TELEMETRY_IP", "namespace_id": "1101", "simple": { "limit": 60, "period": 60 } },
+        // Joining a class per account. Codes are 31^8 strong, so this is not what stops guessing;
+        // it stops one client hammering the lookup.
+        { "name": "RL_CLASS_JOIN", "namespace_id": "1006", "simple": { "limit": 10, "period": 60 } },
+        // Previewing a join code per IP, before sign-up. A whole class opens the invite link in the
+        // same minute from one school address, so this is sized for that, not for one person.
+        { "name": "RL_CLASS_PREVIEW", "namespace_id": "1008", "simple": { "limit": 120, "period": 60 } },
+        // Opening a class per account. The teacher's dashboard reads every member's progress, so
+        // this bounds what one account can spend of the daily read quota. The page itself
+        // refreshes every 3 minutes; 12 a minute leaves room for clicking around and saving.
+        { "name": "RL_CLASS_READ", "namespace_id": "1009", "simple": { "limit": 12, "period": 60 } },
+        // A teacher's writes and role switches, per account. Far above what a person clicking
+        // through the settings does, far below what would dent the daily write quota.
+        { "name": "RL_CLASS_WRITE", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } },
     ],
 
     // Where `POST /v1/telemetry` writes: one data point per level event (start, hint, reset,

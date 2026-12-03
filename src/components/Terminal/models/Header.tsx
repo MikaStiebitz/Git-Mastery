@@ -15,6 +15,7 @@ export function TerminalHeader({
     handleShowHelp,
     handleReset,
     handleShowThemes,
+    resetLabel,
     t,
 }: TerminalHeaderProps) {
     const actionClass = "hover:bg-black/20";
@@ -73,8 +74,8 @@ export function TerminalHeader({
                         className={actionClass}
                         style={{ color: theme.text }}
                         onClick={handleReset}
-                        title={t("level.resetLevel")}
-                        aria-label={t("level.resetLevel")}>
+                        title={resetLabel ?? t("level.resetLevel")}
+                        aria-label={resetLabel ?? t("level.resetLevel")}>
                         <RotateCcw className="h-4 w-4" aria-hidden="true" />
                     </Button>
                 )}

@@ -99,7 +99,8 @@ export async function loginGate(env: Env, usernameKey: string, ip: string): Prom
  *
  * No email means registration is free and unlimited by design, which makes it the cheapest way to
  * exhaust D1's daily write quota and take saving offline for everyone. This is the only thing
- * standing in the way, so it is deliberately strict.
+ * standing in the way, so it is strict; but it is per IP, and a whole class signs up from one
+ * school address at once, so it leaves room for that (see wrangler.jsonc).
  */
 export async function registerGate(env: Env, ip: string): Promise<Gate> {
     const allowed = await perLocation(env.RL_REGISTER_IP, `register:ip:${ip}`);
@@ -136,4 +137,44 @@ export async function telemetryGate(env: Env, ip: string, points: number): Promi
         if (!(await perLocation(env.RL_TELEMETRY_IP, `telemetry:ip:${ip}`))) return { ok: false, retryAfter: 60 };
     }
     return ALLOWED;
+}
+
+/**
+ * Joining a class, per account, and previewing a code, per IP: the two ways to ask "what is behind
+ * this code?". The codes carry about 40 bits, so guessing one is hopeless either way; this only
+ * keeps a single client from turning the lookup into load.
+ *
+ * The preview is unauthenticated, so it can only be keyed on the IP, and the moment it is used is
+ * a teacher handing out the invite link to a room full of students behind one school address. Its
+ * own bucket is therefore sized for a whole class opening the link in the same minute, and then
+ * some, rather than sharing the join bucket's ten.
+ */
+export async function classJoinGate(env: Env, userId: number): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_JOIN, `class:join:user:${userId}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
+}
+
+export async function classPreviewGate(env: Env, ip: string): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_PREVIEW, `class:preview:ip:${ip}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
+}
+
+/**
+ * Opening a class, per account. For its teacher that reads every member's progress on every class
+ * level (about 34,000 rows for the largest class the limits allow), so the Worker, not just the
+ * client's three-minute refresh, has to bound how often one account can do it. Saving a class
+ * answers with the same dashboard, so updates pass this gate too.
+ */
+export async function classReadGate(env: Env, userId: number): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_READ, `class:read:${userId}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 30 };
+}
+
+/**
+ * A teacher's writes (create, update, new code, delete, remove a member) and role switches. Each is
+ * a written row or a few, so this bounds what one account can spend of the daily write quota.
+ */
+export async function classWriteGate(env: Env, userId: number): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_WRITE, `class:write:${userId}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
 }

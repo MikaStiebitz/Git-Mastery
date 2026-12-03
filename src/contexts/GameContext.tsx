@@ -23,6 +23,8 @@ import type { GameContextProps, DifficultyLevel } from "~/types";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSoundManager } from "~/lib/SoundManager";
 import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
+import { getActiveClass } from "~/lib/classroom";
+import { nextInClass } from "~/components/classroom/student/nextInClass";
 import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgress";
 import { EXAM_RULES } from "~/lib/exam/rules";
 import { getGrandfatheredCourses } from "~/lib/exam/status";
@@ -520,7 +522,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Move to the next level
     const handleNextLevel = () => {
         if (isLevelCompleted) {
-            const { stageId, levelId } = levelManager.getNextLevel(currentStage, currentLevel, currentDifficulty);
+            // Inside a class, the class decides what comes next: its own order across any stage,
+            // and back to the class page once its last level is cleared. Outside one (or on a level
+            // the class does not hold) this is null and the course order below applies.
+            const inClass = nextInClass(
+                getActiveClass(),
+                currentStage,
+                currentLevel,
+                progressManager.getProgress().completedLevels,
+            );
+            if (inClass?.kind === "finished") {
+                setShouldShowStoryDialog(false);
+                router.push(inClass.href);
+                return null;
+            }
+
+            const { stageId, levelId } =
+                inClass?.kind === "level"
+                    ? { stageId: inClass.stageKey, levelId: inClass.level }
+                    : levelManager.getNextLevel(currentStage, currentLevel, currentDifficulty);
 
             // Fixed: Check if stageId and levelId are defined before using them
             if (stageId && typeof levelId === "number") {
@@ -958,6 +978,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 };
+
+/**
+ * Run a subtree against a different game: its own engine objects, output and handlers.
+ *
+ * The terminal, the file editor, the commit dialog and the commit graph all read the game from
+ * context, so a page that needs a second, independent repository — the colleague simulation plays
+ * in the colleague's repository, not in the player's current level — wraps them in this instead of
+ * re-implementing them. Everything outside the subtree keeps using the real game.
+ */
+export function GameContextOverride({ value, children }: { value: GameContextProps; children: React.ReactNode }) {
+    return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}
 
 export const useGameContext = (): GameContextProps => {
     const context = useContext(GameContext);

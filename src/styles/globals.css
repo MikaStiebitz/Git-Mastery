@@ -765,6 +765,54 @@
     }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   The colleague's chat (Real-life simulation).
+
+   A line arrives the way a message does in any chat app: it rises a few pixels
+   into place. The typing dots are the only thing that moves on its own, and only
+   while someone is typing. Without motion the line simply appears and the dots
+   stand still — "typing…" is announced in words for screen readers anyway.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+.sim-line-in {
+    animation: sim-line-in 220ms var(--ease-out-expo) both;
+}
+
+@keyframes sim-line-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.sim-typing-dot {
+    animation: sim-typing 1.1s ease-in-out infinite;
+}
+
+@keyframes sim-typing {
+    0%,
+    60%,
+    100% {
+        opacity: 0.45;
+        transform: none;
+    }
+    30% {
+        opacity: 1;
+        transform: translateY(-3px);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sim-line-in,
+    .sim-typing-dot {
+        animation: none;
+    }
+}
+
 /* Keyboard focus, everywhere, in one place. */
 @layer base {
     :focus-visible {

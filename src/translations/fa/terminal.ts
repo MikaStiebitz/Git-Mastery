@@ -6,6 +6,7 @@ const terminal = {
         "حالت محوطه بازی فعال شد. آزادانه با دستورات Git آزمایش کنید. برای کمک 'help' را تایپ کنید.",
     "terminal.levelCompleted": "سطح تکمیل شد! 🎉 'next' را تایپ کنید یا دکمه \"سطح بعدی\" را کلیک کنید.",
     "terminal.enterCommand": "یک دستور وارد کنید...",
+    "terminal.help": "راهنما",
     "terminal.typeNext": "'next' را تایپ کنید یا دکمه \"سطح بعدی\" را برای ادامه کلیک کنید.",
     "terminal.fileSaved": "فایل ذخیره شد: {path}",
     "terminal.fileRemoved": "فایل حذف شد: {path}",

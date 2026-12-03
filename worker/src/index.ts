@@ -20,15 +20,25 @@ import {
     hashSessionToken,
     verifyPassword,
 } from "./crypto";
-import { clientIp, errorResponse, handlePreflight, isQuotaExhausted, json, noContent, nowSeconds } from "./http";
+import {
+    clientIp,
+    errorResponse,
+    handlePreflight,
+    isQuotaExhausted,
+    json,
+    noContent,
+    nowSeconds,
+    readJson,
+} from "./http";
 import { foldEvents } from "./ledger";
 import { checkUsername } from "./moderation/username";
 import { getSnapshot, listedAccountIds, presentSnapshot, rankOf, sanitizeBests } from "./leaderboard";
 import { clearFailures, leaderboardGate, loginGate, recordFailure, registerGate, syncGate } from "./ratelimit";
 import { isKnownLevel } from "./catalog";
 import { handleTelemetry } from "./telemetry";
-import { MAX_BODY_BYTES, validateSyncRequest } from "./validate";
-import type { Env, SyncResponse } from "./types";
+import { validateSyncRequest } from "./validate";
+import { handleClassPreview, handleSetRole, isRole, routeClasses } from "./classes";
+import type { Env, Role, SyncResponse } from "./types";
 import * as db from "./db";
 
 /** A reject list of the most-guessed passwords. Short on purpose: a long list belongs elsewhere. */
@@ -61,27 +71,6 @@ function isAcceptablePassword(password: unknown): password is string {
     // One character repeated is long but not a password.
     if (/^(.)\1*$/.test(password)) return false;
     return true;
-}
-
-/**
- * Read a JSON body, refusing oversized ones before parsing.
- *
- * The size check comes first deliberately. Parsing a 90MB body to then discover it has too many
- * events would be exactly the CPU exhaustion an attacker wants, so the cost of a hostile request
- * has to stay near zero.
- */
-async function readJson(request: Request): Promise<unknown | undefined> {
-    const declared = request.headers.get("Content-Length");
-    if (declared !== null && Number(declared) > MAX_BODY_BYTES) return undefined;
-
-    const text = await request.text().catch(() => null);
-    if (text === null || text.length > MAX_BODY_BYTES) return undefined;
-
-    try {
-        return JSON.parse(text) as unknown;
-    } catch {
-        return undefined;
-    }
 }
 
 function bearerToken(request: Request): string | null {
@@ -123,7 +112,12 @@ async function handleRegister(request: Request, env: Env, pepper: string): Promi
 
     const body = await readJson(request);
     if (typeof body !== "object" || body === null) return errorResponse("malformed", 400, request, env);
-    const { username, password } = body as { username?: unknown; password?: unknown };
+    const { username, password, role } = body as { username?: unknown; password?: unknown; role?: unknown };
+
+    // Clients from before classrooms send no role, and every account they made was a player's, so
+    // absence means student. Any other value is a broken client rather than a choice to guess at.
+    if (role !== undefined && !isRole(role)) return errorResponse("malformed", 400, request, env);
+    const accountRole: Role = role ?? "student";
 
     const name = checkUsername(username);
     if (!name.ok) return json({ error: "invalid_username", reason: name.reason }, 400, request, env);
@@ -133,12 +127,26 @@ async function handleRegister(request: Request, env: Env, pepper: string): Promi
     const { token, tokenHash } = await createSessionToken();
     const expiresAt = sessionExpiry(env);
 
-    const userId = await db.createUser(env.DB, name.username, name.normalized, passwordHash, tokenHash, expiresAt);
+    const userId = await db.createUser(
+        env.DB,
+        name.username,
+        name.normalized,
+        passwordHash,
+        tokenHash,
+        expiresAt,
+        accountRole,
+    );
     if (userId === 0) return errorResponse("username_taken", 409, request, env);
 
     const state = await db.loadState(env.DB, userId);
     return json(
-        { token, expiresAt: new Date(expiresAt * 1000).toISOString(), username: name.username, state },
+        {
+            token,
+            expiresAt: new Date(expiresAt * 1000).toISOString(),
+            username: name.username,
+            role: accountRole,
+            state,
+        },
         201,
         request,
         env,
@@ -188,7 +196,13 @@ async function handleLogin(request: Request, env: Env, pepper: string): Promise<
 
     const state = await db.loadState(env.DB, user.id);
     return json(
-        { token, expiresAt: new Date(expiresAt * 1000).toISOString(), username: user.username, state },
+        {
+            token,
+            expiresAt: new Date(expiresAt * 1000).toISOString(),
+            username: user.username,
+            role: user.role,
+            state,
+        },
         200,
         request,
         env,
@@ -395,6 +409,9 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     // Anonymous and secret-free: answered even by a Worker that was deployed without its pepper.
     if (path === "/v1/telemetry" && method === "POST") return handleTelemetry(request, env);
+    // Public, like the leaderboard: the invite page shows what a code leads to before the visitor
+    // has an account. It reads one class by its code and never needs the pepper.
+    if (path === "/v1/classes/preview" && method === "GET") return handleClassPreview(request, env, url);
 
     // Everything past this point either hashes a password or reads a session, and both need the
     // pepper. A missing secret is a deploy error, so it fails loudly rather than degrading.
@@ -426,7 +443,11 @@ async function route(request: Request, env: Env): Promise<Response> {
 
     if (path === "/v1/state" && method === "GET") {
         return json(
-            { username: auth.session.username, state: await db.loadState(env.DB, auth.session.userId) },
+            {
+                username: auth.session.username,
+                role: auth.session.role,
+                state: await db.loadState(env.DB, auth.session.userId),
+            },
             200,
             request,
             env,
@@ -438,6 +459,11 @@ async function route(request: Request, env: Env): Promise<Response> {
     if (path === "/v1/account/username" && method === "POST") return handleChangeUsername(request, env, auth);
     if (path === "/v1/account/leaderboard" && method === "POST") {
         return handleLeaderboardVisibility(request, env, auth);
+    }
+    if (path === "/v1/account/role" && method === "POST") return handleSetRole(request, env, auth.session);
+
+    if (path === "/v1/classes" || path.startsWith("/v1/classes/")) {
+        return routeClasses(request, env, auth.session, path, method);
     }
 
     if (path === "/v1/account/reset" && method === "POST") {

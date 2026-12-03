@@ -25,6 +25,7 @@ import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { MINIGAMES } from "~/components/minigames/registry";
 import { RankChip } from "~/components/RankChip";
+import { ShareProgressButton } from "~/components/share/ShareButtons";
 import { ACHIEVEMENT_ICONS } from "~/components/achievementIcons";
 import { getAchievements, maxStars } from "~/lib/achievements";
 import { ProgressManager } from "~/models/ProgressManager";
@@ -68,7 +69,10 @@ export function AchievementsSection() {
                         </h2>
                         <p className="text-gm-ink-soft mt-2 max-w-prose">{t("achievements.subtitle")}</p>
                     </div>
-                    <RankChip score={progress.score} />
+                    <div className="flex flex-wrap items-center gap-3">
+                        <RankChip score={progress.score} />
+                        <ShareProgressButton size="sm" />
+                    </div>
                 </div>
 
                 <p className="text-gm-ink-soft mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm font-semibold">

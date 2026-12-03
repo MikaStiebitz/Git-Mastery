@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Award, Check, Copy, Download, GraduationCap, Linkedin, Lock, Printer, Share2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Award, Check, Download, GraduationCap, Linkedin, Lock, Printer } from "lucide-react";
 import { fill } from "~/components/exam/text";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
+import { ShareTrigger } from "~/components/share/ShareButtons";
+import { buildCertificateCard } from "~/lib/share/buildCards";
 import {
     CERTIFICATE_ISSUED_STORAGE_KEY,
     canvasToBlob,
@@ -13,8 +15,6 @@ import {
     getCertificateId,
     getCertificates,
     getLinkedInAddToProfileUrl,
-    getLinkedInShareUrl,
-    getShareCaption,
     renderCertificate,
     type Certificate,
 } from "~/lib/certificate";
@@ -127,21 +127,33 @@ function printCertificateBlob(blob: Blob, title: string) {
     document.body.appendChild(frame);
 }
 
-/** The date a course certificate was first issued, remembered so re-downloading never changes it. */
-function getIssuedAt(difficultyId: DifficultyLevel): Date {
-    let stored: Record<string, string> = {};
+function readIssuedDates(): Record<string, string> {
     try {
-        stored = JSON.parse(readStored(ISSUED_KEY) ?? "{}") as Record<string, string>;
+        return JSON.parse(readStored(ISSUED_KEY) ?? "{}") as Record<string, string>;
     } catch {
-        stored = {};
+        return {};
     }
-    const existing = stored[difficultyId] ? new Date(stored[difficultyId]) : null;
-    if (existing && !Number.isNaN(existing.getTime())) return existing;
+}
 
-    const now = new Date();
-    stored[difficultyId] = now.toISOString();
+/** The date a course certificate was first issued, or null if it has not been issued yet. Writes nothing. */
+function readIssuedAt(difficultyId: DifficultyLevel): Date | null {
+    const value = readIssuedDates()[difficultyId];
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
+/**
+ * The date a course certificate was first issued, remembered so re-downloading never changes it.
+ * On the first issue it records `when`: the moment the player saw in a preview, if there was one.
+ */
+function getIssuedAt(difficultyId: DifficultyLevel, when: Date = new Date()): Date {
+    const existing = readIssuedAt(difficultyId);
+    if (existing) return existing;
+
+    const stored = readIssuedDates();
+    stored[difficultyId] = when.toISOString();
     writeStored(ISSUED_KEY, JSON.stringify(stored));
-    return now;
+    return when;
 }
 
 function CertificateCard({
@@ -154,8 +166,7 @@ function CertificateCard({
     onIssued?: () => void;
 }) {
     const { t } = useLanguage();
-    const [notice, setNotice] = useState<string | null>(null);
-    const canShareFiles = typeof navigator !== "undefined" && typeof navigator.canShare === "function";
+    const { progressManager } = useGameContext();
     const finalName = (getLockedName() ?? name).trim();
     const ready = certificate.earned && finalName.length > 0;
 
@@ -190,43 +201,49 @@ function CertificateCard({
         printCertificateBlob(result.blob, `${certificate.title} – ${result.issuedName}`);
     };
 
-    const share = async () => {
-        if (!ready) return;
-        const result = await build();
-        if (!result) return;
-        const { blob, issuedName } = result;
-        const file = new File([blob], getCertificateFilename(issuedName, certificate), { type: "image/png" });
-        if (navigator.canShare?.({ files: [file] })) {
-            try {
-                await navigator.share({ files: [file], text: getShareCaption(certificate) });
-            } catch {
-                // Sheet dismissed by the player.
-            }
-        } else {
-            await download();
-        }
-    };
-
-    const copyCaption = async () => {
-        try {
-            await navigator.clipboard.writeText(getShareCaption(certificate));
-            setNotice("Caption copied — paste it into your post.");
-        } catch {
-            setNotice("Could not copy. Select the text manually from the LinkedIn dialog.");
-        }
-    };
-
-    const openLinkedIn = (kind: "profile" | "share") => {
-        if (!ready) return;
+    /** Locks the name (issuing the certificate, like a download does) and returns what was issued. */
+    const issue = (previewedAt?: Date) => {
+        if (!ready) return null;
         const issuedName = lockCertificateName(finalName);
-        if (!issuedName) return;
+        if (!issuedName) return null;
         onIssued?.();
-        const issuedAt = getIssuedAt(certificate.difficultyId);
+        const issuedAt = getIssuedAt(certificate.difficultyId, previewedAt);
         const certId = getCertificateId(issuedName, certificate.difficultyId, issuedAt);
-        const url =
-            kind === "profile" ? getLinkedInAddToProfileUrl(certificate, certId, issuedAt) : getLinkedInShareUrl();
-        if (kind === "share") void copyCaption();
+        return { issuedName, issuedAt, certId };
+    };
+
+    const addToLinkedInProfile = () => {
+        const issued = issue();
+        if (!issued) return;
+        const url = getLinkedInAddToProfileUrl(certificate, issued.certId, issued.issuedAt);
         window.open(url, "_blank", "noopener,noreferrer");
+    };
+
+    // The certificate itself and the social cards share one dialog: preview, format, every network.
+    const shareCard = (holderName: string, issuedAt: Date) =>
+        buildCertificateCard({
+            certificate,
+            holderName,
+            certId: getCertificateId(holderName, certificate.difficultyId, issuedAt),
+            issuedAt,
+            completedLevels: progressManager.getProgress().completedLevels,
+            t,
+        });
+
+    // Opening the dialog only previews: nothing is locked until the image is actually shared. A
+    // certificate not issued yet previews with today's date and an ID made from that moment, so
+    // issuing must reuse the same moment, or the shared image would differ from the preview.
+    const previewedAt = useRef<Date | null>(null);
+    const previewShareCard = () => {
+        if (!ready) return null;
+        previewedAt.current = readIssuedAt(certificate.difficultyId) ?? new Date();
+        return shareCard(finalName, previewedAt.current);
+    };
+
+    // The first download, copy or post issues the certificate, exactly like the PNG download does.
+    const issueShareCard = () => {
+        const issued = issue(previewedAt.current ?? undefined);
+        return issued ? shareCard(issued.issuedName, issued.issuedAt) : null;
     };
 
     return (
@@ -283,41 +300,20 @@ function CertificateCard({
                     <button
                         type="button"
                         disabled={!ready}
-                        onClick={() => openLinkedIn("profile")}
+                        onClick={addToLinkedInProfile}
                         className="btn-arcade btn-arcade-cyan btn-arcade-sm">
                         <Linkedin className="h-4 w-4" aria-hidden="true" /> Add to LinkedIn profile
                     </button>
-                    <button
-                        type="button"
+                    <ShareTrigger
+                        label={t("share.button")}
                         disabled={!ready}
-                        onClick={() => openLinkedIn("share")}
-                        className="btn-arcade btn-arcade-night btn-arcade-sm">
-                        <Linkedin className="h-4 w-4" aria-hidden="true" /> Share post on LinkedIn
-                    </button>
-                    {canShareFiles && (
-                        <button
-                            type="button"
-                            disabled={!ready}
-                            onClick={() => void share()}
-                            className="btn-arcade btn-arcade-grape btn-arcade-sm">
-                            <Share2 className="h-4 w-4" aria-hidden="true" /> Share to Instagram &amp; more
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        disabled={!ready}
-                        onClick={() => void copyCaption()}
-                        className="btn-arcade btn-arcade-night btn-arcade-sm">
-                        <Copy className="h-4 w-4" aria-hidden="true" /> Copy caption
-                    </button>
+                        build={previewShareCard}
+                        commit={issueShareCard}
+                        variant="secondary"
+                    />
                     {!name.trim() && (
                         <p className="text-gm-ink-dim text-xs">
                             Enter your full name above first — it is printed on the certificate.
-                        </p>
-                    )}
-                    {notice && (
-                        <p role="status" className="text-gm-ink-soft text-xs">
-                            {notice}
                         </p>
                     )}
                 </div>
