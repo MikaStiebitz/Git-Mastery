@@ -66,6 +66,8 @@ export interface ExamAttempt {
     solved: string[];
     /** Index into `taskIds` of the task on screen. */
     current: number;
+    /** When the last task was solved. The exam is over at that moment, whatever ends it on screen. */
+    completedAt?: number;
 }
 
 export function createAttempt(
@@ -100,10 +102,15 @@ export function isExpired(attempt: Pick<ExamAttempt, "startedAt" | "limitMs">, n
     return remainingMs(attempt, now) === 0;
 }
 
-/** Record a solved task. Idempotent, and ignores tasks that are not part of the attempt. */
-export function markSolved(attempt: ExamAttempt, taskId: string): ExamAttempt {
+/**
+ * Record a solved task at `now`. Idempotent, and ignores tasks that are not part of the attempt.
+ * Solving the last one stamps the attempt as complete.
+ */
+export function markSolved(attempt: ExamAttempt, taskId: string, now: number): ExamAttempt {
     if (!attempt.taskIds.includes(taskId) || attempt.solved.includes(taskId)) return attempt;
-    return { ...attempt, solved: [...attempt.solved, taskId] };
+    const solved = [...attempt.solved, taskId];
+    const complete = attempt.taskIds.every(id => solved.includes(id));
+    return { ...attempt, solved, ...(complete ? { completedAt: now } : {}) };
 }
 
 /** The first unsolved task after `from`, wrapping around; null when everything is solved. */
@@ -139,8 +146,14 @@ export function gradeAttempt(
     rules: ExamRules = EXAM_RULES[attempt.course],
 ): ExamOutcome {
     const solvedIds = attempt.solved.filter(id => attempt.taskIds.includes(id));
+    const deadline = attempt.startedAt + attempt.limitMs;
+    // Everything solved: the exam ended with the last task, not with the pause before the results,
+    // nor with a deadline that passed during it.
+    const complete = solvedIds.length === attempt.taskIds.length && attempt.completedAt !== undefined;
+    const endedAt = complete ? Math.min(attempt.completedAt!, now) : now;
+    const endReason = complete ? "completed" : reason;
     // Once the clock has run out the exam is over, however late the result is looked at.
-    const finishedAt = Math.min(now, attempt.startedAt + attempt.limitMs);
+    const finishedAt = Math.min(endedAt, deadline);
     return {
         course: attempt.course,
         taskIds: [...attempt.taskIds],
@@ -150,7 +163,7 @@ export function gradeAttempt(
         passed: solvedIds.length >= Math.min(rules.passMark, attempt.taskIds.length),
         durationMs: Math.max(0, finishedAt - attempt.startedAt),
         finishedAt,
-        reason: isExpired(attempt, now) && reason !== "completed" ? "timeout" : reason,
+        reason: isExpired(attempt, endedAt) && endReason !== "completed" ? "timeout" : endReason,
     };
 }
 
@@ -196,22 +209,26 @@ export function loadAttempt(course: DifficultyLevel, knownTaskIds: ReadonlySet<s
             data.limitMs > 0 &&
             typeof data.current === "number";
         if (!valid) return null;
-        const attempt = data as ExamAttempt;
+        const { completedAt, ...attempt } = data as ExamAttempt;
         return {
             ...attempt,
             solved: attempt.solved.filter(id => attempt.taskIds.includes(id)),
             current: Math.min(Math.max(0, Math.floor(attempt.current)), attempt.taskIds.length - 1),
+            ...(typeof completedAt === "number" && Number.isFinite(completedAt) ? { completedAt } : {}),
         };
     } catch {
         return null;
     }
 }
 
-export function saveAttempt(attempt: ExamAttempt): void {
+/** Save the attempt; false when storage refused it. */
+export function saveAttempt(attempt: ExamAttempt): boolean {
     try {
         localStorage.setItem(attemptStorageKey(attempt.course), JSON.stringify(attempt));
+        return true;
     } catch {
         // Blocked storage: the exam still runs, it just cannot survive a reload.
+        return false;
     }
 }
 
@@ -247,6 +264,8 @@ function isExamAction(value: unknown): value is ExamAction {
             return typeof action.path === "string" && typeof action.content === "string";
         case "commit":
             return typeof action.message === "string";
+        case "dismiss":
+            return true;
         default:
             return false;
     }

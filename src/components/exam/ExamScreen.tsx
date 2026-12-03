@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import {
+    attemptStorageKey,
     clearAttempt,
     createAttempt,
     drawExamTasks,
@@ -17,7 +18,7 @@ import {
     type ExamJournals,
     type ExamOutcome,
 } from "~/lib/exam/rules";
-import { getCourseExamState, getIssuedCourses } from "~/lib/exam/status";
+import { getCourseExamState, getGrandfatheredCourses } from "~/lib/exam/status";
 import type { ExamTask } from "~/lib/exam/types";
 import { examTaskIds, examTasks, getExamTask } from "~/levels/exams";
 import { ProgressManager } from "~/models/ProgressManager";
@@ -51,16 +52,55 @@ export function ExamScreen({ course }: { course: DifficultyLevel }) {
     const [issued, setIssued] = useState<Partial<Record<DifficultyLevel, boolean>>>({});
     const attemptRef = useRef<ExamAttempt | null>(null);
     const finishedRef = useRef(false);
+    /** The running attempt made it into storage, where another tab could take it over. */
+    const storedRef = useRef(false);
 
     useEffect(() => {
         const read = () => {
+            progressManager.syncExamResults();
             setProgress(progressManager.getProgress());
-            setIssued(getIssuedCourses());
+            setIssued(getGrandfatheredCourses());
         };
         read();
+        // This tab's own saves, and those of other tabs (an exam passed there).
         window.addEventListener(ProgressManager.CHANGE_EVENT, read);
-        return () => window.removeEventListener(ProgressManager.CHANGE_EVENT, read);
+        window.addEventListener("storage", read);
+        return () => {
+            window.removeEventListener(ProgressManager.CHANGE_EVENT, read);
+            window.removeEventListener("storage", read);
+        };
     }, [progressManager]);
+
+    /**
+     * Whether the attempt this tab runs is still the one in storage. Another tab may have handed it
+     * in or started a new one; this tab must then stop, not write its older copy over theirs.
+     */
+    const isCurrent = useCallback(
+        (attempt: ExamAttempt) =>
+            // Without storage there is nothing to share between tabs, and nothing to compare with.
+            !storedRef.current || loadAttempt(course, examTaskIds)?.startedAt === attempt.startedAt,
+        [course],
+    );
+
+    /** Leave an attempt another tab has taken over, without grading or saving anything. */
+    const abandon = useCallback(() => {
+        attemptRef.current = null;
+        finishedRef.current = true;
+        progressManager.syncExamResults();
+        setProgress(progressManager.getProgress());
+        setPhase({ name: "briefing" });
+    }, [progressManager]);
+
+    // Another tab handed in, gave up or started over: follow it instead of running on.
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== null && event.key !== attemptStorageKey(course)) return;
+            const attempt = attemptRef.current;
+            if (attempt && !finishedRef.current && !isCurrent(attempt)) abandon();
+        };
+        window.addEventListener("storage", onStorage);
+        return () => window.removeEventListener("storage", onStorage);
+    }, [abandon, course, isCurrent]);
 
     const record = progress.examResults?.[course] ?? null;
     const state = getCourseExamState(course, progress.completedLevels, record, Boolean(issued[course]));
@@ -102,6 +142,7 @@ export function ExamScreen({ course }: { course: DifficultyLevel }) {
         }
         attemptRef.current = saved;
         finishedRef.current = false;
+        storedRef.current = true;
         setPhase({ name: "running", attempt: saved, journals: loadJournals(course, saved.taskIds) });
     }, [course, finishAttempt]);
 
@@ -112,7 +153,7 @@ export function ExamScreen({ course }: { course: DifficultyLevel }) {
         const drawn = drawExamTasks(pool, progressManager.getExamRecord(course)?.lastTaskIds ?? []);
         const attempt = createAttempt(course, drawn, Date.now());
         clearAttempt(course);
-        saveAttempt(attempt);
+        storedRef.current = saveAttempt(attempt);
         attemptRef.current = attempt;
         finishedRef.current = false;
         setPhase({ name: "running", attempt, journals: {} });
@@ -121,25 +162,38 @@ export function ExamScreen({ course }: { course: DifficultyLevel }) {
 
     // Writes through a ref first, so several commands in one line (`git add . && git commit`)
     // each build on the state the previous one left, before React has rendered any of them.
-    const updateAttempt = useCallback((change: (attempt: ExamAttempt) => ExamAttempt) => {
-        const current = attemptRef.current;
-        if (!current) return;
-        const next = change(current);
-        if (next === current) return;
-        attemptRef.current = next;
-        saveAttempt(next);
-        setPhase(phase => (phase.name === "running" ? { ...phase, attempt: next } : phase));
-    }, []);
+    const updateAttempt = useCallback(
+        (change: (attempt: ExamAttempt) => ExamAttempt) => {
+            const current = attemptRef.current;
+            if (!current || finishedRef.current) return;
+            const next = change(current);
+            if (next === current) return;
+            if (!isCurrent(current)) return abandon();
+            attemptRef.current = next;
+            saveAttempt(next);
+            setPhase(phase => (phase.name === "running" ? { ...phase, attempt: next } : phase));
+        },
+        [abandon, isCurrent],
+    );
+
+    /** For the runner, before it saves a journal: false once another tab has taken over. */
+    const stillCurrent = useCallback(() => {
+        const attempt = attemptRef.current;
+        if (attempt && !finishedRef.current && isCurrent(attempt)) return true;
+        if (!finishedRef.current) abandon();
+        return false;
+    }, [abandon, isCurrent]);
 
     const finish = useCallback(
         (reason: ExamEndReason) => {
             const attempt = attemptRef.current;
             if (!attempt || finishedRef.current) return;
+            if (!isCurrent(attempt)) return abandon();
             finishedRef.current = true;
             setPhase({ name: "results", outcome: finishAttempt(attempt, reason) });
             window.scrollTo({ top: 0 });
         },
-        [finishAttempt],
+        [abandon, finishAttempt, isCurrent],
     );
 
     const runningTasks = useMemo(
@@ -161,6 +215,7 @@ export function ExamScreen({ course }: { course: DifficultyLevel }) {
                 tasks={runningTasks}
                 initialJournals={phase.journals}
                 updateAttempt={updateAttempt}
+                isCurrent={stillCurrent}
                 onFinish={finish}
             />
         );

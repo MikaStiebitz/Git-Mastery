@@ -54,6 +54,8 @@ interface ExamRunnerProps {
     /** What was done in each task before a reload, replayed when the task is first shown. */
     initialJournals: ExamJournals;
     updateAttempt: (change: (attempt: ExamAttempt) => ExamAttempt) => void;
+    /** False once another tab has handed this attempt in or started a new one (the screen then leaves). */
+    isCurrent: () => boolean;
     onFinish: (reason: ExamEndReason) => void;
 }
 
@@ -73,7 +75,15 @@ interface EditorState {
  * the task's goals are checked against the repository; the first time they all hold, the task counts
  * and stays counted. Each task's journal is saved as it grows, so a reload rebuilds the repositories.
  */
-export function ExamRunner({ course, attempt, tasks, initialJournals, updateAttempt, onFinish }: ExamRunnerProps) {
+export function ExamRunner({
+    course,
+    attempt,
+    tasks,
+    initialJournals,
+    updateAttempt,
+    isCurrent,
+    onFinish,
+}: ExamRunnerProps) {
     const { t } = useLanguage();
     const { progressManager } = useGameContext();
     const rules = EXAM_RULES[course];
@@ -158,6 +168,8 @@ export function ExamRunner({ course, attempt, tasks, initialJournals, updateAtte
     /** Bookkeeping after anything that can change a repository. */
     const afterAction = useCallback(
         (target: ExamTaskSession, position: number) => {
+            // Another tab handed this attempt in or started a new one: its journals are not ours.
+            if (!isCurrent()) return;
             journalsRef.current = { ...journalsRef.current, [target.task.id]: target.journal };
             saveJournals(course, journalsRef.current);
             setRevision(value => value + 1);
@@ -168,10 +180,10 @@ export function ExamRunner({ course, attempt, tasks, initialJournals, updateAtte
             if (solvedRef.current.has(id) || isExpired(attemptRef.current, Date.now())) return;
             if (!target.isSolved()) return;
             solvedRef.current.add(id);
-            updateAttempt(current => markSolved(current, id));
+            updateAttempt(current => markSolved(current, id, Date.now()));
             announce(fill(t("exam.announce.solved"), { n: position + 1 }));
         },
-        [announce, course, t, updateAttempt],
+        [announce, course, isCurrent, t, updateAttempt],
     );
 
     // A replayed journal may have left an editor or the commit dialog open: reopen it on arrival.
@@ -209,10 +221,13 @@ export function ExamRunner({ course, attempt, tasks, initialJournals, updateAtte
         [session, revision, run, openFileEditor, index, isSolved, t],
     );
 
+    /** Set by a save, so the close that follows it is not taken for a cancel. */
+    const editorSavedRef = useRef(false);
     const handleEditorSave = useCallback(
         (path: string, content: string) => {
             const target = sessionsRef.current.get(editor?.taskId ?? "");
             if (!target) return;
+            editorSavedRef.current = true;
             const effect = target.saveFile(path, content);
             const position = tasks.findIndex(item => item.id === target.task.id);
             afterAction(target, position);
@@ -224,16 +239,35 @@ export function ExamRunner({ course, attempt, tasks, initialJournals, updateAtte
         [afterAction, editor?.taskId, tasks],
     );
 
+    /** Journal a cancelled editor or commit dialog, so a reload does not bring it back. */
+    const dismiss = useCallback(
+        (taskId: string | null | undefined) => {
+            const target = sessionsRef.current.get(taskId ?? "");
+            if (!target) return;
+            target.dismiss();
+            afterAction(
+                target,
+                tasks.findIndex(item => item.id === target.task.id),
+            );
+        },
+        [afterAction, tasks],
+    );
+
     // The editor closes itself after a save; if Git asked for another file meanwhile, open that one.
     const handleEditorClose = useCallback(() => {
+        if (!editorSavedRef.current) dismiss(editor?.taskId);
+        editorSavedRef.current = false;
         const followUp = followUpRef.current;
         followUpRef.current = null;
         setEditor(followUp);
-    }, []);
+    }, [dismiss, editor?.taskId]);
 
+    /** Set by a commit, so the close that follows it is not taken for a cancel. */
+    const committedRef = useRef(false);
     const handleCommit = useCallback(
         (message: string) => {
             const target = sessionsRef.current.get(commitFor ?? "");
+            committedRef.current = true;
             setCommitFor(null);
             if (!target) return;
             target.commit(message);
@@ -244,6 +278,12 @@ export function ExamRunner({ course, attempt, tasks, initialJournals, updateAtte
         },
         [afterAction, commitFor, tasks],
     );
+
+    const handleCommitClose = useCallback(() => {
+        if (!committedRef.current) dismiss(commitFor);
+        committedRef.current = false;
+        setCommitFor(null);
+    }, [commitFor, dismiss]);
 
     // ------------------------------------------------------------------------------- navigation
     const selectTask = useCallback(
@@ -484,7 +524,7 @@ export function ExamRunner({ course, attempt, tasks, initialJournals, updateAtte
                 controller={{
                     isOpen: commitFor !== null,
                     onCommit: handleCommit,
-                    onClose: () => setCommitFor(null),
+                    onClose: handleCommitClose,
                 }}
             />
 

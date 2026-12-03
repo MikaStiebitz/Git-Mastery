@@ -276,6 +276,14 @@ export class GitRepository {
         this.localConfig = {};
     }
 
+    /**
+     * Forget the global settings as well, which `reset()` deliberately keeps. For a computer that
+     * starts over completely, such as an exam task's, where nothing may carry over from before.
+     */
+    public clearGlobalConfig(): void {
+        this.globalConfig = {};
+    }
+
     /** Clear history but stay initialized in place. */
     public partialReset(): void {
         const root = this.repositoryRoot;

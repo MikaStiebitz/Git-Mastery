@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { getAvailableStagesForDifficulty } from "~/config/difficulties";
 import { CERTIFICATE_ISSUED_STORAGE_KEY, getCertificates } from "~/lib/certificate";
 import { getStageLevelIds } from "~/lib/courseProgress";
-import { getCertificateExamStatus, getCourseExamState, getIssuedCourses } from "~/lib/exam/status";
-import { ProgressManager } from "~/models/ProgressManager";
+import {
+    PRE_EXAM_CERTIFICATES_STORAGE_KEY,
+    getCertificateExamStatus,
+    getCourseExamState,
+    getGrandfatheredCourses,
+} from "~/lib/exam/status";
+import { ProgressManager, mergeExamRecords } from "~/models/ProgressManager";
 import type { DifficultyLevel, ExamRecord } from "~/types";
 
 /** Every level of a course, as UserProgress.completedLevels records it. */
@@ -38,10 +43,11 @@ describe("getCourseExamState", () => {
         expect(getCourseExamState("beginner", allLevelsOf("beginner"), record(), false)).toBe("ready");
     });
 
-    it("is passed once passed, whatever happens to the levels later", () => {
+    it("is passed while every level is cleared, and locked again when levels are open", () => {
         const passed = record({ passed: true, passedAt: "2026-12-03T10:00:00.000Z" });
         expect(getCourseExamState("advanced", allLevelsOf("advanced"), passed, false)).toBe("passed");
-        expect(getCourseExamState("advanced", {}, passed, false)).toBe("passed");
+        // A reset elsewhere, or levels added to the course since: the pass waits for them.
+        expect(getCourseExamState("advanced", {}, passed, false)).toBe("locked");
     });
 
     it("keeps an already issued certificate, without the exam", () => {
@@ -56,15 +62,28 @@ describe("certificate status from progress", () => {
         localStorage.clear();
     });
 
-    it("reads the courses whose certificate was issued, ignoring junk", () => {
+    it("grandfathers the certificates issued before the exam, ignoring junk", () => {
         localStorage.setItem(
             CERTIFICATE_ISSUED_STORAGE_KEY,
             JSON.stringify({ beginner: "2026-11-01T08:00:00.000Z", advanced: "not a date", expert: "2026-11-01" }),
         );
-        expect(getIssuedCourses()).toEqual({ beginner: true });
+        expect(getGrandfatheredCourses()).toEqual({ beginner: true });
+        expect(JSON.parse(localStorage.getItem(PRE_EXAM_CERTIFICATES_STORAGE_KEY)!)).toEqual(["beginner"]);
+    });
 
+    it("never grandfathers a certificate issued after the exam came", () => {
+        // First read on this device: nothing was issued yet.
+        expect(getGrandfatheredCourses()).toEqual({});
+        // Then the exam is passed and the certificate downloaded, which writes an issued date.
+        localStorage.setItem(CERTIFICATE_ISSUED_STORAGE_KEY, JSON.stringify({ advanced: "2026-12-04T08:00:00.000Z" }));
+        expect(getGrandfatheredCourses()).toEqual({});
+    });
+
+    it("treats unreadable stores as nothing grandfathered", () => {
         localStorage.setItem(CERTIFICATE_ISSUED_STORAGE_KEY, "{broken");
-        expect(getIssuedCourses()).toEqual({});
+        expect(getGrandfatheredCourses()).toEqual({});
+        localStorage.setItem(PRE_EXAM_CERTIFICATES_STORAGE_KEY, JSON.stringify(["pro", "expert", 3]));
+        expect(getGrandfatheredCourses()).toEqual({ pro: true });
     });
 
     it("turns a passed exam into an earned certificate, and only with every level done", () => {
@@ -162,6 +181,68 @@ describe("ProgressManager exam records", () => {
 
         reloaded.resetProgress();
         expect(reloaded.getExamRecord("advanced")).toBeNull();
+    });
+
+    it("keeps a pass that another tab recorded after this one loaded", () => {
+        const stale = new ProgressManager(); // the home page, open in another tab
+        new ProgressManager().recordExamResult(result({ passed: true, solved: 4, durationMs: 400_000 }));
+
+        stale.setCurrentLevel("Merge", 2); // any save from the stale tab
+        expect(new ProgressManager().getExamRecord("advanced")).toMatchObject({ passed: true, bestSolved: 4 });
+
+        // And a result the stale tab records itself builds on the stored one.
+        stale.recordExamResult(result({ passed: false, solved: 1, taskIds: ["x"] }));
+        expect(new ProgressManager().getExamRecord("advanced")).toMatchObject({
+            passed: true,
+            bestSolved: 4,
+            bestPassDurationMs: 400_000,
+            attempts: 2,
+            lastTaskIds: ["x"],
+            lastPassed: false,
+        });
+    });
+
+    it("forgets exam results on a reset, whatever an older copy says", () => {
+        const pm = new ProgressManager();
+        pm.recordExamResult(result({ passed: true, solved: 3 }));
+        pm.clearExamResults();
+        expect(new ProgressManager().getExamRecord("advanced")).toBeNull();
+
+        pm.recordExamResult(result({ passed: true, solved: 3 }));
+        pm.resetProgress();
+        expect(new ProgressManager().getExamRecord("advanced")).toBeNull();
+    });
+
+    it("merges two copies of a record field by field", () => {
+        const a = record({
+            passed: true,
+            passedAt: "2026-12-05T00:00:00.000Z",
+            bestSolved: 3,
+            bestPassDurationMs: 600_000,
+            attempts: 2,
+        });
+        const b = record({
+            passed: true,
+            passedAt: "2026-12-04T00:00:00.000Z",
+            bestSolved: 4,
+            bestPassDurationMs: 700_000,
+            attempts: 3,
+            lastTaskIds: ["n"],
+            lastSolved: 4,
+            lastPassed: true,
+        });
+        expect(mergeExamRecords(a, b)).toEqual({
+            passed: true,
+            passedAt: "2026-12-04T00:00:00.000Z",
+            bestSolved: 4,
+            total: 4,
+            bestPassDurationMs: 600_000,
+            attempts: 3,
+            lastTaskIds: ["n"],
+            lastSolved: 4,
+            lastPassed: true,
+        });
+        expect(mergeExamRecords(undefined, b)).toEqual(b);
     });
 
     it("hands out copies, so a caller cannot change the record", () => {

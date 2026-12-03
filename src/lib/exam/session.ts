@@ -26,7 +26,9 @@ export interface ExamCommandEffect {
 export type ExamAction =
     | { type: "run"; at: number; command: string }
     | { type: "save"; at: number; path: string; content: string }
-    | { type: "commit"; at: number; message: string };
+    | { type: "commit"; at: number; message: string }
+    /** The editor or the commit dialog was closed without saving. Changes nothing but what is owed. */
+    | { type: "dismiss"; at: number };
 
 /** The few lines a session prints itself. Passed in so the session stays free of React. */
 export interface ExamSessionText {
@@ -104,6 +106,9 @@ export class ExamTaskSession {
     }
 
     private setUp(): void {
+        // A fresh start forgets `git config --global` too: a replay after a reload starts from an
+        // empty config, so the live repository has to as well.
+        this.gitRepository.clearGlobalConfig();
         const setUp = new LevelManager().applyInitialState(this.task.initialState, this.fileSystem, this.gitRepository);
         if (!setUp) throw new Error(`Exam task "${this.task.id}" could not set up its repository`);
         this.commandProcessor.setCurrentDirectory("/");
@@ -124,16 +129,16 @@ export class ExamTaskSession {
     }
 
     /**
-     * Do a journal over again on a fresh task, and return what the UI still owes the last action —
-     * an editor that was open, a commit message that was being written — so a reload lands the
-     * player exactly where they were.
+     * Do a journal over again on a fresh task, and return what the UI still owes: an editor that was
+     * open, a commit message that was being written. A reload then lands the player exactly where
+     * they were, with only what they had not answered or closed yet.
      */
     replay(actions: readonly ExamAction[]): ExamCommandEffect {
         this.reset();
         let owed: ExamCommandEffect = {};
         for (const action of actions) {
             try {
-                owed = this.perform(action);
+                owed = stillOwed(owed, action, this.perform(action));
             } catch {
                 // An action the engine cannot repeat ends the replay there; what came before stands.
                 this.actions.pop();
@@ -154,6 +159,11 @@ export class ExamTaskSession {
         this.perform({ type: "commit", at: Date.now(), message });
     }
 
+    /** The editor or the commit dialog was closed without saving, so a reload must not reopen it. */
+    dismiss(): void {
+        this.perform({ type: "dismiss", at: Date.now() });
+    }
+
     /**
      * Save a file from the editor. If Git opened it (the `git rebase -i` todo list), saving hands
      * control back to Git, which may in turn ask for the editor again.
@@ -168,7 +178,7 @@ export class ExamTaskSession {
         return atEngineTime(action.at, () => {
             if (action.type === "run") return this.runCommand(action.command);
             if (action.type === "save") return this.writeFile(action.path, action.content);
-            this.commitWithMessage(action.message);
+            if (action.type === "commit") this.commitWithMessage(action.message);
             return {};
         });
     }
@@ -267,5 +277,25 @@ export class ExamTaskSession {
 
     private print(...lines: string[]): void {
         if (lines.length > 0) this.lines = [...this.lines, ...lines];
+    }
+}
+
+/**
+ * What is still waiting for the player after one more action. A new request replaces the old one;
+ * saving answers the editor, a commit message answers the dialog, closing answers either. A plain
+ * command leaves an open dialog open: in `git commit && git status` the status runs while the
+ * dialog waits.
+ */
+function stillOwed(owed: ExamCommandEffect, action: ExamAction, effect: ExamCommandEffect): ExamCommandEffect {
+    if (effect.openEditor || effect.openCommitDialog) return effect;
+    switch (action.type) {
+        case "dismiss":
+            return {};
+        case "save":
+            return owed.openEditor ? {} : owed;
+        case "commit":
+            return owed.openCommitDialog ? {} : owed;
+        case "run":
+            return owed;
     }
 }

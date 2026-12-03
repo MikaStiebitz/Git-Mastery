@@ -38,6 +38,25 @@ describe("git diff --diff-filter", () => {
         expect(run("git diff --name-status --diff-filter=U")).toEqual(["U\tpage.html"]);
     });
 
+    it("filters every output format, not just the name lists", () => {
+        const patch = run("git diff --diff-filter=U").join("\n");
+        expect(patch).toContain("diff --cc page.html");
+        expect(patch).not.toContain("notes.txt");
+
+        // As in Git: without the conflict entry, the change against our side stays.
+        expect(run("git diff --numstat --diff-filter=u")).toEqual(["1\t0\tnotes.txt", "4\t0\tpage.html"]);
+        expect(run("git diff --diff-filter=D")).toEqual([]);
+    });
+
+    it("prints nothing, not a hint, when the filter leaves nothing, and rejects unknown letters", () => {
+        run("git merge --abort");
+        expect(run("git diff --name-only --diff-filter=U")).toEqual([]);
+        expect(run("git diff --cached --name-only --diff-filter=U")).toEqual([]);
+        expect(run("git diff --name-only --diff-filter=Z")).toEqual([
+            "error: unknown change class 'Z' in --diff-filter=Z",
+        ]);
+    });
+
     it("leaves a status out with a lower-case letter, and keeps everything without the flag", () => {
         expect(run("git diff --name-only --diff-filter=u")).toEqual(["notes.txt", "page.html"]);
         expect(run("git diff --name-only --diff-filter=M")).toEqual(["notes.txt", "page.html"]);

@@ -124,11 +124,17 @@ describe("attempts", () => {
 
     it("marks a task solved once, and only tasks of the attempt", () => {
         const attempt = attemptOf(["a1", "b1"]);
-        const once = markSolved(attempt, "b1");
+        const once = markSolved(attempt, "b1", START + 10);
         expect(once.solved).toEqual(["b1"]);
-        expect(markSolved(once, "b1")).toBe(once);
-        expect(markSolved(once, "zz")).toBe(once);
+        expect(once.completedAt).toBeUndefined();
+        expect(markSolved(once, "b1", START + 20)).toBe(once);
+        expect(markSolved(once, "zz", START + 20)).toBe(once);
         expect(attempt.solved).toEqual([]);
+    });
+
+    it("stamps the moment the last task is solved", () => {
+        const done = markSolved(markSolved(attemptOf(["a1", "b1"]), "b1", START + 10), "a1", START + 99);
+        expect(done).toMatchObject({ solved: ["b1", "a1"], completedAt: START + 99 });
     });
 
     it("finds the next open task after the current one, wrapping around", () => {
@@ -162,6 +168,22 @@ describe("gradeAttempt", () => {
     it("keeps 'completed' when everything was solved before the deadline was noticed", () => {
         const attempt = attemptOf(ids, { solved: ids });
         expect(gradeAttempt(attempt, START + attempt.limitMs + 10, "completed").reason).toBe("completed");
+    });
+
+    it("ends a full paper when its last task was solved, whatever ends it on screen", () => {
+        const attempt = attemptOf(ids, { solved: ids, completedAt: START + 720_000 - 1_000 });
+        // The pause before the results ran past the deadline, and the clock got there first.
+        for (const reason of ["timeout", "submitted", "completed"] as const) {
+            expect(gradeAttempt(attempt, START + attempt.limitMs + 400, reason)).toMatchObject({
+                reason: "completed",
+                finishedAt: START + attempt.limitMs - 1_000,
+                durationMs: attempt.limitMs - 1_000,
+            });
+        }
+        // A plain finish is not charged for the pause either.
+        expect(gradeAttempt(attempt, START + attempt.limitMs - 1, "completed").durationMs).toBe(
+            attempt.limitMs - 1_000,
+        );
     });
 
     it("ignores solved ids that are not part of the attempt", () => {

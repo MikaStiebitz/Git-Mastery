@@ -164,6 +164,41 @@ describe("ExamTaskSession", () => {
             expect(start().replay(committing.journal)).toEqual({});
         });
 
+        it("does not reopen what the player closed, and keeps open what a later command left open", () => {
+            const cancelled = start();
+            cancelled.run("nano plan.md");
+            cancelled.dismiss();
+            expect(start().replay(cancelled.journal)).toEqual({});
+
+            const chained = start();
+            chained.run("git init");
+            chained.run("git add .");
+            chained.run("git commit"); // `git commit && git status`: the dialog waits while status runs
+            chained.run("git status");
+            expect(start().replay(chained.journal)).toEqual({ openCommitDialog: true });
+
+            chained.dismiss();
+            expect(start().replay(chained.journal)).toEqual({});
+        });
+
+        it("forgets global config on a restart, exactly as a reload rebuilds it", () => {
+            const live = start();
+            live.run("git config --global alias.co checkout");
+            live.run("git config --global user.name Bob");
+            live.reset();
+            live.run("git init");
+            live.run("git add .");
+            live.run("git commit -m x");
+            live.run("git co -b feature");
+
+            const reloaded = start();
+            reloaded.replay(live.journal);
+            expect(reloaded.gitRepository.getHeadCommitId()).toBe(live.gitRepository.getHeadCommitId());
+            expect(reloaded.gitRepository.getCurrentBranch()).toBe(live.gitRepository.getCurrentBranch());
+            expect(reloaded.output).toEqual(live.output);
+            expect(live.gitRepository.getUser().name).not.toBe("Bob");
+        });
+
         it("sets a task up identically for the same attempt", () => {
             const a = start();
             const b = start();

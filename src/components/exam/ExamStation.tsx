@@ -7,7 +7,7 @@ import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { getDifficultyProgress } from "~/lib/courseProgress";
 import { EXAM_RULES } from "~/lib/exam/rules";
-import { getCourseExamState, getIssuedCourses } from "~/lib/exam/status";
+import { getCourseExamState, getGrandfatheredCourses } from "~/lib/exam/status";
 import { cn } from "~/lib/utils";
 import { ProgressManager } from "~/models/ProgressManager";
 import type { DifficultyLevel } from "~/types";
@@ -29,7 +29,7 @@ export function ExamStation({ course }: { course: DifficultyLevel }) {
     useEffect(() => {
         const read = () => {
             setProgress(progressManager.getProgress());
-            setIssued(getIssuedCourses());
+            setIssued(getGrandfatheredCourses());
         };
         read();
         window.addEventListener(ProgressManager.CHANGE_EVENT, read);

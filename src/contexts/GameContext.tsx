@@ -18,7 +18,7 @@ import { useSoundManager } from "~/lib/SoundManager";
 import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
 import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgress";
 import { EXAM_RULES } from "~/lib/exam/rules";
-import { getIssuedCourses } from "~/lib/exam/status";
+import { getGrandfatheredCourses } from "~/lib/exam/status";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -487,7 +487,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     courseProgress.levelsTotal > 0 &&
                     courseProgress.levelsDone === courseProgress.levelsTotal &&
                     !progressManager.hasPassedExam(course) &&
-                    !getIssuedCourses()[course];
+                    !getGrandfatheredCourses()[course];
 
                 if (examIsNext) {
                     setTerminalOutput(prev => [
