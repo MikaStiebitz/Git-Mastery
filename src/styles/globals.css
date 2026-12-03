@@ -653,8 +653,15 @@
     }
 }
 
+/* Anchors and keyboard focus stop below the sticky navbar (66px) instead of under it. */
 :root {
-    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root {
+        scroll-behavior: smooth;
+    }
 }
 
 @media print {
