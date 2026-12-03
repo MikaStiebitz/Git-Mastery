@@ -99,7 +99,8 @@ export async function loginGate(env: Env, usernameKey: string, ip: string): Prom
  *
  * No email means registration is free and unlimited by design, which makes it the cheapest way to
  * exhaust D1's daily write quota and take saving offline for everyone. This is the only thing
- * standing in the way, so it is deliberately strict.
+ * standing in the way, so it is strict; but it is per IP, and a whole class signs up from one
+ * school address at once, so it leaves room for that (see wrangler.jsonc).
  */
 export async function registerGate(env: Env, ip: string): Promise<Gate> {
     const allowed = await perLocation(env.RL_REGISTER_IP, `register:ip:${ip}`);

@@ -36,8 +36,10 @@
     // on the D1 lockout in `ratelimit.ts` for the guarantee. `period` accepts only 10 or 60.
     "ratelimits": [
         { "name": "RL_LOGIN_USER", "namespace_id": "1001", "simple": { "limit": 8, "period": 60 } },
-        { "name": "RL_LOGIN_IP", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
-        { "name": "RL_REGISTER_IP", "namespace_id": "1003", "simple": { "limit": 4, "period": 60 } },
+        // Per IP, and a school lab shares one: a class of 30 signs in or signs up together at the
+        // start of a lesson. Sized so that takes a minute or two, not a quarter of an hour.
+        { "name": "RL_LOGIN_IP", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } },
+        { "name": "RL_REGISTER_IP", "namespace_id": "1003", "simple": { "limit": 20, "period": 60 } },
         { "name": "RL_SYNC_USER", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
         { "name": "RL_LEADERBOARD_IP", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } },
         // Joining a class per account. Codes are 31^8 strong, so this is not what stops guessing;
