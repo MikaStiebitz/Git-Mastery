@@ -49,6 +49,7 @@ function previewSummary(detail: TeacherClassDetail, teacher: string): StudentCla
         dueAt: detail.dueAt,
         graphVisible: detail.graphVisible,
         graphInteractive: detail.graphInteractive,
+        visualMode: detail.visualMode,
         joinedAt: detail.createdAt,
     };
 }

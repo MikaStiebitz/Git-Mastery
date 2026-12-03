@@ -270,6 +270,7 @@ function activeClass(overrides: Partial<ActiveClass> = {}): ActiveClass {
         sequential: true,
         graphVisible: true,
         graphInteractive: true,
+        visualMode: true,
         ...overrides,
     };
 }
@@ -286,6 +287,7 @@ describe("the active class", () => {
             sequential: true,
             graphVisible: true,
             graphInteractive: false,
+            visualMode: true,
             preview: false,
         });
         setActiveClass(null);
@@ -307,22 +309,26 @@ describe("the active class", () => {
 
     it("reads a class stored before the graph settings existed as showing a clickable graph", () => {
         sessionStorage.setItem("gm-active-class", '{"id":3,"name":"10b","levels":["intro/1"],"sequential":false}');
-        expect(getActiveClass()).toMatchObject({ graphVisible: true, graphInteractive: true });
+        expect(getActiveClass()).toMatchObject({ graphVisible: true, graphInteractive: true, visualMode: true });
     });
 
     it("reads anything but an explicit false as on", () => {
         for (const value of ['"false"', "0", "null", '"no"', "{}"]) {
             sessionStorage.setItem(
                 "gm-active-class",
-                `{"id":3,"name":"10b","levels":[],"sequential":false,"graphVisible":${value},"graphInteractive":${value}}`,
+                `{"id":3,"name":"10b","levels":[],"sequential":false,"graphVisible":${value},"graphInteractive":${value},"visualMode":${value}}`,
             );
-            expect(getActiveClass(), value).toMatchObject({ graphVisible: true, graphInteractive: true });
+            expect(getActiveClass(), value).toMatchObject({
+                graphVisible: true,
+                graphInteractive: true,
+                visualMode: true,
+            });
         }
         sessionStorage.setItem(
             "gm-active-class",
-            '{"id":3,"name":"10b","levels":[],"sequential":false,"graphVisible":false,"graphInteractive":false}',
+            '{"id":3,"name":"10b","levels":[],"sequential":false,"graphVisible":false,"graphInteractive":false,"visualMode":false}',
         );
-        expect(getActiveClass()).toMatchObject({ graphVisible: false, graphInteractive: false });
+        expect(getActiveClass()).toMatchObject({ graphVisible: false, graphInteractive: false, visualMode: false });
     });
 
     it("announces every change, so what shows the class can follow", () => {
@@ -348,9 +354,10 @@ describe("the active class", () => {
 describe("the commit graph inside a class", () => {
     afterEach(() => sessionStorage.clear());
 
-    const shown = { visible: true, interactive: true };
-    const viewOnly = { visible: true, interactive: false };
-    const hidden = { visible: false, interactive: false };
+    const shown = { visible: true, interactive: true, visualMode: true };
+    const viewOnly = { visible: true, interactive: false, visualMode: true };
+    const hidden = { visible: false, interactive: false, visualMode: false };
+    const noCards = { visible: true, interactive: true, visualMode: false };
 
     it("is the game's own (shown, clickable) without a class", () => {
         expect(classGraphPolicy("Intro", 1, null)).toEqual(shown);
@@ -371,13 +378,25 @@ describe("the commit graph inside a class", () => {
         expect(classGraphPolicy("Merge", 1, active)).toEqual(shown);
     });
 
-    it("is never clickable while it is hidden, whatever the class keeps for later", () => {
+    it("takes the cards board off on its own, whatever the graph does", () => {
+        expect(classGraphPolicy("Intro", 1, activeClass({ visualMode: false }))).toEqual(noCards);
+        expect(classGraphPolicy("Intro", 1, activeClass({ visualMode: false, graphInteractive: false }))).toEqual({
+            visible: true,
+            interactive: false,
+            visualMode: false,
+        });
+        // A view-only graph keeps the cards, unless the teacher turned them off as well.
+        expect(classGraphPolicy("Intro", 1, activeClass({ graphInteractive: false }))).toEqual(viewOnly);
+    });
+
+    it("is never clickable, nor playable with cards, while it is hidden, whatever the class keeps for later", () => {
         expect(classGraphPolicy("Intro", 1, activeClass({ graphVisible: false, graphInteractive: true }))).toEqual(
             hidden,
         );
         expect(classGraphPolicy("Intro", 1, activeClass({ graphVisible: false, graphInteractive: false }))).toEqual(
             hidden,
         );
+        expect(classGraphPolicy("Intro", 1, activeClass({ graphVisible: false, visualMode: false }))).toEqual(hidden);
         expect(classGraphPolicy("Intro", 1, activeClass())).toEqual(shown);
     });
 

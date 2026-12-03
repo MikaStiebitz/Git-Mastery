@@ -30,6 +30,7 @@ function activeClass(overrides: Partial<ActiveClass> = {}): ActiveClass {
         sequential: false,
         graphVisible: true,
         graphInteractive: true,
+        visualMode: true,
         ...overrides,
     };
 }

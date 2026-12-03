@@ -135,6 +135,7 @@ describe("continuing", () => {
             sequential: true,
             graphVisible: true,
             graphInteractive: true,
+            visualMode: true,
             preview: false,
         });
     });
@@ -143,6 +144,12 @@ describe("continuing", () => {
         renderView(makeSummary({ levels: LEVELS, graphVisible: true, graphInteractive: false }));
         fireEvent.click(continueButton());
         expect(getActiveClass()).toMatchObject({ graphVisible: true, graphInteractive: false });
+    });
+
+    it("remembers whether the class allows the visual mode", () => {
+        renderView(makeSummary({ levels: LEVELS, visualMode: false }));
+        fireEvent.click(continueButton());
+        expect(getActiveClass()).toMatchObject({ visualMode: false });
     });
 
     it("starts any open level from the rail", () => {
@@ -186,6 +193,23 @@ describe("the commit graph", () => {
             expect(screen.queryByText(en("classroom.class.graphViewOnly"))).not.toBeInTheDocument();
             cleanup();
         }
+    });
+
+    it("says once when the teacher turned the visual mode off, next to a view-only graph if that is set too", () => {
+        renderView(makeSummary({ levels: LEVELS, visualMode: false }));
+        expect(screen.getByText(en("classroom.class.visualOff"))).toBeInTheDocument();
+        expect(screen.queryByText(en("classroom.class.graphViewOnly"))).not.toBeInTheDocument();
+        cleanup();
+
+        renderView(makeSummary({ levels: LEVELS, visualMode: false, graphInteractive: false }));
+        expect(screen.getByText(en("classroom.class.visualOff"))).toBeInTheDocument();
+        expect(screen.getByText(en("classroom.class.graphViewOnly"))).toBeInTheDocument();
+    });
+
+    it("leaves the visual mode out when the graph is hidden, since that already says terminal only", () => {
+        renderView(makeSummary({ levels: LEVELS, graphVisible: false, visualMode: false }));
+        expect(screen.getByText(en("classroom.class.graphHidden"))).toBeInTheDocument();
+        expect(screen.queryByText(en("classroom.class.visualOff"))).not.toBeInTheDocument();
     });
 
     it("shows the teacher's preview the same line", () => {

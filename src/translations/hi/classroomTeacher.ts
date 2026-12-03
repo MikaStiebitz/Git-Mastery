@@ -219,9 +219,17 @@ const classroomTeacher = {
     "classroom.teacher.settings.graphVisibleHint": "बंद: विद्यार्थी इस क्लास के लेवल सिर्फ़ टर्मिनल से खेलते हैं।",
     "classroom.teacher.settings.graphInteractive": "विद्यार्थी ग्राफ़ पर क्लिक करके और खींचकर काम कर सकते हैं",
     "classroom.teacher.settings.graphInteractiveHint":
-        "बंद: ग्राफ़ बस एक तस्वीर रहता है जो हर कमांड के साथ बदलती है, इसलिए विद्यार्थियों को कमांड ख़ुद टाइप करनी होंगी।",
+        "बंद: ग्राफ़ बस एक तस्वीर रहता है जो हर कमांड के साथ बदलती है, और उससे कुछ चलाया नहीं जा सकता।",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "यह सिर्फ़ तभी लागू होता है जब ग्राफ़ दिख रहा हो। पहले “Commit ग्राफ़ दिखाएँ” चालू करें।",
+    "classroom.teacher.settings.visualTitle": "विज़ुअल मोड",
+    "classroom.teacher.settings.visualLead":
+        "टाइप करने के अलावा खिलाड़ी “विज़ुअल” चुन सकते हैं: वे कमांड को कार्ड की तरह खेलते हैं और देखते हैं कि ग्राफ़ कैसे बदलता है। सीखने के लिए यह मददगार है, पर इससे बिना सोचे सिर्फ़ क्लिक करके भी लेवल पार किया जा सकता है।",
+    "classroom.teacher.settings.visualMode": "विद्यार्थी कार्ड से खेल सकते हैं (विज़ुअल)",
+    "classroom.teacher.settings.visualModeHint":
+        "बंद: इस क्लास के लेवल टर्मिनल में खेले जाते हैं और “विज़ुअल” विकल्प नहीं दिखता।",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "विज़ुअल मोड ग्राफ़ पर टिका है, इसलिए ग्राफ़ छिपा होने पर यह बंद रहता है। पहले “Commit ग्राफ़ दिखाएँ” चालू करें।",
     "classroom.teacher.danger.title": "इसे वापस नहीं लिया जा सकता",
     "classroom.teacher.danger.codeTitle": "नया क्लास कोड",
     "classroom.teacher.danger.codeHint":

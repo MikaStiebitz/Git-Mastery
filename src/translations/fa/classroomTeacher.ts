@@ -222,9 +222,17 @@ const classroomTeacher = {
         "خاموش: دانش‌آموزان مرحله‌های این کلاس را فقط با ترمینال بازی می‌کنند.",
     "classroom.teacher.settings.graphInteractive": "دانش‌آموزان بتوانند با کلیک و کشیدن روی گراف کار کنند",
     "classroom.teacher.settings.graphInteractiveHint":
-        "خاموش: گراف فقط تصویری است که با هر دستور به‌روز می‌شود، پس دانش‌آموزان باید دستورها را خودشان تایپ کنند.",
+        "خاموش: گراف فقط تصویری است که با هر دستور به‌روز می‌شود و از روی آن نمی‌شود چیزی اجرا کرد.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "فقط وقتی گراف نمایش داده می‌شود کاربرد دارد. اول «نمایش گراف کامیت» را روشن کن.",
+    "classroom.teacher.settings.visualTitle": "حالت بصری",
+    "classroom.teacher.settings.visualLead":
+        "علاوه بر تایپ کردن، بازیکن می‌تواند «بصری» را انتخاب کند: دستورها را به شکل کارت بازی می‌کند و واکنش گراف را می‌بیند. برای یادگیری مفید است، اما می‌شود بدون فکر کردن هم فقط با کلیک از یک مرحله گذشت.",
+    "classroom.teacher.settings.visualMode": "دانش‌آموزان بتوانند با کارت‌ها (بصری) بازی کنند",
+    "classroom.teacher.settings.visualModeHint":
+        "خاموش: مرحله‌های این کلاس در ترمینال بازی می‌شوند و گزینهٔ «بصری» نمایش داده نمی‌شود.",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "حالت بصری روی گراف بنا شده است، پس تا وقتی گراف پنهان است خاموش می‌ماند. اول «نمایش گراف کامیت» را روشن کن.",
     "classroom.teacher.danger.title": "غیرقابل بازگشت",
     "classroom.teacher.danger.codeTitle": "کد کلاس جدید",
     "classroom.teacher.danger.codeHint":

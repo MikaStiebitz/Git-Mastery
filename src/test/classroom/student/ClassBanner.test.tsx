@@ -29,6 +29,7 @@ function active(overrides: Partial<ActiveClass> & Pick<ActiveClass, "levels">): 
         sequential: false,
         graphVisible: true,
         graphInteractive: true,
+        visualMode: true,
         ...overrides,
     };
 }

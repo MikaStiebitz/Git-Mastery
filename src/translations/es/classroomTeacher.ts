@@ -222,9 +222,17 @@ const classroomTeacher = {
         "Desactivado: tus estudiantes juegan los niveles de esta clase solo con el terminal.",
     "classroom.teacher.settings.graphInteractive": "Permitir hacer clic y arrastrar en el grafo",
     "classroom.teacher.settings.graphInteractiveHint":
-        "Desactivado: el grafo es solo una imagen que sigue cada comando, así que tus estudiantes tienen que escribir los comandos.",
+        "Desactivado: el grafo es solo una imagen que sigue cada comando, y no se puede ejecutar nada desde él.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "Solo se aplica mientras el grafo esté visible. Activa primero «Mostrar el grafo de commits».",
+    "classroom.teacher.settings.visualTitle": "Modo visual",
+    "classroom.teacher.settings.visualLead":
+        "Además de escribir, quien juega puede elegir «Visual»: juega los comandos como cartas y ve cómo reacciona el grafo. Ayuda a aprender, pero también permite avanzar un nivel a base de clics sin pensar.",
+    "classroom.teacher.settings.visualMode": "Permitir jugar con cartas (Visual)",
+    "classroom.teacher.settings.visualModeHint":
+        "Desactivado: los niveles de esta clase se juegan en el terminal y no se ofrece la opción «Visual».",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "El modo visual se apoya en el grafo, así que está desactivado mientras el grafo esté oculto. Activa primero «Mostrar el grafo de commits».",
     "classroom.teacher.danger.title": "No se puede deshacer",
     "classroom.teacher.danger.codeTitle": "Nuevo código de clase",
     "classroom.teacher.danger.codeHint":

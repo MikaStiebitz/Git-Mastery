@@ -146,7 +146,9 @@ const classroom = {
     "classroom.class.graphHidden":
         "Your teacher has turned off the commit graph for this class, so you'll work in the terminal only.",
     "classroom.class.graphViewOnly":
-        "Your teacher has set the graph to view-only for this class: it shows what happens, and you type the commands.",
+        "Your teacher has set the graph to view-only for this class: it shows what happens, but you can't run commands from it.",
+    "classroom.class.visualOff":
+        "Your teacher has turned off Visual mode for this class, so you'll play its levels in the terminal.",
 
     // Level states on the class page, read out after the level's name
     "classroom.rail.done": "done, {stars} of 3 stars",

@@ -115,7 +115,7 @@ function LevelPageContent() {
     // graph tab goes too; view-only, the graph tab shows it to look at. The player's own choice of
     // mode stays stored for every other level.
     const graphPolicy = useClassGraphPolicy();
-    const isVisualMode = prefersVisualMode && graphPolicy.interactive;
+    const isVisualMode = prefersVisualMode && graphPolicy.visualMode;
     const activePanel = graphPolicy.visible ? selectedPanel : "challenge";
     // Anonymous level funnel: where players give up and where they need the hints. A no-op unless
     // the build has the account Worker and the browser does not ask not to be tracked.
@@ -615,7 +615,7 @@ function LevelPageContent() {
     // How the level is played: typing in the terminal, or playing command cards on a visual board
     // (the Oh My Git! way). Remembered across levels and visits. Not offered while a class hides the
     // graph or makes it view-only, since the cards work on the graph.
-    const playModeSwitch = graphPolicy.interactive ? (
+    const playModeSwitch = graphPolicy.visualMode ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
             <p aria-hidden="true" className="text-gm-ink-dim hidden text-sm md:block">
                 {t("visual.modeLabel")}
@@ -838,6 +838,7 @@ function LevelPageContent() {
                             className="order-2 lg:order-1 lg:h-[760px]"
                             onResetClick={openResetDialog}
                             onNextLevel={handleNextLevelWithStory}
+                            graphInteractive={graphPolicy.interactive}
                         />
                     ) : (
                         <Terminal

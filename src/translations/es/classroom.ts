@@ -149,7 +149,9 @@ const classroom = {
     "classroom.class.graphHidden":
         "Tu docente ha desactivado el grafo de commits en esta clase, así que trabajarás solo en el terminal.",
     "classroom.class.graphViewOnly":
-        "Tu docente ha puesto el grafo en solo lectura para esta clase: muestra lo que pasa, y los comandos los escribes tú.",
+        "Tu docente ha puesto el grafo en solo lectura para esta clase: muestra lo que pasa, pero no puedes ejecutar comandos desde él.",
+    "classroom.class.visualOff":
+        "Tu docente ha desactivado el modo visual en esta clase, así que jugarás sus niveles en el terminal.",
 
     // Estado de cada nivel en la página de la clase, leído después del nombre del nivel
     "classroom.rail.done": "completado, {stars} de 3 estrellas",

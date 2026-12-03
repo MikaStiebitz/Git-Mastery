@@ -21,6 +21,7 @@ function activeClass(overrides: Partial<ActiveClass> = {}): ActiveClass {
         sequential: false,
         graphVisible: true,
         graphInteractive: false,
+        visualMode: true,
         ...overrides,
     };
 }
@@ -41,31 +42,31 @@ afterEach(cleanup);
 describe("useClassGraphPolicy", () => {
     it("is shown and clickable outside a class", () => {
         const { result } = renderHook(() => useClassGraphPolicy());
-        expect(result.current).toEqual({ visible: true, interactive: true });
+        expect(result.current).toEqual({ visible: true, interactive: true, visualMode: true });
     });
 
     it("follows the class on its levels, and the game when it moves to another level", () => {
         setActiveClass(activeClass());
         const { result, rerender } = renderHook(() => useClassGraphPolicy());
-        expect(result.current).toEqual({ visible: true, interactive: false });
+        expect(result.current).toEqual({ visible: true, interactive: false, visualMode: true });
 
         mocks.game = { currentStage: "Merge", currentLevel: 1 };
         rerender();
-        expect(result.current).toEqual({ visible: true, interactive: true });
+        expect(result.current).toEqual({ visible: true, interactive: true, visualMode: true });
 
         mocks.game = { currentStage: "Intro", currentLevel: 2 };
         rerender();
-        expect(result.current).toEqual({ visible: true, interactive: false });
+        expect(result.current).toEqual({ visible: true, interactive: false, visualMode: true });
     });
 
     it("follows the active class as it is set and forgotten", () => {
         const { result } = renderHook(() => useClassGraphPolicy());
         act(() => setActiveClass(activeClass({ graphVisible: false })));
-        expect(result.current).toEqual({ visible: false, interactive: false });
+        expect(result.current).toEqual({ visible: false, interactive: false, visualMode: false });
 
         // Dismissing the class strip forgets the class; the level plays the normal way again.
         act(() => setActiveClass(null));
-        expect(result.current).toEqual({ visible: true, interactive: true });
+        expect(result.current).toEqual({ visible: true, interactive: true, visualMode: true });
     });
 
     it("keeps the same object while nothing changes", () => {

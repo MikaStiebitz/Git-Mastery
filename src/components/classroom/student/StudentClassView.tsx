@@ -3,7 +3,17 @@
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Eye, EyeOff, ListOrdered, MousePointer2Off, Play, StickyNote, UserRound } from "lucide-react";
+import {
+    ArrowLeft,
+    Eye,
+    EyeOff,
+    Layers,
+    ListOrdered,
+    MousePointer2Off,
+    Play,
+    StickyNote,
+    UserRound,
+} from "lucide-react";
 
 import { Button } from "~/components/ui/button";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -34,6 +44,7 @@ function activeFrom(summary: StudentClassSummary, preview: boolean): ActiveClass
         sequential: summary.sequential,
         graphVisible: summary.graphVisible,
         graphInteractive: summary.graphInteractive,
+        visualMode: summary.visualMode,
         preview,
     };
 }
@@ -86,11 +97,15 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
     const backHref = preview ? classHref(summary.id) : "/classroom";
     // Said once, here, rather than on every level: the level page simply shows the graph the way
     // the class wants it (`classGraphPolicy`), and a hidden graph is never clickable either.
-    const graphNote = !summary.graphVisible
-        ? { Icon: EyeOff, text: t("classroom.class.graphHidden") }
-        : !summary.graphInteractive
-          ? { Icon: MousePointer2Off, text: t("classroom.class.graphViewOnly") }
-          : null;
+    // A hidden graph takes the visual mode with it, so that note already says "terminal only".
+    const playNotes = !summary.graphVisible
+        ? [{ Icon: EyeOff, text: t("classroom.class.graphHidden") }]
+        : [
+              ...(!summary.graphInteractive
+                  ? [{ Icon: MousePointer2Off, text: t("classroom.class.graphViewOnly") }]
+                  : []),
+              ...(!summary.visualMode ? [{ Icon: Layers, text: t("classroom.class.visualOff") }] : []),
+          ];
     const backLabel = preview ? t("classroom.preview.back") : t("classroom.class.back");
 
     return (
@@ -233,15 +248,14 @@ export function StudentClassView({ summary, preview = false }: { summary: Studen
                             <p className="text-gm-ink-dim text-xs">{t("classroom.class.sequentialHint")}</p>
                         )}
                     </div>
-                    {graphNote && (
-                        <p className="text-gm-ink-dim mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed">
-                            <graphNote.Icon
-                                className="text-gm-grape-hi mt-px h-3.5 w-3.5 shrink-0"
-                                aria-hidden="true"
-                            />
-                            {graphNote.text}
+                    {playNotes.map(({ Icon, text }) => (
+                        <p
+                            key={text}
+                            className="text-gm-ink-dim mt-1.5 flex items-start gap-1.5 text-xs leading-relaxed">
+                            <Icon className="text-gm-grape-hi mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {text}
                         </p>
-                    )}
+                    ))}
                     <LevelRail states={states} starsFor={starsFor} onStart={start} labelledBy="class-levels-title" />
                 </section>
             )}
