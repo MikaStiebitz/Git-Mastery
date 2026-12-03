@@ -111,6 +111,12 @@ export interface LedgerRow {
     subject: string;
     scoreDelta: number;
     coinsDelta: number;
+    /**
+     * The coin multiplier in effect at `occurredAt`: Double XP or a seasonal event, whichever is
+     * larger. It is what `coinsDelta` was priced at for a level, minigame or egg; on a purchase it is
+     * a record only, because prices are never multiplied. Score can be priced lower — an event
+     * doubles coins only — and needs no separate column because `scoreDelta` is stored as paid.
+     */
     multiplier: 1 | 2;
     occurredAt: string;
     imported: boolean;

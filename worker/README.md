@@ -86,9 +86,11 @@ validation; it has nowhere to go. There is no field it could travel in.
 
 The ledger in D1 is append-only with `PRIMARY KEY (user_id, key)`, and **the server builds every
 key itself** from a catalog-validated fact. That is what caps the economy: the key space is finite —
-one row per level, minigame, shop item and egg — so the most an account can ever mint is 755 coins.
-Not "hard to exceed"; arithmetically unable to. The whole shop costs 780, so the ceiling is
-load-bearing rather than decorative.
+one row per level, minigame, shop item and egg — so the most an account can ever mint is 755 coins at
+the base rate (`maxEarnableCoins()`), and no row is ever worth more than twice its base
+(`MAX_COIN_MULTIPLIER`), so 1,510 with every row earned doubled. Not "hard to exceed"; arithmetically
+unable to. The whole shop costs 1,020, so the ceiling is load-bearing rather than decorative: a
+full-price player cannot own everything without having played through a doubling.
 
 Accepting a client-chosen `key` would void all of this, which is why `ClientEvent` in `types.ts`
 does not have one.
@@ -99,9 +101,63 @@ That is deliberate — the design converts unbounded, trivial cheating (edit one
 bounded, deliberate cheating (read the source, forge a request, gain at most what an honest player
 could have earned), in a game with no prizes.
 
+## Double XP and seasonal events
+
+Two things double a row's coins, and each is priced by the server from the fact's own timestamp:
+
+- **Double XP**, the shop item, doubles score and coins for seven days from the purchase.
+- **A seasonal event** doubles coins only, never score: XP is what the leaderboard ranks, and where
+  someone ranks should not depend on the month they played in. The calendar is `SEASONAL_EVENTS` in
+  `src/catalog.ts` — Git Birthday (7–13 April), Open Source October (1–31 October) and Code Freeze
+  (1–31 December), whole UTC days, start and end inclusive, every year. It is a copy of the game's
+  `src/lib/seasonalEvents.ts`, and `src/test/worker/seasonal-parity.test.ts` walks both across two
+  years of instants, because a disagreement about when December starts would move a signed-in
+  player's balance on sync.
+
+They never stack. A row's coins are priced at the _larger_ of the two multipliers, not their product,
+so an event during Double XP is still 2x, not 4x, and the ceiling above is the one Double XP alone
+always implied. Imported history (the first merge of an anonymous save) is priced at 1x, as before.
+`multiplier` on a ledger row records the coin multiplier, i.e. what `coins_delta` was priced at; score
+needs no column of its own because `score_delta` is stored as paid. Before events existed the two
+were always equal, so every older row already means exactly this and no migration is needed.
+
+Each event sells one limited terminal theme (`frost-terminal`, `confetti-terminal`,
+`lantern-terminal`, 80 coins each). The game only offers one while its event runs, but the server
+does not refuse one bought outside the window: it is cosmetic, an honest client already gates it,
+and an offline outbox can deliver a purchase made on 31 December days into January. Refusing that
+would take a bought theme back off a player who did nothing wrong, to stop a cheat that gains nothing.
+
+For the same reason a limited theme is never refused for want of coins: it costs what the balance
+can still cover, up to its price (`isLimitedItem` in `src/catalog.ts`). The client only sells one to a
+player who could pay, so a shortfall means the two sides priced the coins differently — typically a
+December save merged into a new account, whose history is imported at 1x — and a refusal would delete
+a theme that cannot be bought again for up to a year. A regular item can be bought again, so it is
+still refused. The balance never goes below zero and purchases only remove coins, so neither the
+ceiling nor the leaderboard moves.
+
+When a signed-in balance can still move on sync: the game and the Worker price a fact by the same
+rule at the same instant, so an ordinary sync changes nothing. The instant can differ, though. Imported
+history is priced at 1x. And the watermark below clamps a fact forward, which can carry it out of its
+window: a device that played offline on 31 December and syncs after another device already synced on
+1 January, or a device clock running ahead of the server's in the first minutes of an event. The
+clamp wins on purpose — pricing by the claimed time would let any fact be backdated into any event
+since the account was created — so in those cases the balance drops by the doubled share.
+
+What backdating can do: a fact's time is clamped to no earlier than the account's creation or the last
+fact it synced, and no later than now. A forged client that has not synced since November can therefore claim its
+January levels happened in December and be paid 2x for them — exactly what Double XP would have paid,
+and still inside the 1,510 ceiling. That is the same bounded, deliberate cheating as everything above.
+
+**Deploy the Worker before the site.** The site deploys on every push to `main`; this Worker is deployed
+by hand (`npm run deploy` here). A site that knows about seasonal events talking to a Worker that does
+not would pay double locally while the old Worker prices every in-window fact at 1x, so each signed-in
+balance would drop by ten coins per level on the next sync — and the old Worker does not know the
+limited themes either, so it would grant them for nothing and the balance would jump back up. Ship the
+Worker first, then merge the site; with an event running, do it the same day.
+
 ## Stars, ranks and the leaderboard
 
-None of these touch the ledger, so none of them can move the 755-coin ceiling above.
+None of these touch the ledger, so none of them can move the coin ceiling above.
 
 - **Ranks** and **achievements** are derived on the client from the save. Nothing is stored for them.
 - **Stars** (`level_stars`, migration `0002`) rate how cleanly a level was solved. Cosmetic and unpriced,

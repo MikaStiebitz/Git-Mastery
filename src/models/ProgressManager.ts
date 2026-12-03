@@ -1,6 +1,7 @@
 import type { DifficultyLevel, ExamRecord, UserProgress } from "../types";
 import { foldCompletedLevels, toStageId, toStageKey } from "../lib/stageIds";
 import { MAX_STARS, starKey } from "../lib/stars";
+import { activeEventAt, coinMultiplier, type LiveEvent } from "../lib/seasonalEvents";
 
 /**
  * One thing the player did, queued for an account that may or may not exist yet.
@@ -35,7 +36,16 @@ export class ProgressManager {
     private readonly STORAGE_KEY = "git-game-progress";
     private readonly OUTBOX_KEY = "git-game-outbox";
 
-    constructor() {
+    /**
+     * Where "now" comes from. Injectable because rewards depend on it — a seasonal event doubles
+     * coins, the Double XP item expires — and a test that read the wall clock would pass in June and
+     * fail in December. The same clock stamps every queued fact, so the account Worker, which prices
+     * a fact by its timestamp, sees exactly the instant this class priced it at.
+     */
+    private readonly clock: () => Date;
+
+    constructor(clock: () => Date = () => new Date()) {
+        this.clock = clock;
         const savedProgress = this.loadProgress();
 
         if (savedProgress) {
@@ -47,7 +57,7 @@ export class ProgressManager {
                 currentLevel: 1,
                 score: 0,
                 coins: 0,
-                lastSavedAt: new Date().toISOString(),
+                lastSavedAt: this.now().toISOString(),
                 purchasedItems: [],
                 completedMinigames: [],
                 minigameScores: {},
@@ -96,6 +106,11 @@ export class ProgressManager {
         return { ...this.progress };
     }
 
+    /** A fresh Date from the injected clock, safe to mutate. */
+    private now(): Date {
+        return new Date(this.clock().getTime());
+    }
+
     /**
      * Mark a level as completed.
      *
@@ -111,21 +126,17 @@ export class ProgressManager {
         if (!this.progress.completedLevels[stage].includes(level)) {
             this.progress.completedLevels[stage].push(level);
 
-            // Apply double XP if active
-            const finalScore = this.isDoubleXpActive() ? score * 2 : score;
+            // Score (progress points, never decreases) follows Double XP only. Coins (the shop
+            // currency) also follow a seasonal event, which doubles coins and nothing else.
+            this.progress.score += score * this.scoreMultiplier();
+            this.progress.coins += score * this.getCoinMultiplier();
 
-            // Add to score (progress points - never decreases)
-            this.progress.score += finalScore;
-
-            // Add to coins (shop currency - can be spent)
-            this.progress.coins += finalScore;
-
-            this.enqueue({ kind: "level", stage: toStageId(stage), level, at: new Date().toISOString() });
+            this.enqueue({ kind: "level", stage: toStageId(stage), level, at: this.now().toISOString() });
         }
 
         if (stars !== undefined) this.recordStars(stage, level, stars, false);
 
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -145,7 +156,7 @@ export class ProgressManager {
 
         store[key] = clamped;
         if (save) {
-            this.progress.lastSavedAt = new Date().toISOString();
+            this.progress.lastSavedAt = this.now().toISOString();
             this.saveProgress();
         }
         return true;
@@ -176,7 +187,7 @@ export class ProgressManager {
     public setCurrentLevel(stage: string, level: number): void {
         this.progress.currentStage = stage;
         this.progress.currentLevel = level;
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -201,7 +212,7 @@ export class ProgressManager {
             currentLevel: 1,
             score: 0,
             coins: 0,
-            lastSavedAt: new Date().toISOString(),
+            lastSavedAt: this.now().toISOString(),
             purchasedItems: [],
             completedMinigames: [],
             minigameScores: {},
@@ -222,18 +233,26 @@ export class ProgressManager {
     public spendPoints(amount: number): boolean {
         if (this.progress.coins >= amount) {
             this.progress.coins -= amount;
-            this.progress.lastSavedAt = new Date().toISOString();
+            this.progress.lastSavedAt = this.now().toISOString();
             this.saveProgress();
             return true;
         }
         return false;
     }
 
+    /** Pay an earned coin reward, at the current coin multiplier (Double XP or a seasonal event). */
     public addCoins(amount: number): void {
-        // Apply double XP to coin rewards if active
-        const finalAmount = this.isDoubleXpActive() ? amount * 2 : amount;
-        this.progress.coins += finalAmount;
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.grantCoins(amount * this.getCoinMultiplier());
+    }
+
+    /**
+     * Hand over exactly `amount` coins: a gift, not something earned, so no multiplier applies. The
+     * reflog's coffee egg and the debug panel pay through here, because both print the amount they
+     * give, and a December brew paying 100 under a "+50 coins" line would be a broken promise.
+     */
+    public grantCoins(amount: number): void {
+        this.progress.coins += amount;
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -244,8 +263,8 @@ export class ProgressManager {
     public purchaseItem(itemId: string): boolean {
         if (!this.progress.purchasedItems.includes(itemId)) {
             this.progress.purchasedItems.push(itemId);
-            this.enqueue({ kind: "purchase", itemId, at: new Date().toISOString() });
-            this.progress.lastSavedAt = new Date().toISOString();
+            this.enqueue({ kind: "purchase", itemId, at: this.now().toISOString() });
+            this.progress.lastSavedAt = this.now().toISOString();
             this.saveProgress();
             return true;
         }
@@ -273,9 +292,9 @@ export class ProgressManager {
         if (!this.progress.completedMinigames.includes(gameId)) {
             this.progress.completedMinigames.push(gameId);
 
-            // Minigames only give coins (with double XP if active)
+            // Minigames only give coins, at the current coin multiplier
             this.addCoins(coinReward);
-            this.enqueue({ kind: "minigame", gameId, at: new Date().toISOString() });
+            this.enqueue({ kind: "minigame", gameId, at: this.now().toISOString() });
         }
 
         // Update high score if better
@@ -284,7 +303,7 @@ export class ProgressManager {
             this.progress.minigameScores[gameId] = gameplayScore;
         }
 
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -368,14 +387,34 @@ export class ProgressManager {
         if (!this.progress.doubleXpUntil) return false;
 
         const expiryDate = new Date(this.progress.doubleXpUntil);
-        const now = new Date();
+        const now = this.now();
 
         return now < expiryDate;
     }
 
+    /** The seasonal event running right now, if any, by this manager's clock. */
+    public getActiveSeasonalEvent(): LiveEvent | null {
+        return activeEventAt(this.now().getTime());
+    }
+
+    /**
+     * What an earned coin is worth right now: 2 under Double XP or during a seasonal event, never
+     * more. The two do not stack — see `coinMultiplier` — and the account Worker prices a synced
+     * fact with the same rule, so an ordinary sync leaves a signed-in balance where it was (the
+     * exceptions are spelled out next to `coinMultiplierAt` in `worker/src/ledger.ts`).
+     */
+    public getCoinMultiplier(): 1 | 2 {
+        return coinMultiplier(this.isDoubleXpActive(), this.getActiveSeasonalEvent() !== null);
+    }
+
+    /** Score only ever follows Double XP. An event leaves it alone: XP is what the leaderboard ranks. */
+    private scoreMultiplier(): 1 | 2 {
+        return this.isDoubleXpActive() ? 2 : 1;
+    }
+
     // Activate double XP for 7 days
     public activateDoubleXp(): void {
-        const expiryDate = new Date();
+        const expiryDate = this.now();
         expiryDate.setDate(expiryDate.getDate() + 7); // 7 days from now
 
         this.progress.doubleXpUntil = expiryDate.toISOString();
@@ -387,7 +426,7 @@ export class ProgressManager {
         if (!this.isDoubleXpActive()) return 0;
 
         const expiryDate = new Date(this.progress.doubleXpUntil!);
-        const now = new Date();
+        const now = this.now();
         const diffMs = expiryDate.getTime() - now.getTime();
 
         return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60))); // Convert to hours
@@ -398,6 +437,16 @@ export class ProgressManager {
         return this.progress.gitGudActivated || false;
     }
 
+    /**
+     * What the `git gud` egg pays if it is found right now. Score and coins can differ: a seasonal
+     * event doubles the coins only. The command prints this, so the box never promises one number
+     * and pays another.
+     */
+    public eggReward(): { score: number; coins: number } {
+        const bonus = 50;
+        return { score: bonus * this.scoreMultiplier(), coins: bonus * this.getCoinMultiplier() };
+    }
+
     public activateGitGud(): boolean {
         if (this.progress.gitGudActivated) {
             return false; // Already activated
@@ -406,12 +455,12 @@ export class ProgressManager {
         this.progress.gitGudActivated = true;
 
         // Secret bonus: score + coins!
-        const bonus = this.isDoubleXpActive() ? 100 : 50;
-        this.progress.score += bonus;
-        this.progress.coins += bonus;
+        const reward = this.eggReward();
+        this.progress.score += reward.score;
+        this.progress.coins += reward.coins;
 
-        this.enqueue({ kind: "egg", at: new Date().toISOString() });
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.enqueue({ kind: "egg", at: this.now().toISOString() });
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
         return true; // First time activation
     }
@@ -511,7 +560,7 @@ export class ProgressManager {
      * both "Intro" and "intro" and the server would treat those as different stages.
      */
     public snapshotForMerge(): OutboxEvent[] {
-        const at = this.progress.lastSavedAt || new Date().toISOString();
+        const at = this.progress.lastSavedAt || this.now().toISOString();
         const events: OutboxEvent[] = [];
 
         for (const [stage, levels] of Object.entries(foldCompletedLevels(this.progress.completedLevels))) {
@@ -572,7 +621,7 @@ export class ProgressManager {
             if (value > (merged[key] ?? 1)) merged[key] = value;
         }
         this.progress.levelStars = merged;
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -584,7 +633,7 @@ export class ProgressManager {
      * localStorage key away.
      */
     public backupLocal(): string {
-        const key = `${this.STORAGE_KEY}.backup.${new Date().toISOString()}`;
+        const key = `${this.STORAGE_KEY}.backup.${this.now().toISOString()}`;
         if (typeof window !== "undefined") {
             try {
                 localStorage.setItem(key, JSON.stringify(this.progress));

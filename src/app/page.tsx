@@ -42,6 +42,9 @@ import { useSponsor } from "~/components/SponsorDialog";
 import { InstallCard } from "~/components/pwa/InstallCard";
 import { MINIGAMES } from "~/components/minigames/registry";
 import { getAvailableStagesForDifficulty } from "~/config/difficulties";
+import { SeasonBanner } from "~/components/seasonal/SeasonBanner";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 import type { DifficultyLevel } from "~/types";
 
 const TICKER = [
@@ -141,6 +144,7 @@ export default function Home() {
     const { t } = useLanguage();
     const { openSponsor } = useSponsor();
     const { openShop } = useShop();
+    const coinMultiplier = useCoinMultiplier();
     const router = useRouter();
     const [progress, setProgress] = useState(progressManager.getProgress());
     const [showDifficultySelector, setShowDifficultySelector] = useState(false);
@@ -529,7 +533,13 @@ export default function Home() {
                             <span aria-hidden="true">{game.icon}</span>
                             <span className="text-gm-ink text-sm leading-snug font-semibold">{t(game.nameKey)}</span>
                             <span className="text-gm-gold mt-auto flex items-center gap-1 text-xs font-semibold">
-                                <Coins className="h-3.5 w-3.5" aria-hidden="true" />+{game.coins}
+                                <Coins className="h-3.5 w-3.5" aria-hidden="true" />+{game.coins * coinMultiplier}
+                                {coinMultiplier > 1 && (
+                                    <CoinMultiplierMark
+                                        multiplier={coinMultiplier}
+                                        label={t("season.doubledFrom").replace("{base}", String(game.coins))}
+                                    />
+                                )}
                             </span>
                         </li>
                     ))}
@@ -754,6 +764,12 @@ export default function Home() {
                     </ClientOnly>
                     <InstallCard className="mt-8" />
                 </section>
+
+                {/* ── Seasonal event ──────────────────────────────────────────
+                    Only while one runs, and only after hydration: the date is the visitor's,
+                    not the build's. After the HUD, never before it: a returning player's stats
+                    and Continue come first, and mounting below them moves nothing on screen. */}
+                <SeasonBanner />
 
                 {/* Difficulty completion celebration */}
                 {isMounted && isDifficultyCompleted() && nextDifficulty && (

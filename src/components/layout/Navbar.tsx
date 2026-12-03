@@ -39,6 +39,10 @@ import { useShop } from "~/components/Shop";
 import { useAuth } from "~/contexts/AuthContext";
 import { useAccountDialog } from "~/components/account/AccountDialog";
 import { ProgressManager } from "~/models/ProgressManager";
+import { useSeasonalEvent } from "~/hooks/useSeasonalEvent";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import { eventName } from "~/components/seasonal/seasonMeta";
+import { SEASONAL_COIN_MULTIPLIER } from "~/lib/seasonalEvents";
 import { env } from "~/env";
 import { OfflineNotice } from "~/components/pwa/OfflineNotice";
 
@@ -68,6 +72,8 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const [debugModalOpen, setDebugModalOpen] = useState(false);
     const [languageDialogOpen, setLanguageDialogOpen] = useState(false);
     const [purse, setPurse] = useState({ score: 0, coins: 0 });
+    const { live: season } = useSeasonalEvent();
+    const seasonMarker = season ? t("season.marker").replace("{event}", eventName(t, season.event.id)) : null;
 
     // Determine which page we're on
     const normalizedPathname = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
@@ -325,9 +331,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                 type="button"
                 onClick={openShop}
                 title={t("shop.title")}
-                aria-label={`${t("shop.title")} — ${purse.coins} ${t("shop.coins")}`}
+                aria-label={`${t("shop.title")} — ${purse.coins} ${t("shop.coins")}${seasonMarker ? ` — ${seasonMarker}` : ""}`}
                 className={cn(
-                    "border-gm-gold-edge bg-gm-night hover:border-gm-gold hover:bg-gm-deep focus-visible:outline-gm-gold flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border-2 px-3 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2",
+                    "border-gm-gold-edge bg-gm-night hover:border-gm-gold hover:bg-gm-deep focus-visible:outline-gm-gold relative flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-full border-2 px-3 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2",
                     className,
                 )}>
                 <span className="text-gm-gold flex items-center gap-1.5 text-xs font-bold tabular-nums">
@@ -335,6 +341,17 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                     {purse.coins}
                     <span className="sr-only">{t("shop.coins")}</span>
                 </span>
+                {/* While a seasonal event runs, the purse says so: every coin pays double. A sticker
+                    on the corner, out of the flow, because the season is only known after hydration
+                    and an inline mark would shove the whole right side of the bar sideways. */}
+                {seasonMarker && (
+                    <CoinMultiplierMark
+                        multiplier={SEASONAL_COIN_MULTIPLIER}
+                        label={seasonMarker}
+                        variant="corner"
+                        className="pointer-events-none absolute -end-2 -top-2"
+                    />
+                )}
                 {/* Coins are the actionable number, so they stay on a phone; the running
                     total joins them once there is room. */}
                 <span className="bg-gm-line hidden h-4 w-px shrink-0 sm:block" aria-hidden="true"></span>

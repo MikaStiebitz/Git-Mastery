@@ -31,7 +31,9 @@ describe("the outbox", () => {
         installLocalStorage();
     });
 
-    const fresh = () => new ProgressManager();
+    // Pinned outside every seasonal event, so the coin amounts below do not depend on the day the
+    // suite runs (Code Freeze doubles every coin in December).
+    const fresh = () => new ProgressManager(() => new Date("2026-06-15T12:00:00.000Z"));
 
     describe("carries facts, never amounts", () => {
         /**

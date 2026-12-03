@@ -2,9 +2,11 @@ import { describe, it, expect } from "vitest";
 
 import { allStages } from "~/levels";
 import { MINIGAMES } from "~/components/minigames/registry";
+import { coinMultiplier } from "~/lib/seasonalEvents";
 import {
     LEVEL_COINS,
     LEVEL_SCORE,
+    MAX_COIN_MULTIPLIER,
     MINIGAME_COINS,
     SHOP_PRICES,
     STAGE_LEVELS,
@@ -88,12 +90,25 @@ describe("the economy ceiling", () => {
      * the cap is arithmetic rather than something anyone has to enforce. Pinned here so a pricing
      * change that widens it has to be a deliberate edit to this line.
      */
-    it("is 755 coins, below the 780 the whole shop costs", () => {
+    it("is 755 coins, below the 1,020 the whole shop costs", () => {
         const shopTotal = Object.values(SHOP_PRICES).reduce((sum, price) => sum + price, 0);
 
         expect(maxEarnableCoins()).toBe(755);
-        expect(shopTotal).toBe(780);
+        // 780 for the regular shop plus 3 x 80 for the limited seasonal themes.
+        expect(shopTotal).toBe(1020);
         expect(maxEarnableCoins()).toBeLessThan(shopTotal);
+    });
+
+    it("never pays a row more than twice its base, so twice the base game is the absolute ceiling", () => {
+        // Double XP and a seasonal event each double coins; together they still only double. Checked
+        // against the game's own rule, which is what pays the coins before the Worker re-prices them.
+        expect(MAX_COIN_MULTIPLIER).toBe(2);
+        for (const doubleXp of [false, true]) {
+            for (const seasonal of [false, true]) {
+                expect(coinMultiplier(doubleXp, seasonal)).toBeLessThanOrEqual(MAX_COIN_MULTIPLIER);
+            }
+        }
+        expect(coinMultiplier(true, true)).toBe(MAX_COIN_MULTIPLIER);
     });
 
     it("counts 62 levels across 13 stages", () => {

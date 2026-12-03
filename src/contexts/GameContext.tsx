@@ -26,6 +26,7 @@ import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
 import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgress";
 import { EXAM_RULES } from "~/lib/exam/rules";
 import { getGrandfatheredCourses } from "~/lib/exam/status";
+import { seasonalBonus } from "~/lib/seasonalEvents";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -468,10 +469,32 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (!isLevelCompleted) {
             setIsLevelCompleted(true);
+            const coinsBefore = progressManager.getCoins();
+            const multiplier = progressManager.getCoinMultiplier();
+            const season = progressManager.getActiveSeasonalEvent();
+            const doubleXp = progressManager.isDoubleXpActive();
             progressManager.completeLevel(currentStage, currentLevel, undefined, stars);
+            // When a seasonal event is what doubled the payout, the terminal says so: what was
+            // actually paid and what it would have been — measured, not recomputed, so it cannot
+            // drift from what ProgressManager credited. Under Double XP the event changed nothing.
+            const bonus = seasonalBonus(progressManager.getCoins() - coinsBefore, multiplier, {
+                seasonal: season !== null,
+                doubleXp,
+            });
+            const seasonLine =
+                season && bonus
+                    ? [
+                          "🪙 " +
+                              t("season.rewardLine")
+                                  .replace("{event}", t(`season.${season.event.id}.name`))
+                                  .replace("{coins}", String(bonus.coins))
+                                  .replace("{base}", String(bonus.base)),
+                      ]
+                    : [];
             setTerminalOutput(prev => [
                 ...prev,
                 "🎉 " + t("level.levelCompleted") + " 🎉",
+                ...seasonLine,
                 `${formatStars(stars)} ${stars === 3 ? t("stars.perfect") : t("stars.tryAgain")}`,
                 t("terminal.typeNext"),
             ]);
@@ -832,8 +855,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Debug functions
     const debugGiveMoney = useCallback(
         (amount: number) => {
-            // Add money to progress using the existing addCoins method
-            progressManager.addCoins(amount);
+            // A gift of exactly `amount` — the reflog's coffee and the debug panel both say how much
+            // they give, so no Double XP or seasonal multiplier may change it behind their back.
+            progressManager.grantCoins(amount);
             console.log(`Debug: Added ${amount} coins. Total: ${progressManager.getCoins()}`);
         },
         [progressManager],

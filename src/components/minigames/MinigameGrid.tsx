@@ -3,6 +3,8 @@
 import { Check, Coins, Play, Trophy } from "lucide-react";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { MINIGAMES } from "~/components/minigames/registry";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 
 interface MinigameGridProps {
     completedMinigames: string[];
@@ -48,6 +50,9 @@ const GAME_ACCENTS: Record<string, keyof typeof TILE_ACCENTS> = {
 
 export function MinigameGrid({ completedMinigames, onPlay, className = "" }: MinigameGridProps) {
     const { t } = useLanguage();
+    // The tile promises what the game will actually pay, so during a seasonal event (or Double XP)
+    // it shows the doubled amount, with a 2× mark that says why the number is not the usual one.
+    const multiplier = useCoinMultiplier();
 
     return (
         <div className={`grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 ${className}`}>
@@ -87,8 +92,14 @@ export function MinigameGrid({ completedMinigames, onPlay, className = "" }: Min
 
                         <span className="border-gm-line mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 pt-3">
                             <span className="text-gm-gold flex items-center gap-1.5 text-sm font-semibold tabular-nums">
-                                <Coins className="h-4 w-4" aria-hidden="true" />+{game.coins}
+                                <Coins className="h-4 w-4" aria-hidden="true" />+{game.coins * multiplier}
                                 <span className="text-gm-ink-dim font-normal">{t("shop.coins")}</span>
+                                {multiplier > 1 && (
+                                    <CoinMultiplierMark
+                                        multiplier={multiplier}
+                                        label={t("season.doubledFrom").replace("{base}", String(game.coins))}
+                                    />
+                                )}
                             </span>
                             <span className="text-gm-ink flex items-center gap-1.5 text-sm font-semibold">
                                 {isCompleted ? (

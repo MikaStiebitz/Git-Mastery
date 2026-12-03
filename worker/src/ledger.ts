@@ -21,9 +21,11 @@ import {
     LEVEL_SCORE,
     isKnownItem,
     isKnownLevel,
+    isLimitedItem,
     isKnownMinigame,
     itemPrice,
     minigameCoins,
+    seasonalCoinMultiplierAt,
 } from "./catalog";
 import type { ClientEvent, Cursor, LedgerRow, RejectionReason, ServerState } from "./types";
 
@@ -107,9 +109,28 @@ function doubleXpStart(rows: readonly LedgerRow[]): number | null {
     return null;
 }
 
+/** The Double XP multiplier: 2 inside the window the purchase opened. Applies to score and coins. */
 function multiplierAt(effectiveAt: number, windowStart: number | null, imported: boolean): 1 | 2 {
     if (imported || windowStart === null) return 1;
     return effectiveAt >= windowStart && effectiveAt < windowStart + DOUBLE_XP_DURATION_MS ? 2 : 1;
+}
+
+/**
+ * The coin multiplier: the larger of Double XP's and the seasonal event's at the same instant.
+ *
+ * The larger, not the product, so an event never stacks with Double XP into 4x and no row can be
+ * worth more than `MAX_COIN_MULTIPLIER` times its base. Imported history is 1 regardless, for the
+ * reason `FoldInput.imported` gives. The game applies this exact rule when the coins are earned
+ * (`coinMultiplier` in `src/lib/seasonalEvents.ts`), so an ordinary sync leaves a signed-in balance
+ * where it was. It can still move when the time a fact is priced at is not the time it was earned:
+ * imported history, or a fact the watermark clamps across a window's edge — a second device that
+ * synced on 1 January, a device clock running ahead of the server's at a window's start. The clamp
+ * wins on purpose; pricing by the claimed time instead would let any fact be backdated into any
+ * event since the account was created.
+ */
+function coinMultiplierAt(effectiveAt: number, doubleXp: 1 | 2, imported: boolean): 1 | 2 {
+    if (imported) return 1;
+    return doubleXp === 2 || seasonalCoinMultiplierAt(effectiveAt) === 2 ? 2 : 1;
 }
 
 /**
@@ -153,7 +174,10 @@ export function foldEvents(input: FoldInput): FoldResult {
 
         const claimed = Date.parse(event.at);
         const effectiveAt = Math.min(Math.max(Number.isFinite(claimed) ? claimed : watermark, watermark), input.now);
-        const multiplier = multiplierAt(effectiveAt, windowStart, input.imported);
+        // Score follows Double XP only: XP feeds the leaderboard, and where someone ranks should
+        // not depend on the month they played in. Coins follow Double XP or a seasonal event.
+        const scoreMultiplier = multiplierAt(effectiveAt, windowStart, input.imported);
+        const coinMultiplier = coinMultiplierAt(effectiveAt, scoreMultiplier, input.imported);
 
         let scoreDelta = 0;
         let coinsDelta = 0;
@@ -166,14 +190,14 @@ export function foldEvents(input: FoldInput): FoldResult {
                 // Costing a player ten coins for a day is recoverable; deleting a level they
                 // actually finished is not.
                 if (isKnownLevel(event.stage, event.level)) {
-                    scoreDelta = LEVEL_SCORE * multiplier;
-                    coinsDelta = LEVEL_COINS * multiplier;
+                    scoreDelta = LEVEL_SCORE * scoreMultiplier;
+                    coinsDelta = LEVEL_COINS * coinMultiplier;
                 }
                 break;
             }
             case "minigame": {
                 if (isKnownMinigame(event.gameId)) {
-                    coinsDelta = (minigameCoins(event.gameId) ?? 0) * multiplier;
+                    coinsDelta = (minigameCoins(event.gameId) ?? 0) * coinMultiplier;
                 }
                 break;
             }
@@ -183,18 +207,28 @@ export function foldEvents(input: FoldInput): FoldResult {
                 // cosmetic is not taken back off a player who bought it. The window is a deploy
                 // apart and the leak is one cosmetic item.
                 const price = isKnownItem(event.itemId) ? (itemPrice(event.itemId) ?? 0) : 0;
-                if (balance - price < 0) {
+                // A limited theme is never refused for want of coins: it costs what the balance can
+                // still cover, up to its price. The client only sells one to a player who could pay,
+                // so a shortfall here means the two sides priced the coins differently — an imported
+                // December save is priced at 1x, or a fact was clamped out of its event's window —
+                // and refusing would delete a theme that cannot be bought again until the event
+                // comes back next year. A regular item can simply be bought again, so it is refused
+                // as before. The balance still never goes below zero and purchases only ever remove
+                // coins, so neither the ceiling nor the leaderboard moves; the most a forged request
+                // gains is a cosmetic for less, the same order of leak as the unknown-item rule above.
+                const charge = isLimitedItem(event.itemId) ? Math.min(price, Math.max(balance, 0)) : price;
+                if (balance - charge < 0) {
                     rejected.push({ key, reason: "unaffordable" });
                     continue;
                 }
-                // Guarded rather than a bare `-price`, which yields -0 for a free item and would
+                // Guarded rather than a bare `-charge`, which yields -0 for a free item and would
                 // put a negative zero in an INTEGER column.
-                coinsDelta = price > 0 ? -price : 0;
+                coinsDelta = charge > 0 ? -charge : 0;
                 break;
             }
             case "egg": {
-                scoreDelta = EGG_SCORE * multiplier;
-                coinsDelta = EGG_COINS * multiplier;
+                scoreDelta = EGG_SCORE * scoreMultiplier;
+                coinsDelta = EGG_COINS * coinMultiplier;
                 break;
             }
         }
@@ -205,7 +239,10 @@ export function foldEvents(input: FoldInput): FoldResult {
             subject: subjectOf(event),
             scoreDelta,
             coinsDelta,
-            multiplier,
+            // The coin multiplier, i.e. what `coinsDelta` was priced at. Before seasonal events
+            // score and coins always shared one multiplier, so every existing row already means
+            // exactly this; score needs no column of its own because `scoreDelta` is stored frozen.
+            multiplier: coinMultiplier,
             occurredAt: new Date(effectiveAt).toISOString(),
             imported: input.imported,
         };

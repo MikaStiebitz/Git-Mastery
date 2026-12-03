@@ -1,6 +1,22 @@
 // src/commands/git/GudCommand.ts
 import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Command";
 
+/**
+ * Width of the reward row between its two ║. One less than the box's 59, as the row has always
+ * been: its two ⚡ render double-width in most terminal fonts.
+ */
+const REWARD_ROW_WIDTH = 58;
+
+/** The reward line, centred in the box: points and coins named apart once they differ. */
+function rewardRow({ score, coins }: { score: number; coins: number }): string {
+    const text =
+        score === coins
+            ? `⚡ +${score} BONUS POINTS UNLOCKED! ⚡`
+            : `⚡ +${score} POINTS · +${coins} COINS UNLOCKED! ⚡`;
+    const left = Math.max(0, Math.floor((REWARD_ROW_WIDTH - text.length) / 2));
+    return `║${" ".repeat(left)}${text}${" ".repeat(Math.max(0, REWARD_ROW_WIDTH - left - text.length))}║`;
+}
+
 export class GudCommand implements Command {
     name = "git gud";
     description = "???";
@@ -20,7 +36,9 @@ export class GudCommand implements Command {
         const isFirstTime = !progressManager.hasActivatedGitGud();
 
         if (isFirstTime) {
-            // First time activation - give bonus and show special message
+            // First time activation - give bonus and show special message. The box prints what is
+            // actually paid: a seasonal event doubles the coins but not the points.
+            const reward = progressManager.eggReward();
             progressManager.activateGitGud();
 
             return [
@@ -33,7 +51,7 @@ export class GudCommand implements Command {
                 "║                                                           ║",
                 "║     You discovered the legendary Easter Egg command!      ║",
                 "║                                                           ║",
-                "║              ⚡ +50 BONUS POINTS UNLOCKED! ⚡              ║",
+                rewardRow(reward),
                 "║                                                           ║",
                 "║  ═══════════════════════════════════════════════════════  ║",
                 "║                                                           ║",
