@@ -57,3 +57,37 @@ jobs:
             - run: npm ci
             - run: npx vitest run
               working-directory: apps/git-mastery
+
+    # The shared packages (design system, translations, SQL engine) test and typecheck on their own,
+    # so a change there is caught before it reaches any app.
+    packages:
+        name: Shared packages
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+            - run: npm ci
+            - run: npm run typecheck --workspace=packages --if-present
+            - run: npm run test:run --workspace=packages --if-present
+
+    # The account Worker has its own lockfile and its own tests, including the catalog parity check
+    # against the apps' level lists.
+    worker:
+        name: Account Worker
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: worker
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 20
+                  cache: npm
+                  cache-dependency-path: worker/package-lock.json
+            - run: npm ci
+            - run: npm run typecheck
+            - run: npm test

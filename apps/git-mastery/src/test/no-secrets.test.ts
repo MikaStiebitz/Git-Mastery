@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import { env } from "~/env";
@@ -62,11 +62,17 @@ describe("no secrets reach the browser", () => {
                 if (path.endsWith("no-secrets.test.ts")) continue;
 
                 const content = readFileSync(path, "utf8");
-                if (/PASSWORD_PEPPER|SESSION_SECRET/.test(content)) offenders.push(path.replace(ROOT, ""));
+                if (/PASSWORD_PEPPER|SESSION_SECRET/.test(content)) offenders.push(path.replace(REPO_ROOT, ""));
             }
         };
 
-        walk(join(ROOT, "src"));
+        // Every app and every shared package ships to the browser, so all of their sources count.
+        for (const group of ["apps", "packages"]) {
+            for (const name of readdirSync(join(REPO_ROOT, group))) {
+                const src = join(REPO_ROOT, group, name, "src");
+                if (existsSync(src)) walk(src);
+            }
+        }
         expect(offenders).toEqual([]);
     });
 
