@@ -7,6 +7,7 @@ import homeEn from "~/translations/en/home";
 import playgroundEn from "~/translations/en/playground";
 import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
+import examEn from "~/translations/en/exam";
 import rescueEn from "~/translations/en/rescue";
 
 import commonDe from "~/translations/de/common";
@@ -16,6 +17,7 @@ import homeDe from "~/translations/de/home";
 import playgroundDe from "~/translations/de/playground";
 import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
+import examDe from "~/translations/de/exam";
 import rescueDe from "~/translations/de/rescue";
 
 import commonEs from "~/translations/es/common";
@@ -25,6 +27,7 @@ import homeEs from "~/translations/es/home";
 import playgroundEs from "~/translations/es/playground";
 import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
+import examEs from "~/translations/es/exam";
 import rescueEs from "~/translations/es/rescue";
 
 import commonFa from "~/translations/fa/common";
@@ -34,6 +37,7 @@ import homeFa from "~/translations/fa/home";
 import playgroundFa from "~/translations/fa/playground";
 import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
+import examFa from "~/translations/fa/exam";
 import rescueFa from "~/translations/fa/rescue";
 
 import commonHi from "~/translations/hi/common";
@@ -43,6 +47,7 @@ import homeHi from "~/translations/hi/home";
 import playgroundHi from "~/translations/hi/playground";
 import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
+import examHi from "~/translations/hi/exam";
 import rescueHi from "~/translations/hi/rescue";
 
 import commonTr from "~/translations/tr/common";
@@ -52,6 +57,7 @@ import homeTr from "~/translations/tr/home";
 import playgroundTr from "~/translations/tr/playground";
 import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
+import examTr from "~/translations/tr/exam";
 import rescueTr from "~/translations/tr/rescue";
 
 type TranslationMap = Record<string, string>;
@@ -78,6 +84,7 @@ const files: Record<string, Record<string, TranslationMap>> = {
         tr: installationTr,
     },
     faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
+    exam: { en: examEn, de: examDe, es: examEs, fa: examFa, hi: examHi, tr: examTr },
     rescue: { en: rescueEn, de: rescueDe, es: rescueEs, fa: rescueFa, hi: rescueHi, tr: rescueTr },
 };
 

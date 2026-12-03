@@ -9,9 +9,21 @@ import { GitCommit, Smile } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
 import { getEmojiSuggestions, formatCommitWithEmoji, type EmojiSuggestion } from "~/lib/EmojiSuggestions";
 
-export function CommitDialog() {
+interface CommitDialogProps {
+    /**
+     * Drive the dialog from outside instead of from GameContext. The exam uses this so a commit
+     * message lands in the task's own repository rather than in the game's current level.
+     */
+    controller?: { isOpen: boolean; onCommit: (message: string) => void; onClose: () => void };
+}
+
+export function CommitDialog({ controller }: CommitDialogProps = {}) {
     const { t } = useLanguage();
-    const { isCommitDialogOpen, handleCommit, closeCommitDialog, progressManager } = useGameContext();
+    const game = useGameContext();
+    const { progressManager } = game;
+    const isCommitDialogOpen = controller?.isOpen ?? game.isCommitDialogOpen;
+    const handleCommit = controller?.onCommit ?? game.handleCommit;
+    const closeCommitDialog = controller?.onClose ?? game.closeCommitDialog;
     const [message, setMessage] = useState("");
     const [showEmojiSuggestions, setShowEmojiSuggestions] = useState(false);
     const [emojiSuggestions, setEmojiSuggestions] = useState<EmojiSuggestion[]>([]);

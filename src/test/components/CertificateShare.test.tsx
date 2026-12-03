@@ -35,10 +35,14 @@ const beginnerDone = Object.fromEntries(
         .find(difficulty => difficulty.id === "beginner")!
         .stages.map(stage => [stage, Object.keys(allStages[stage as keyof typeof allStages].levels).map(Number)]),
 );
+// One object for every render, like the real context: the section re-reads progress when it changes.
+const progressManager = {
+    getProgress: () => ({ completedLevels: beginnerDone, levelStars: {} }),
+    // The beginner course's final exam is passed, so its certificate is earned.
+    getExamRecord: (course: string) => (course === "beginner" ? { passed: true, bestSolved: 6, total: 6 } : null),
+};
 vi.mock("~/contexts/GameContext", () => ({
-    useGameContext: () => ({
-        progressManager: { getProgress: () => ({ completedLevels: beginnerDone, levelStars: {} }) },
-    }),
+    useGameContext: () => ({ progressManager }),
 }));
 
 function issued() {

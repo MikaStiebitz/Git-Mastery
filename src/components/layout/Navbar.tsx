@@ -77,6 +77,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const isRescuePage = normalizedPathname === "/rescue" || normalizedPathname.startsWith("/rescue/");
     const isArcadePage = normalizedPathname === "/arcade";
     const isLeaderboardPage = normalizedPathname === "/leaderboard";
+    const isExamPage = normalizedPathname.startsWith("/exam/");
 
     const handleLanguageSelect = (langCode: Language) => {
         setLanguage(langCode);
@@ -219,7 +220,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                 ? t("nav.arcade")
                 : isLeaderboardPage
                   ? t("nav.leaderboard")
-                  : null;
+                  : isExamPage
+                    ? t("exam.title")
+                    : null;
 
     // One definition per destination, so the desktop bar and the mobile drawer can never
     // drift apart.

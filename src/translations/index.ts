@@ -5,6 +5,7 @@ import homeEn from "./en/home";
 import playgroundEn from "./en/playground";
 import installationEn from "./en/installation";
 import faqEn from "./en/faq";
+import examEn from "./en/exam";
 import rescueEn from "./en/rescue";
 import shareEn from "./en/share";
 
@@ -15,6 +16,7 @@ import homeDe from "./de/home";
 import playgroundDe from "./de/playground";
 import installationDe from "./de/installation";
 import faqDe from "./de/faq";
+import examDe from "./de/exam";
 import rescueDe from "./de/rescue";
 import shareDe from "./de/share";
 
@@ -25,6 +27,7 @@ import homeFa from "./fa/home";
 import playgroundFa from "./fa/playground";
 import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
+import examFa from "./fa/exam";
 import rescueFa from "./fa/rescue";
 import shareFa from "./fa/share";
 
@@ -35,6 +38,7 @@ import homeHi from "./hi/home";
 import playgroundHi from "./hi/playground";
 import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
+import examHi from "./hi/exam";
 import rescueHi from "./hi/rescue";
 import shareHi from "./hi/share";
 
@@ -45,6 +49,7 @@ import homeTr from "./tr/home";
 import playgroundTr from "./tr/playground";
 import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
+import examTr from "./tr/exam";
 import rescueTr from "./tr/rescue";
 import shareTr from "./tr/share";
 
@@ -55,6 +60,7 @@ import homeEs from "./es/home";
 import playgroundEs from "./es/playground";
 import installationEs from "./es/installation";
 import faqEs from "./es/faq";
+import examEs from "./es/exam";
 import rescueEs from "./es/rescue";
 import shareEs from "./es/share";
 
@@ -67,6 +73,7 @@ export const translations = {
         ...playgroundEn,
         ...installationEn,
         ...faqEn,
+        ...examEn,
         ...rescueEn,
         ...shareEn,
     },
@@ -78,6 +85,7 @@ export const translations = {
         ...playgroundDe,
         ...installationDe,
         ...faqDe,
+        ...examDe,
         ...rescueDe,
         ...shareDe,
     },
@@ -89,6 +97,7 @@ export const translations = {
         ...playgroundFa,
         ...installationFa,
         ...faqFa,
+        ...examFa,
         ...rescueFa,
         ...shareFa,
     },
@@ -100,6 +109,7 @@ export const translations = {
         ...playgroundHi,
         ...installationHi,
         ...faqHi,
+        ...examHi,
         ...rescueHi,
         ...shareHi,
     },
@@ -111,6 +121,7 @@ export const translations = {
         ...playgroundTr,
         ...installationTr,
         ...faqTr,
+        ...examTr,
         ...rescueTr,
         ...shareTr,
     },
@@ -122,6 +133,7 @@ export const translations = {
         ...playgroundEs,
         ...installationEs,
         ...faqEs,
+        ...examEs,
         ...rescueEs,
         ...shareEs,
     },

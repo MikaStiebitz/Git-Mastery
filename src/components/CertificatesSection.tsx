@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Award, Download, Linkedin, Lock, Printer } from "lucide-react";
+import { ArrowRight, Award, Check, Download, GraduationCap, Linkedin, Lock, Printer } from "lucide-react";
+import { fill } from "~/components/exam/text";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { ShareTrigger } from "~/components/share/ShareButtons";
 import { buildCertificateCard } from "~/lib/share/buildCards";
 import {
+    CERTIFICATE_ISSUED_STORAGE_KEY,
     canvasToBlob,
     getCertificateFilename,
     getCertificateId,
@@ -15,10 +18,12 @@ import {
     renderCertificate,
     type Certificate,
 } from "~/lib/certificate";
+import { getCertificateExamStatus } from "~/lib/exam/status";
+import { ProgressManager } from "~/models/ProgressManager";
 import type { DifficultyLevel } from "~/types";
 
 export const NAME_KEY = "gitmastery-certificate-name";
-export const ISSUED_KEY = "gitmastery-certificate-issued";
+export const ISSUED_KEY = CERTIFICATE_ISSUED_STORAGE_KEY;
 export const LOCKED_NAME_KEY = "gitmastery-certificate-locked-name";
 
 export function readStored(key: string): string | null {
@@ -244,11 +249,17 @@ function CertificateCard({
     return (
         <li
             className={`flex flex-col gap-4 rounded-[1.2rem] border-2 p-6 ${
-                certificate.earned ? "border-gm-lime-edge bg-gm-night" : "border-gm-line bg-gm-void opacity-80"
+                certificate.earned
+                    ? "border-gm-lime-edge bg-gm-night"
+                    : certificate.examPending
+                      ? "border-gm-line bg-gm-night"
+                      : "border-gm-line bg-gm-void opacity-80"
             }`}>
             <div className="flex items-center gap-3">
                 {certificate.earned ? (
                     <Award className="text-gm-gold h-8 w-8 shrink-0" aria-hidden="true" />
+                ) : certificate.examPending ? (
+                    <GraduationCap className="text-gm-grape-hi h-8 w-8 shrink-0" aria-hidden="true" />
                 ) : (
                     <Lock className="text-gm-ink-dim h-8 w-8 shrink-0" aria-hidden="true" />
                 )}
@@ -259,6 +270,16 @@ function CertificateCard({
                     </p>
                 </div>
             </div>
+
+            {certificate.exam && (
+                <p className="gm-chip border-gm-lime-edge text-gm-lime self-start">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                    {fill(t("exam.certificate.passed"), {
+                        solved: certificate.exam.solved,
+                        total: certificate.exam.total,
+                    })}
+                </p>
+            )}
 
             {certificate.earned ? (
                 <div className="flex flex-col gap-2">
@@ -296,6 +317,19 @@ function CertificateCard({
                         </p>
                     )}
                 </div>
+            ) : certificate.examPending ? (
+                <div className="flex flex-col gap-3">
+                    <p className="text-gm-ink-soft text-sm leading-relaxed">
+                        <span className="text-gm-ink block font-semibold">{t("exam.certificate.pending")}</span>
+                        {t("exam.certificate.pendingBody")}
+                    </p>
+                    <Link
+                        href={`/exam/${certificate.difficultyId}`}
+                        className="btn-arcade btn-arcade-lime btn-arcade-sm">
+                        {t("exam.certificate.take")}
+                        <ArrowRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                    </Link>
+                </div>
             ) : (
                 <p className="text-gm-ink-dim text-sm">
                     Finish all {certificate.levelsTotal} levels to earn this certificate.
@@ -311,12 +345,23 @@ export function CertificatesSection() {
     const [name, setName] = useState("");
     const [lockedName, setLockedName] = useState<string | null>(null);
     const [completed, setCompleted] = useState(progressManager.getProgress().completedLevels);
+    const [examStatus, setExamStatus] = useState(() => getCertificateExamStatus(progressManager));
 
     useEffect(() => {
         const locked = getLockedName();
         setLockedName(locked);
         setName(locked ?? readStored(NAME_KEY) ?? "");
-        setCompleted(progressManager.getProgress().completedLevels);
+    }, []);
+
+    // A passed exam or a cleared level changes what can be issued, so follow progress as it changes.
+    useEffect(() => {
+        const read = () => {
+            setCompleted(progressManager.getProgress().completedLevels);
+            setExamStatus(getCertificateExamStatus(progressManager));
+        };
+        read();
+        window.addEventListener(ProgressManager.CHANGE_EVENT, read);
+        return () => window.removeEventListener(ProgressManager.CHANGE_EVENT, read);
     }, [progressManager]);
 
     const isLocked = Boolean(lockedName);
@@ -328,11 +373,26 @@ export function CertificatesSection() {
         }
     };
 
-    const certificates = useMemo(() => getCertificates(completed), [completed]);
-    if (!certificates.some(c => c.earned)) return null;
+    const certificates = useMemo(() => getCertificates(completed, examStatus), [completed, examStatus]);
+    // A course whose levels are all done is worth showing even before its exam: it says what is left.
+    const visible = certificates.some(c => c.levelsComplete);
+
+    // Arriving from the exam's "Get your certificate": the section only exists once the client has
+    // rendered it, after the browser has already given up on the #certificates anchor. The jump is
+    // instant: the home page's scroll animations measure the page right after mount and put back the
+    // position they read, which would cut a smooth scroll short at the top of the page.
+    useEffect(() => {
+        if (!visible || window.location.hash !== "#certificates") return;
+        document.getElementById("certificates")?.scrollIntoView({ block: "start", behavior: "instant" });
+    }, [visible]);
+
+    if (!visible) return null;
 
     return (
-        <section className="container mx-auto px-4 pb-20" aria-labelledby="certificates-heading">
+        <section
+            id="certificates"
+            className="container mx-auto scroll-mt-24 px-4 pb-20"
+            aria-labelledby="certificates-heading">
             <div className="mx-auto max-w-5xl">
                 <h2 id="certificates-heading" className="font-display text-gm-ink text-2xl sm:text-3xl">
                     Your certificates
