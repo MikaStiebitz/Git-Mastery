@@ -5,6 +5,7 @@ import homeEn from "./en/home";
 import playgroundEn from "./en/playground";
 import installationEn from "./en/installation";
 import faqEn from "./en/faq";
+import rescueEn from "./en/rescue";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -13,6 +14,7 @@ import homeDe from "./de/home";
 import playgroundDe from "./de/playground";
 import installationDe from "./de/installation";
 import faqDe from "./de/faq";
+import rescueDe from "./de/rescue";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -21,6 +23,7 @@ import homeFa from "./fa/home";
 import playgroundFa from "./fa/playground";
 import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
+import rescueFa from "./fa/rescue";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -29,6 +32,7 @@ import homeHi from "./hi/home";
 import playgroundHi from "./hi/playground";
 import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
+import rescueHi from "./hi/rescue";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -37,6 +41,7 @@ import homeTr from "./tr/home";
 import playgroundTr from "./tr/playground";
 import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
+import rescueTr from "./tr/rescue";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -45,6 +50,7 @@ import homeEs from "./es/home";
 import playgroundEs from "./es/playground";
 import installationEs from "./es/installation";
 import faqEs from "./es/faq";
+import rescueEs from "./es/rescue";
 
 export const translations = {
     en: {
@@ -55,6 +61,7 @@ export const translations = {
         ...playgroundEn,
         ...installationEn,
         ...faqEn,
+        ...rescueEn,
     },
     de: {
         ...commonDe,
@@ -64,6 +71,7 @@ export const translations = {
         ...playgroundDe,
         ...installationDe,
         ...faqDe,
+        ...rescueDe,
     },
     fa: {
         ...commonFa,
@@ -73,6 +81,7 @@ export const translations = {
         ...playgroundFa,
         ...installationFa,
         ...faqFa,
+        ...rescueFa,
     },
     hi: {
         ...commonHi,
@@ -82,6 +91,7 @@ export const translations = {
         ...playgroundHi,
         ...installationHi,
         ...faqHi,
+        ...rescueHi,
     },
     tr: {
         ...commonTr,
@@ -91,6 +101,7 @@ export const translations = {
         ...playgroundTr,
         ...installationTr,
         ...faqTr,
+        ...rescueTr,
     },
     es: {
         ...commonEs,
@@ -100,5 +111,6 @@ export const translations = {
         ...playgroundEs,
         ...installationEs,
         ...faqEs,
+        ...rescueEs,
     },
 };
