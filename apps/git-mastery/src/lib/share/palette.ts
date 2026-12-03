@@ -1,10 +1,11 @@
 /**
  * The arcade palette in sRGB, for drawing share cards on a canvas.
  *
- * The app's tokens are `oklch()` values in globals.css. Canvas fill styles do not accept them in
- * every browser a shared image is made in, and a card that silently falls back to black is worse
+ * The app's tokens are `oklch()` values in the shared design system
+ * (packages/ui/src/styles/tokens.css). Canvas fill styles do not accept them in every browser a
+ * shared image is made in, and a card that silently falls back to black is worse
  * than a hex value that has to be kept in step — so these are the same tokens converted once, and
- * `palette.test.ts` converts globals.css again and fails if the two ever drift apart.
+ * `palette.test.ts` converts tokens.css again and fails if the two ever drift apart.
  */
 export const SHARE_COLORS = {
     void: "#0C091F",

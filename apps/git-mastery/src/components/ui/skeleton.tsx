@@ -1,9 +1,2 @@
-import { cn } from "~/lib/utils";
-
-function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-    return (
-        <div className={cn("bg-gm-deep animate-pulse rounded-xl motion-reduce:animate-none", className)} {...props} />
-    );
-}
-
-export { Skeleton };
+// Moved to the shared design system (packages/ui). This re-export keeps existing imports working.
+export * from "@mastery/ui/skeleton";

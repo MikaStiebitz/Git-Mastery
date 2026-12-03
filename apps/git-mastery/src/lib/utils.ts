@@ -1,11 +1,8 @@
-import { twMerge } from "tailwind-merge";
-import { type ClassValue, clsx } from "clsx";
 import { type FileSystemItem } from "~/types";
 import { type FileSystem } from "~/models/FileSystem";
 
-export function cn(...inputs: ClassValue[]) {
-    return twMerge(clsx(inputs));
-}
+// `cn` moved to the shared design system; re-exported so existing imports keep working.
+export { cn } from "@mastery/ui/cn";
 
 /**
  * Get all files in a directory recursively

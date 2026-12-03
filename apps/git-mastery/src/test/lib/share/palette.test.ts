@@ -4,15 +4,16 @@ import { describe, expect, it } from "vitest";
 import { SHARE_COLORS, SHARE_COLOR_TOKENS } from "~/lib/share/palette";
 
 /**
- * Share cards are drawn on a canvas with hex colours. The app's tokens are oklch() in globals.css.
+ * Share cards are drawn on a canvas with hex colours. The app's tokens are oklch() in the shared
+ * design system (packages/ui/src/styles/tokens.css).
  * This converts the tokens again and fails if a token is retuned without the card palette.
  */
 
-const css = readFileSync(path.resolve(__dirname, "../../../styles/globals.css"), "utf8");
+const css = readFileSync(path.resolve(__dirname, "../../../../../../packages/ui/src/styles/tokens.css"), "utf8");
 
 function tokenValue(token: string): [number, number, number] {
     const match = new RegExp(`--color-${token}:\\s*oklch\\(([\\d.]+)\\s+([\\d.]+)\\s+([\\d.]+)\\)`).exec(css);
-    if (!match) throw new Error(`--color-${token} is not an oklch() token in globals.css`);
+    if (!match) throw new Error(`--color-${token} is not an oklch() token in tokens.css`);
     return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 

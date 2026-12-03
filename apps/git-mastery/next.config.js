@@ -24,6 +24,9 @@ const config = {
         NEXT_PUBLIC_BASE_PATH: basePath,
     },
 
+    // Workspace packages ship TypeScript source; Next compiles them like the app's own files.
+    transpilePackages: ["@mastery/ui"],
+
     // Exported pages work best with folder-style routes
     trailingSlash: true,
 
