@@ -44,8 +44,10 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
     const [resolutions, setResolutions] = useState<(ConflictResolution | null)[]>([]);
     const [editedAsText, setEditedAsText] = useState(false);
 
-    // Reset everything when another file opens.
+    // Start fresh every time the editor opens, even on the same file with the same text: what was
+    // picked or typed before and then cancelled is gone.
     useEffect(() => {
+        if (!isOpen) return;
         setContent(initialContent);
         setIsDirty(false);
         const parsed = parseConflicts(initialContent);
@@ -53,7 +55,7 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
         setResolutions([]);
         setEditedAsText(false);
         setView(parsed.conflicts.length > 0 ? "resolve" : "text");
-    }, [initialContent, fileName]);
+    }, [isOpen, initialContent, fileName]);
 
     const openConflicts = useMemo(() => parseConflicts(content).conflicts.length, [content]);
     const blocked = mergetool && openConflicts > 0;
@@ -64,7 +66,7 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
         if (mergetool) {
             if (openConflicts > 0) return;
             onClose();
-            resolveMergetoolFile(content);
+            resolveMergetoolFile(fileName, content);
             return;
         }
         handleFileEdit(fileName, content);
@@ -107,8 +109,8 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
         }
         onClose();
         // Closing the merge tool without saving: mergetool reports the merge as failed.
-        if (mergetool) abortMergetool();
-    }, [isDirty, onClose, t, mergetool, abortMergetool]);
+        if (mergetool) abortMergetool(fileName);
+    }, [isDirty, onClose, t, mergetool, abortMergetool, fileName]);
 
     // Check if device is likely mobile - memoized for performance
     const isMobileDevice = useCallback(() => {
@@ -121,25 +123,21 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
         return false;
     }, []);
 
-    // Handle keyboard shortcuts - memoized for performance
+    // Ctrl+Enter or Cmd+Enter saves, from anywhere in the dialog. Escape needs nothing here: the
+    // dialog itself turns it into a cancel (onOpenChange), and handling it twice asked twice.
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
-            // Support Ctrl+Enter or Cmd+Enter to save
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                 e.preventDefault();
                 handleSave();
             }
-
-            // Use Escape to cancel
-            if (e.key === "Escape") {
-                e.preventDefault();
-                handleCancel();
-            }
         },
-        [handleSave, handleCancel],
+        [handleSave],
     );
 
     const conflicted = startsConflicted || conflictBase.conflicts.length > 0;
+    // Counted from the text as it is now, so edits made by hand count as much as the buttons do.
+    const conflictTotal = Math.max(conflictBase.conflicts.length, openConflicts);
     const repoPath = gitRepository.toRepoPath(fileName) ?? fileName;
 
     return (
@@ -222,7 +220,6 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
                             onValueChange={handleContentChange}
                             fileName={fileName}
                             autoFocus={!isMobileDevice()}
-                            onKeyDown={handleKeyDown}
                         />
                     )}
                 </div>
@@ -238,8 +235,8 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "", mer
                             aria-live="polite">
                             {openConflicts > 0 ? (
                                 t(mergetool ? "conflict.resolveToContinue" : "conflict.progress")
-                                    .replace("{resolved}", String(resolutions.filter(Boolean).length))
-                                    .replace("{total}", String(conflictBase.conflicts.length))
+                                    .replace("{resolved}", String(conflictTotal - openConflicts))
+                                    .replace("{total}", String(conflictTotal))
                             ) : mergetool ? (
                                 t("conflict.mergetoolStages")
                             ) : (

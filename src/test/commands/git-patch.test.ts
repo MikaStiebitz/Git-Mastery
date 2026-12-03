@@ -3,6 +3,7 @@ import { FileSystem } from "~/models/FileSystem";
 import { GitRepository } from "~/models/GitRepository";
 import { CommandProcessor } from "~/models/CommandProcessor";
 import { ProgressManager } from "~/models/ProgressManager";
+import { splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
 import {
     OPEN_PATCH_MARKER,
     answersFor,
@@ -112,6 +113,17 @@ describe("patch mode", () => {
             expect(transcript).toContain("deleted file mode 100644");
             expect(transcript).toContain("(1/1) Stage deletion [y,n,q,a,d,?]? y");
             expect("notes.txt" in repo.getIndex()).toBe(false);
+        });
+
+        it("keeps a quoted path quoted in the command it remembers", () => {
+            fs.writeFile("/my notes.txt", "a\n");
+            run('git add "my notes.txt"');
+            run('git commit -m "spaced"');
+            fs.writeFile("/my notes.txt", "b\n");
+            run('git add -p "my notes.txt"');
+            const command = repo.getPatchSession()!.command;
+            expect(command).toBe("git add -p 'my notes.txt'");
+            expect(splitCommandRespectingQuotes(command)).toEqual(["git", "add", "-p", "my notes.txt"]);
         });
 
         it("rejects --dry-run, and git add -i still needs a terminal", () => {

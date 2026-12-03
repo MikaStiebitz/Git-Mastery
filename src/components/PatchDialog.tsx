@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { Check, FileMinus, FilePlus, FileText, Scissors, Undo2 } from "lucide-react";
 import {
     Dialog,
@@ -324,7 +324,7 @@ function FileSection({
     const { t } = useLanguage();
     const chosen = leaves.filter(leaf => leaf.decision === "use").length;
     const Icon = file.kind === "added" ? FilePlus : file.kind === "deleted" ? FileMinus : FileText;
-    const headingId = `patch-file-${file.path.replace(/[^a-zA-Z0-9]+/g, "-")}`;
+    const headingId = useId();
 
     return (
         <section aria-labelledby={headingId} className="flex flex-col gap-3">

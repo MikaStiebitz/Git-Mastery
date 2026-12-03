@@ -2,7 +2,7 @@ import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Com
 import { getAllFiles } from "~/lib/utils";
 import { hint, pathSuggestionHints, unknownFlagError } from "../base/GitErrors";
 import { displayPath, matchPathspec, requireRepository, toRepoPath } from "../helpers/gitFormat";
-import { startPatchSession } from "../helpers/patchMode";
+import { patchCommandLine, startPatchSession } from "../helpers/patchMode";
 
 export class AddCommand implements Command {
     name = "git add";
@@ -72,7 +72,7 @@ export class AddCommand implements Command {
         if (args.flags.p !== undefined || args.flags.patch !== undefined) {
             if (dryRun) return ["fatal: options '--dry-run' and '--interactive/--patch' cannot be used together"];
             // Like Git, -A, -u and -f mean nothing in patch mode: it only ever offers tracked files.
-            return startPatchSession(context, "add", args.positionalArgs, ["git add", ...args.args].join(" "));
+            return startPatchSession(context, "add", args.positionalArgs, patchCommandLine("git add", args.args));
         }
 
         let specs = args.positionalArgs;

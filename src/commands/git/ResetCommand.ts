@@ -1,7 +1,7 @@
 import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Command";
 import { unknownFlagError } from "../base/GitErrors";
 import { headIsNowAt, matchPathspec, requireRepository, revisionError, toRepoPath } from "../helpers/gitFormat";
-import { startPatchSession } from "../helpers/patchMode";
+import { patchCommandLine, startPatchSession } from "../helpers/patchMode";
 import { ambiguousArgument } from "~/models/git/revision";
 
 export class ResetCommand implements Command {
@@ -79,7 +79,7 @@ export class ResetCommand implements Command {
             }
         }
 
-        if (patch) return this.resetPatch(context, revision, paths, ["git reset", ...args.args].join(" "));
+        if (patch) return this.resetPatch(context, revision, paths, patchCommandLine("git reset", args.args));
 
         if (paths.length > 0) {
             if (explicitMode && explicitMode !== "mixed") return [`fatal: Cannot do ${explicitMode} reset with paths.`];

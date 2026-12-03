@@ -95,6 +95,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
      */
     const levelMistakes = useRef<Map<string, number>>(new Map());
 
+    /** Whether the running `git mergetool` was started in the playground, so its next file opens there too. */
+    const mergetoolInPlayground = useRef(false);
+
     // Advanced mode state - initialize with false to avoid hydration mismatch
     const [isAdvancedMode, setIsAdvancedMode] = useState<boolean>(false);
 
@@ -563,6 +566,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     // Open the conflict editor for `git mergetool` on a repository path
     const openMergetoolEditor = (repoPath: string, isPlayground: boolean) => {
+        mergetoolInPlayground.current = isPlayground;
         const filePath = gitRepository.toFsPath(repoPath);
         const file = { name: filePath, content: fileSystem.getFileContents(filePath) ?? "", mergetool: true };
         if (isPlayground) {
@@ -574,19 +578,24 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
-    const isOnPlayground = () => typeof window !== "undefined" && window.location.pathname.includes("/playground");
+    /** The file `git mergetool` is waiting on, if the editor for `fileName` is it. */
+    const mergetoolPathFor = (fileName: string) => {
+        const path = currentMergetoolPath(gitRepository);
+        return path !== null && gitRepository.toFsPath(path) === fileName ? path : null;
+    };
 
     // The conflict editor `git mergetool` opened was saved resolved: mergetool stages the file and
-    // moves on to the next one.
-    const resolveMergetoolFile = (content: string) => {
-        const path = currentMergetoolPath(gitRepository);
+    // moves on to the next one. A second save of the same editor finds mergetool on another file
+    // already and changes nothing.
+    const resolveMergetoolFile = (fileName: string, content: string) => {
+        const path = mergetoolPathFor(fileName);
         if (path === null) return;
-        fileSystem.writeFile(gitRepository.toFsPath(path), content);
+        fileSystem.writeFile(fileName, content);
 
         const lines = mergetoolResolved(gitRepository);
         const next = lines.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
         setTerminalOutput(prev => [...prev, ...lines.filter(line => !isUiMarker(line))]);
-        const playground = isOnPlayground();
+        const playground = mergetoolInPlayground.current;
         if (next) openMergetoolEditor(next.substring(OPEN_MERGETOOL_MARKER.length), playground);
         if (playground) return;
 
@@ -601,7 +610,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     // The conflict editor `git mergetool` opened was closed without saving.
-    const abortMergetool = () => {
+    const abortMergetool = (fileName: string) => {
+        if (mergetoolPathFor(fileName) === null) return;
         const lines = mergetoolAborted(gitRepository);
         if (lines.length > 0) setTerminalOutput(prev => [...prev, ...lines]);
     };

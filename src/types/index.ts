@@ -290,10 +290,13 @@ export interface GameContextProps {
     closeCommitDialog: () => void;
     /** Answer the hunk picker with the keys a terminal session would have typed. */
     finishPatchSession: (answers: PatchAnswer[]) => void;
-    /** The conflict editor opened by `git mergetool` was saved with every conflict resolved. */
-    resolveMergetoolFile: (content: string) => void;
-    /** The conflict editor opened by `git mergetool` was closed without saving. */
-    abortMergetool: () => void;
+    /**
+     * The conflict editor `git mergetool` opened on `fileName` was saved with every conflict
+     * resolved. Ignored unless that file is the one mergetool is waiting for.
+     */
+    resolveMergetoolFile: (fileName: string, content: string) => void;
+    /** The conflict editor `git mergetool` opened on `fileName` was closed without saving. */
+    abortMergetool: (fileName: string) => void;
 
     // Debug functions
     debugGiveMoney: (amount: number) => void;

@@ -3,6 +3,15 @@ import { OPEN_PATCH_MARKER, PATCH_MODES, type PatchModeId } from "~/models/git/p
 import { matchPathspec, toRepoPath } from "./gitFormat";
 
 /**
+ * The command line as the player could have typed it, quoting any argument a shell would split, so
+ * that reading it back (for the level check) gives the same arguments.
+ */
+export function patchCommandLine(base: string, args: readonly string[]): string {
+    const quoted = args.map(arg => (/^[\w@%+=:,./-]+$/.test(arg) ? arg : `'${arg.replace(/'/g, "'\\''")}'`));
+    return [base, ...quoted].join(" ");
+}
+
+/**
  * Start `git add -p`, `git reset -p` or `git restore -p`.
  *
  * Returns what the terminal prints before the first hunk, followed by OPEN_PATCH_MARKER when there

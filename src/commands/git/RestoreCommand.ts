@@ -2,7 +2,7 @@ import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Com
 import type { Tree } from "~/models/GitRepository";
 import { unknownFlagError } from "../base/GitErrors";
 import { matchPathspec, requireRepository } from "../helpers/gitFormat";
-import { startPatchSession } from "../helpers/patchMode";
+import { patchCommandLine, startPatchSession } from "../helpers/patchMode";
 
 export class RestoreCommand implements Command {
     name = "git restore";
@@ -132,7 +132,7 @@ export class RestoreCommand implements Command {
         sourceSpec: string | undefined,
     ): string[] {
         const repo = context.gitRepository;
-        const command = ["git restore", ...args.args].join(" ");
+        const command = patchCommandLine("git restore", args.args);
         const source = sourceSpec ?? (staged ? "HEAD" : undefined);
         if (source !== undefined && !repo.resolveCommit(source)) {
             return [source === "HEAD" ? "fatal: could not resolve HEAD" : `fatal: could not resolve ${source}`];
