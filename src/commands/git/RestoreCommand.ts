@@ -2,6 +2,7 @@ import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Com
 import type { Tree } from "~/models/GitRepository";
 import { unknownFlagError } from "../base/GitErrors";
 import { matchPathspec, requireRepository } from "../helpers/gitFormat";
+import { patchCommandLine, startPatchSession } from "../helpers/patchMode";
 
 export class RestoreCommand implements Command {
     name = "git restore";
@@ -11,6 +12,7 @@ export class RestoreCommand implements Command {
         "git restore file.txt",
         "git restore --staged file.txt",
         "git restore --staged --worktree file.txt",
+        "git restore -p",
         "git restore --source=HEAD~2 file.txt",
         "git restore .",
         "git restore --theirs conflicted.txt",
@@ -49,11 +51,6 @@ export class RestoreCommand implements Command {
         if (unknownFlag !== undefined) return unknownFlagError(unknownFlag, this.usage);
 
         const flags = args.flags;
-        if (flags.p !== undefined || flags.patch !== undefined) {
-            return ["error: interactive restore needs a real terminal and is not available here."];
-        }
-        if (args.positionalArgs.length === 0) return ["fatal: you must specify path(s) to restore"];
-
         const staged = flags.staged !== undefined || flags.S !== undefined;
         const worktree = flags.worktree !== undefined || flags.W !== undefined || !staged;
         const side = flags.ours !== undefined ? "ours" : flags.theirs !== undefined ? "theirs" : null;
@@ -61,6 +58,11 @@ export class RestoreCommand implements Command {
         // Source: --source, else HEAD for --staged, else the index.
         const sourceSpec =
             typeof flags.source === "string" ? flags.source : typeof flags.s === "string" ? flags.s : undefined;
+
+        if (flags.p !== undefined || flags.patch !== undefined) {
+            return this.restorePatch(context, args, staged, worktree, sourceSpec);
+        }
+        if (args.positionalArgs.length === 0) return ["fatal: you must specify path(s) to restore"];
         let source: Tree;
         if (sourceSpec !== undefined) {
             const id = repo.resolveCommit(sourceSpec);
@@ -115,5 +117,38 @@ export class RestoreCommand implements Command {
         }
 
         return [];
+    }
+
+    /**
+     * `git restore -p`: pick hunks to throw away. From the working tree (back to the index, or to
+     * HEAD with --source=HEAD), or with --staged out of the index, which asks "Unstage this hunk"
+     * just like `git reset -p`.
+     */
+    private restorePatch(
+        context: CommandContext,
+        args: CommandArgs,
+        staged: boolean,
+        worktree: boolean,
+        sourceSpec: string | undefined,
+    ): string[] {
+        const repo = context.gitRepository;
+        const command = patchCommandLine("git restore", args.args);
+        const source = sourceSpec ?? (staged ? "HEAD" : undefined);
+        if (source !== undefined && !repo.resolveCommit(source)) {
+            return [source === "HEAD" ? "fatal: could not resolve HEAD" : `fatal: could not resolve ${source}`];
+        }
+        // Git only words its questions "Unstage" / "Discard … from worktree" for HEAD and the index;
+        // other sources, and both sides at once, ask different questions the simulator leaves out.
+        if ((source !== undefined && source !== "HEAD") || (staged && worktree)) {
+            return [`error: '${command}' is not available here; use 'git restore -p' or 'git restore -p --staged'.`];
+        }
+        if (staged) return startPatchSession(context, "reset", args.positionalArgs, command);
+        return startPatchSession(
+            context,
+            "restore",
+            args.positionalArgs,
+            command,
+            source === "HEAD" ? repo.getHeadCommitId() : undefined,
+        );
     }
 }

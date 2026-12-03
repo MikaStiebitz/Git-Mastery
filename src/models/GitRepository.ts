@@ -3,6 +3,7 @@ import { type FileSystem } from "~/models/FileSystem";
 import { sha1 } from "./git/sha1";
 import { diffLines, diffStat, mergeFile, toLines } from "./git/diff";
 import { resolveRevision, type ReflogEntry, type RevisionContext, type RevisionResult } from "./git/revision";
+import { filePatch, runPatchSession, type FilePatch, type PatchAnswer, type PatchModeId } from "./git/patch";
 
 /**
  * The simulated Git repository.
@@ -135,6 +136,14 @@ export type BisectState = {
     log: string[];
 };
 
+/** A patch-mode command waiting for its answers: what it asks about, frozen when it was typed. */
+export type PatchSession = {
+    mode: PatchModeId;
+    /** The command as typed, for the level check once the session is answered. */
+    command: string;
+    files: FilePatch[];
+};
+
 type RemoteServer = { branches: Record<string, string>; tags: Record<string, string> };
 
 const ZERO_ID = "0000000000000000000000000000000000000000";
@@ -201,6 +210,10 @@ export class GitRepository {
     private setupMode = false;
     /** A file the UI should open in the editor, and the command to run once it is saved. */
     private editorRequest: { path: string; followUp: string } | null = null;
+    /** A `git add -p` (or reset/restore -p) waiting for the hunk picker to answer it. */
+    private patchSession: PatchSession | null = null;
+    /** The unmerged paths `git mergetool` still has to walk through, the current one first. */
+    private mergetoolQueue: string[] | null = null;
 
     constructor(fileSystem: FileSystem) {
         this.fileSystem = fileSystem;
@@ -272,6 +285,8 @@ export class GitRepository {
         this.setupAuthorCursor = 0;
         this.setupMode = false;
         this.editorRequest = null;
+        this.patchSession = null;
+        this.mergetoolQueue = null;
         this.localConfig = {};
     }
 
@@ -3574,5 +3589,94 @@ export class GitRepository {
 
     public clearEditorRequest(): void {
         this.editorRequest = null;
+    }
+
+    // =================================================================================================
+    // Patch mode (git add -p, git reset -p, git restore -p)
+    // =================================================================================================
+
+    /**
+     * The files a patch-mode command walks through, in Git's order (sorted by path), limited to
+     * `paths` when given. Unmerged paths are left out: Git reports them instead of asking.
+     *
+     *  - add, restore: index (restore: or the `sourceId` commit) → working tree, for tracked files;
+     *                  untracked files are never offered;
+     *  - reset:        HEAD (or `sourceId`) → index.
+     */
+    public patchFiles(mode: PatchModeId, paths?: ReadonlySet<string>, sourceId?: string | null): FilePatch[] {
+        const pick = (path: string) => (!paths || paths.has(path)) && !(path in this.unmerged);
+        const files: FilePatch[] = [];
+
+        if (mode === "reset") {
+            const id = sourceId === undefined ? this.getHeadCommitId() : sourceId;
+            const source = id ? this.objects[id]!.tree : {};
+            const all = new Set([...Object.keys(source), ...Object.keys(this.index)]);
+            for (const path of [...all].sort()) {
+                if (!pick(path)) continue;
+                const patch = filePatch(path, source[path], this.index[path]);
+                if (patch) files.push(patch);
+            }
+            return files;
+        }
+
+        // The working tree against the index — or, for `git restore -p --source=HEAD`, against HEAD.
+        const source = sourceId ? this.objects[sourceId]!.tree : this.index;
+        const all = new Set([...Object.keys(source), ...Object.keys(this.index)]);
+        for (const path of [...all].sort()) {
+            if (!pick(path)) continue;
+            const patch = filePatch(path, source[path], this.readWorkingFile(path));
+            if (patch) files.push(patch);
+        }
+        return files;
+    }
+
+    /** Hand a patch-mode command over to the hunk picker. */
+    public beginPatchSession(session: PatchSession): void {
+        this.patchSession = session;
+    }
+
+    public getPatchSession(): PatchSession | null {
+        return this.patchSession;
+    }
+
+    /** Forget a pending session without answering it (the level was reset or left). */
+    public clearPatchSession(): void {
+        this.patchSession = null;
+    }
+
+    /**
+     * Answer the pending session: apply the picked hunks and return what the terminal prints.
+     * `applied` is false when nothing changed — every hunk was skipped, or the player quit.
+     */
+    public finishPatchSession(answers: readonly PatchAnswer[]): { transcript: string[]; applied: boolean } {
+        const session = this.patchSession;
+        if (!session) return { transcript: [], applied: false };
+        this.patchSession = null;
+
+        const { transcript, results } = runPatchSession(session.mode, session.files, answers, this.getUnmergedPaths());
+        for (const { path, content } of results) {
+            if (session.mode === "restore") {
+                if (content === undefined) this.deleteWorkingFile(path);
+                else this.writeWorkingFile(path, content);
+            } else if (content === undefined) {
+                delete this.index[path];
+            } else {
+                this.index[path] = content;
+            }
+        }
+        return { transcript, applied: results.length > 0 };
+    }
+
+    // =================================================================================================
+    // git mergetool
+    // =================================================================================================
+
+    /** Start (or replace) a mergetool run over these paths. */
+    public setMergetoolQueue(paths: string[] | null): void {
+        this.mergetoolQueue = paths && paths.length > 0 ? [...paths] : null;
+    }
+
+    public getMergetoolQueue(): readonly string[] | null {
+        return this.mergetoolQueue;
     }
 }
