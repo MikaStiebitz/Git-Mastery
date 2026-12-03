@@ -10,6 +10,10 @@ import type { Dataset } from "./types";
  * - customer ids that do not follow alphabetical order, so `ORDER BY id` is not `ORDER BY name`;
  * - a customer without a city, so NULL shows up where a learner might not expect it.
  *
+ * Both variants have a product with "Super" in the middle of its name, so `LIKE '%Super%'` is not
+ * "starts with Super". One visible product has no release year, so the NULL lesson's example
+ * (`released IS NULL`) finds a row.
+ *
  * Prices are unique within each variant, so "sorted by price" has exactly one right order. Each
  * variant has one product at exactly 20.00, so "less than 20" and "up to 20" give different answers.
  * Names are invented; any resemblance to real products is accidental.
@@ -54,7 +58,8 @@ INSERT INTO products (id, name, category, price, stock, released) VALUES
     (9, 'Mini Cabinet', 'Console', 79.90, 5, 2019),
     (10, 'Pixel Puzzle', 'Game', 12.49, 18, 2008),
     (11, 'Wireless Pad', 'Accessory', 39.95, 11, 2017),
-    (12, 'Super Sprout', 'Game', 24.00, 9, 2021);
+    (12, 'Super Sprout', 'Game', 24.00, 9, 2021),
+    (13, 'Mega Super Kart', 'Game', 44.90, 6, NULL);
 
 INSERT INTO customers (id, name, city, email, joined) VALUES
     (1, 'Anna Becker', 'Berlin', 'anna@example.com', '2023-02-11'),
@@ -98,7 +103,8 @@ INSERT INTO products (id, name, category, price, stock, released) VALUES
     (7, 'Retro Tee', 'Merch', 18.90, 0, 2022),
     (8, 'Home Console X', 'Console', 199.00, 4, 2023),
     (9, 'Super Brawl', 'Game', 9.50, 15, 1995),
-    (10, 'Charging Dock', 'Accessory', 32.00, 8, 2021);
+    (10, 'Charging Dock', 'Accessory', 32.00, 8, 2021),
+    (11, 'Ultra Super Golf', 'Game', 27.50, 3, 2004);
 
 INSERT INTO customers (id, name, city, email, joined) VALUES
     (1, 'Tom Berg', 'Munich', 'tom@example.com', '2022-03-14'),

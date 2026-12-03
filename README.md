@@ -120,7 +120,12 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:3000>. Node 20 or newer.
+Then open <http://localhost:3000>. Node 20 or newer; SQL Mastery and the account Worker's tests
+need Node 22.
+
+The game needs no environment variables. If you set any, such as `NEXT_PUBLIC_ACCOUNT_API_URL` for
+a local account Worker, put them in `apps/git-mastery/.env.local`. Next reads env files from the
+app's folder, so a `.env.local` at the repository root is ignored.
 
 | Command            | What it does                             |
 | ------------------ | ---------------------------------------- |

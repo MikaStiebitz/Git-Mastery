@@ -2,7 +2,7 @@
 
 import type { ExecOutcome, ResultSet } from "@mastery/sql-engine";
 import { KeyRound, Minus, Plus, Table2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { getEngine } from "~/lib/engine";
@@ -38,12 +38,59 @@ async function readTable(dbId: number, table: string) {
 }
 
 /**
+ * Whether a column holds numbers, from its declared type, by SQLite's affinity rules: INTEGER and
+ * REAL affinity, and NUMERIC or DECIMAL. Numbers sit on the right, as in the console's result grid.
+ */
+export function isNumericType(declared: string | undefined): boolean {
+    const type = (declared ?? "").toUpperCase();
+    if (type.includes("INT")) return true;
+    if (/CHAR|CLOB|TEXT|BLOB/.test(type)) return false;
+    return /REAL|FLOA|DOUB|NUM|DEC/.test(type);
+}
+
+/** The names of the columns an UPDATE changed in at least one row, in table order. */
+export function changedColumnNames(diff: TableDiff): string[] {
+    const changed = new Set<number>();
+    for (const row of diff.rows) for (const index of row.changedColumns) changed.add(index);
+    return diff.columns.filter((_, index) => changed.has(index));
+}
+
+interface Box {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+}
+
+const REVEAL_MARGIN = 24;
+
+/**
+ * How far a scroll frame has to move so that `target` is inside its visible area, which starts
+ * below a sticky header of height `header`. Zero on an axis where the target is already visible.
+ */
+export function revealOffset(frame: Box, target: Box, header = 0): { x: number; y: number } {
+    const axis = (start: number, end: number, from: number, to: number) => {
+        if (from >= start && to <= end) return 0;
+        // Too wide or tall to fit, or before the visible part: line its start up with the frame's.
+        if (to - from > end - start || from < start) return from - start - REVEAL_MARGIN;
+        return to - end + REVEAL_MARGIN;
+    };
+    return {
+        x: axis(frame.left, frame.right, target.left, target.right),
+        y: axis(frame.top + header, frame.bottom, target.top, target.bottom),
+    };
+}
+
+/**
  * The data, as it is right now, next to how it was when the level started. Rows an INSERT added
  * are marked, cells an UPDATE changed light up, and rows a DELETE removed stay visible, struck
  * through, so every change can be seen and not just trusted.
  */
 export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: TablesPanelProps) {
     const { t } = useI18n();
+    const baseId = useId();
+    const frameRef = useRef<HTMLDivElement>(null);
+    const revealed = useRef("");
     const [selected, setSelected] = useState(initialTable);
     const [baseline, setBaseline] = useState<number>();
     const [view, setView] = useState<{ table: string; diff: TableDiff; count: number }>();
@@ -85,6 +132,52 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
         };
     }, [dbId, baseline, active, dataVersion]);
 
+    // After a change, bring the first changed cell or row into view inside the frame. On a phone the
+    // changed column is often off to the side, and the panel is there to show the change.
+    useEffect(() => {
+        const frame = frameRef.current;
+        if (!frame || !view) return;
+        const signature = `${view.table}|${view.diff.rows
+            .filter(row => row.state !== "same")
+            .map(row => `${row.key}:${row.state}:${[...row.changedColumns].join(",")}`)
+            .join(";")}`;
+        if (signature === revealed.current) return;
+        revealed.current = signature;
+        const target = frame.querySelector<HTMLElement>("[data-change]");
+        if (!target) return;
+        const box = frame.getBoundingClientRect();
+        const visible = {
+            left: box.left + frame.clientLeft,
+            right: box.left + frame.clientLeft + frame.clientWidth,
+            top: box.top + frame.clientTop,
+            bottom: box.top + frame.clientTop + frame.clientHeight,
+        };
+        const header = frame.querySelector("thead")?.getBoundingClientRect().height ?? 0;
+        const { x, y } = revealOffset(visible, target.getBoundingClientRect(), header);
+        frame.scrollLeft += x;
+        frame.scrollTop += y;
+    }, [view]);
+
+    // By position: a table name can hold characters an id reference cannot.
+    const tabId = (name: string) => `${baseId}-tab-${tables.indexOf(name)}`;
+    const panelId = `${baseId}-panel`;
+
+    // Arrow keys move between tables, as in any tab list; only the active tab is a Tab stop.
+    const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
+        const current = tables.indexOf(active ?? "");
+        const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+        const step = { ArrowRight: rtl ? -1 : 1, ArrowLeft: rtl ? 1 : -1 }[event.key];
+        let next: number | undefined;
+        if (step !== undefined) next = (current + step + tables.length) % tables.length;
+        else if (event.key === "Home") next = 0;
+        else if (event.key === "End") next = tables.length - 1;
+        if (next === undefined) return;
+        event.preventDefault();
+        const name = tables[next]!;
+        setSelected(name);
+        document.getElementById(tabId(name))?.focus();
+    };
+
     if (tables.length === 0) {
         return <p className="text-gm-ink-soft text-sm">{t("tables.none")}</p>;
     }
@@ -92,19 +185,27 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
     const diff = view && view.table === active ? view.diff : undefined;
     const changed = diff ? diff.counts.added + diff.counts.changed + diff.counts.removed > 0 : false;
     const shown = diff?.rows.filter(row => row.state !== "removed").length ?? 0;
+    const changedNames = diff ? changedColumnNames(diff) : [];
+    const numeric = diff
+        ? diff.columns.map(column => isNumericType(info?.columns.find(entry => entry.name === column)?.type))
+        : [];
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-3">
             <div
                 role="tablist"
                 aria-label={t("tables.label")}
+                onKeyDown={onTabKey}
                 className="gm-inset flex flex-wrap items-center gap-1 p-1">
                 {tables.map(name => (
                     <button
                         key={name}
                         type="button"
                         role="tab"
+                        id={tabId(name)}
                         aria-selected={name === active}
+                        aria-controls={panelId}
+                        tabIndex={name === active ? 0 : -1}
                         onClick={() => setSelected(name)}
                         className={`focus-visible:outline-gm-cyan flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-3 [font-family:var(--font-code)] text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 ${
                             name === active
@@ -132,6 +233,11 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                                 aria-hidden="true"
                             />
                             {diff.counts.changed} {t("tables.legend.changed")}
+                            {changedNames.length > 0 && (
+                                <span className="[font-family:var(--font-code)] font-normal">
+                                    · {changedNames.join(", ")}
+                                </span>
+                            )}
                         </span>
                     )}
                     {diff.counts.removed > 0 && (
@@ -143,7 +249,13 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                 </p>
             )}
 
-            <div className="border-gm-line gm-scroll min-h-0 flex-1 overflow-auto rounded-[0.85rem] border-2">
+            <div
+                ref={frameRef}
+                role="tabpanel"
+                id={panelId}
+                aria-labelledby={active ? tabId(active) : undefined}
+                tabIndex={0}
+                className="border-gm-line gm-scroll focus-visible:outline-gm-cyan min-h-0 flex-1 overflow-auto rounded-[0.85rem] border-2 focus-visible:outline-3 focus-visible:outline-offset-2">
                 {diff && (
                     <table className="sql-grid w-max min-w-full">
                         <thead className="sticky top-0 z-10">
@@ -191,6 +303,7 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                                               : "odd:bg-gm-void/40"
                                     }>
                                     <td
+                                        data-change={row.state === "added" || row.state === "removed" ? "" : undefined}
                                         className={`w-6 px-1 text-center font-bold ${
                                             row.state === "added"
                                                 ? "text-gm-cyan"
@@ -218,7 +331,10 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                                         return (
                                             <td
                                                 key={index}
+                                                data-change={changedCell ? "" : undefined}
                                                 className={`border-gm-line/60 border-s px-3 py-1 whitespace-pre ${
+                                                    numeric[index] ? "text-end" : "text-start"
+                                                } ${
                                                     cell === "NULL"
                                                         ? "text-gm-ink-dim italic"
                                                         : row.state === "removed"

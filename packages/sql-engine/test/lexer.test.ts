@@ -96,6 +96,11 @@ describe("statementKind", () => {
     it.each([
         ["SELECT 1", "query"],
         ["  with x as (select 1) select * from x", "query"],
+        ["WITH r AS (SELECT 'a' AS n) INSERT INTO t (name) SELECT n FROM r", "insert"],
+        ["with recursive c(x) as (select 1 union all select x + 1 from c where x < 3) select x from c", "query"],
+        ["WITH a(v) AS (SELECT 1), b AS MATERIALIZED (SELECT (2)) UPDATE t SET v = (SELECT v FROM a)", "update"],
+        ["WITH gone AS (SELECT id FROM t) DELETE FROM t WHERE id IN gone", "delete"],
+        ["WITH x AS (SELECT 1) REPLACE INTO t SELECT * FROM x", "insert"],
         ["-- comment\nINSERT INTO t VALUES (1)", "insert"],
         ["update t set a = 1", "update"],
         ["DELETE FROM t", "delete"],

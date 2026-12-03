@@ -124,3 +124,35 @@ function finish(word: string, start: number, candidates: string[]): Completion |
     const replacement = prefix.length > word.length ? candidates[0]!.slice(0, prefix.length) : word;
     return { start, candidates, replacement };
 }
+
+/** What a press of Tab should do in the console. */
+export type TabAction =
+    /** Put `text` in the input with the caret at `caret`, and show `completion` if there is a choice left. */
+    | { kind: "insert"; text: string; caret: number; completion?: Completion }
+    /** Nothing to insert: only show the candidates. */
+    | { kind: "show"; completion: Completion }
+    /** Leave Tab alone, so it moves focus on as usual. */
+    | { kind: "pass" };
+
+const sameCompletion = (a: Completion, b: Completion) =>
+    a.start === b.start &&
+    a.candidates.length === b.candidates.length &&
+    a.candidates.every((candidate, index) => candidate === b.candidates[index]);
+
+/**
+ * Decides what Tab does. The first Tab on an ambiguous word shows the candidates; a further Tab that
+ * would change nothing gives Tab back to the browser, so a keyboard user is never stuck in the input.
+ */
+export function tabComplete(text: string, caret: number, context: CompletionContext, shown?: Completion): TabAction {
+    const found = complete(text, caret, context);
+    if (!found) return { kind: "pass" };
+    if (found.replacement === text.slice(found.start, caret)) {
+        return shown && sameCompletion(shown, found) ? { kind: "pass" } : { kind: "show", completion: found };
+    }
+    return {
+        kind: "insert",
+        text: text.slice(0, found.start) + found.replacement + text.slice(caret),
+        caret: found.start + found.replacement.length,
+        completion: found.candidates.length > 1 ? found : undefined,
+    };
+}

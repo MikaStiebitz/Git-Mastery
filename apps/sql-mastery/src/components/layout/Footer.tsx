@@ -32,7 +32,7 @@ export function Footer() {
                     </p>
                 </div>
 
-                <nav aria-label={t("nav.main")}>
+                <nav aria-label={t("footer.nav")}>
                     <ul className="flex flex-col gap-1">
                         <li>
                             <Link href="/" className={linkClass}>

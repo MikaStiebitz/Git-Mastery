@@ -18,6 +18,7 @@ export const en = {
     "footer.sister": "Also by us: Git Mastery",
     "footer.source": "Source code",
     "footer.engine": "SQLite {version} (WebAssembly)",
+    "footer.nav": "Footer",
 
     "home.title": "Learn SQL by",
     "home.title2": "playing",
@@ -49,6 +50,12 @@ export const en = {
     "home.features.hidden.title": "No lucky guesses",
     "home.features.hidden.body":
         "Every answer is also checked against data you cannot see, so a query that only fits the rows on screen does not pass.",
+    "home.features.pass": "passes",
+    "home.features.fail": "fails",
+    "home.features.result.same": "Same rows, so both count.",
+    "home.features.hidden.task": "Task: list the products that are sold out.",
+    "home.features.hidden.visible": "Data you see",
+    "home.features.hidden.hiddenData": "Hidden data",
     "home.cta.title": "Your first query takes ten seconds.",
     "home.cta.button": "Write it now",
 
@@ -81,7 +88,8 @@ export const en = {
     "console.runHint": "Enter runs a statement that ends with ;  ·  Shift+Enter adds a line  ·  Tab completes",
     "console.needsSemicolon": "End the statement with ; to run it with Enter, or press Run.",
     "console.loading": "Starting SQLite…",
-    "console.loadFailed": "SQLite could not start in this browser. Reload the page to try again.",
+    "console.loadFailed": "SQLite could not be loaded. Check your connection, then reload the page to try again.",
+    "console.reload": "Reload page",
     "console.welcome": "SQLite {version} · Byte Shop database loaded. Type .tables to see what is in it, or .help.",
     "console.rows": "{count} rows",
     "console.row": "1 row",
@@ -110,6 +118,8 @@ export const en = {
     "feedback.columnNames": "The columns should be called {expected}; yours are called {actual}.",
     "feedback.rowCount": "Expected {expected} rows, yours has {actual}.",
     "feedback.rowCountState": "The table should end up with {expected} rows; it has {actual}.",
+    "feedback.columnOrder":
+        "The values are right, but the columns are in a different order. Put them in the order the task names them.",
     "feedback.order": "These are the right rows, but not in the right order.",
     "feedback.rows": "The number of rows is right, but not the rows themselves.",
     "feedback.rowsState": "The rows are not quite right yet.",
@@ -120,7 +130,10 @@ export const en = {
     "feedback.keywords": "The result is right, but this level is about {keywords}. Use it in your statement.",
     "feedback.dataChanged":
         "You changed data in this level, so the tables differ from the original. Reset the level to start fresh.",
-    "feedback.stateError": "The check could not read the data: {error}",
+    "feedback.dataChangedState":
+        "Everything you ran in this level counts, earlier statements too. If one of them went wrong, reset the level and try again.",
+    "feedback.stateError":
+        "The check could not read the data ({error}). Compare the table and column names you used with the ones in the task.",
 
     "tables.label": "Tables",
     "tables.rows": "{count} rows",

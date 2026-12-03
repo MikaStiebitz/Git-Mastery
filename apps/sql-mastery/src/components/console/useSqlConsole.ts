@@ -119,7 +119,12 @@ export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions)
                 }
                 dbRef.current = id;
                 setDbId(id);
-                await refreshSchema(id);
+                try {
+                    await refreshSchema(id);
+                } catch {
+                    if (!cancelled) setStatus("failed");
+                    return;
+                }
                 if (cancelled) return;
                 setEntries([{ ...welcome(engine.version), id: nextId.current++ }]);
                 setStatus("ready");
@@ -198,11 +203,23 @@ export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions)
             }
             setBusy(true);
             try {
-                const outcome = await getEngine().exec(id, input);
+                let outcome: ExecOutcome;
+                try {
+                    outcome = await getEngine().exec(id, input);
+                } catch {
+                    // SQLite had to restart and could not come back (e.g. the connection dropped).
+                    // The script never ran; say so instead of spinning forever.
+                    push({ kind: "info", tone: "error", lines: [callbacks.current.t("console.loadFailed")] });
+                    return;
+                }
                 const entryId = push({ kind: "sql", input, outcome });
-                await refreshSchema(id);
+                // The script ran; a schema read or a grading run that fails afterwards (a worker that
+                // cannot come back) must not turn into an unhandled rejection. The next run reports it.
+                await refreshSchema(id).catch(() => undefined);
                 setDataVersion(version => version + 1);
-                const feedback = await callbacks.current.onScript?.(input, outcome);
+                const feedback = await Promise.resolve(callbacks.current.onScript?.(input, outcome)).catch(
+                    () => undefined,
+                );
                 if (feedback) {
                     setEntries(previous =>
                         previous.map(entry => (entry.id === entryId ? { ...entry, feedback } : entry)),
@@ -237,10 +254,12 @@ export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions)
                 },
             ]);
             setDataVersion(version => version + 1);
+        } catch {
+            push({ kind: "info", tone: "error", lines: [callbacks.current.t("console.loadFailed")] });
         } finally {
             setBusy(false);
         }
-    }, [seed, refreshSchema, welcome]);
+    }, [seed, push, refreshSchema, welcome]);
 
     return { status, entries, schema, busy, dataVersion, dbId, run, reset };
 }

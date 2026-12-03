@@ -3,7 +3,8 @@
  *
  * Join codes, limits and the validation of a teacher's settings live here so they can be tested
  * on their own, and so the game's test suite can import this file and check that the limits the UI
- * explains are the limits this Worker enforces (`src/test/worker/classroom-parity.test.ts`).
+ * explains are the limits this Worker enforces
+ * (`apps/git-mastery/src/test/worker/classroom-parity.test.ts`).
  *
  * The Worker is the authority on every rule here. The client validates too, but only to explain;
  * anything that reaches the database has passed through this file first.

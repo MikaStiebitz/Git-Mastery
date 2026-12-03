@@ -65,6 +65,21 @@ describe("course structure", () => {
         }
     });
 
+    it("shows lesson examples that find rows in the shop the learner sees", async () => {
+        // A beginner tries the example right away; "No rows" would read as "this does not work".
+        for (const { course, level } of ALL_LEVELS) {
+            const examples = [...level.lesson.en.matchAll(/`(SELECT [^`]+;)`/g)].map(match => match[1]!);
+            for (const sql of examples) {
+                const sandbox = await factory(visibleSeed(course));
+                const outcome = await sandbox.exec(sql);
+                await sandbox.close();
+                expect(outcome.ok, `${level.id}: ${sql}`).toBe(true);
+                const rows = outcome.ok ? (outcome.results[0]?.rows.length ?? 0) : 0;
+                expect(rows, `${level.id}: ${sql}`).toBeGreaterThan(0);
+            }
+        }
+    });
+
     it("gives state tasks a check query", () => {
         for (const { level } of ALL_LEVELS) {
             if (level.task.kind === "state") expect(level.task.checkQuery, level.id).toBeTruthy();
@@ -132,6 +147,7 @@ const CASES: Record<string, { pass?: string[]; fail?: string[] }> = {
             "SELECT category FROM products;",
             "SELECT category FROM products GROUP BY category;",
             "SELECT DISTINCT category FROM products WHERE category IN ('Game', 'Console', 'Accessory');",
+            "SELECT COUNT(DISTINCT category) FROM products;",
         ],
     },
     where: {
@@ -166,6 +182,7 @@ const CASES: Record<string, { pass?: string[]; fail?: string[] }> = {
         pass: ["SELECT name FROM products WHERE name LIKE 'super%';"],
         fail: [
             "SELECT name FROM products WHERE name LIKE '%Super';",
+            "SELECT name FROM products WHERE name LIKE '%Super%';",
             "SELECT name FROM products WHERE name LIKE 'Super';",
             "SELECT name FROM products WHERE name LIKE 'Super C%';",
         ],
@@ -176,6 +193,7 @@ const CASES: Record<string, { pass?: string[]; fail?: string[] }> = {
             "SELECT name FROM customers WHERE email = NULL;",
             "SELECT name FROM customers WHERE email IS NOT NULL;",
             "SELECT name FROM customers WHERE city IS NULL;",
+            "SELECT name FROM customers WHERE email = '';",
         ],
     },
     "order-by": {

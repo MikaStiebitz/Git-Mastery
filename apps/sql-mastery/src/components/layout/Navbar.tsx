@@ -22,6 +22,7 @@ export function Navbar() {
     const progress = useProgress();
     const hydrated = useHydrated();
     const { xp } = summary(progress);
+    const shownXp = hydrated ? xp : 0;
 
     const links = [
         { href: "/", label: t("nav.home"), icon: Home, current: pathname === "/" },
@@ -37,9 +38,9 @@ export function Navbar() {
     return (
         <header className="border-gm-line bg-gm-void sticky top-0 z-(--z-sticky) border-b-2">
             <nav
-                className="container mx-auto flex min-h-16 items-center gap-2 px-4 sm:gap-3"
+                className="container mx-auto flex min-h-16 items-center gap-1.5 px-4 sm:gap-3"
                 aria-label={t("nav.main")}>
-                <Brand className="me-1 sm:me-3" compact />
+                <Brand className="sm:me-3" compact />
 
                 <ul className="flex min-w-0 items-center gap-1">
                     {links.map(({ href, label, icon: Icon, current }) => (
@@ -60,11 +61,17 @@ export function Navbar() {
                     ))}
                 </ul>
 
-                <div className="ms-auto flex shrink-0 items-center gap-2">
+                <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+                    {/* The readout stays on a phone too: there it drops the pill and stacks the
+                        number over a small "XP", so it fits next to the language switch. */}
                     <span
-                        className="border-gm-gold-edge bg-gm-night text-gm-gold hidden h-10 items-center rounded-full border-2 px-3 text-xs font-bold tabular-nums sm:flex"
+                        className="text-gm-gold sm:border-gm-gold-edge sm:bg-gm-night flex shrink-0 items-center px-1 text-xs font-bold tabular-nums sm:h-10 sm:rounded-full sm:border-2 sm:px-3"
                         aria-live="polite">
-                        {t("nav.xp", { xp: hydrated ? xp : 0 })}
+                        <span className="flex flex-col items-center leading-none sm:hidden" aria-hidden="true">
+                            <span>{shownXp.toLocaleString(language)}</span>
+                            <span className="mt-0.5 text-[10px]">XP</span>
+                        </span>
+                        <span className="sr-only sm:not-sr-only">{t("nav.xp", { xp: shownXp })}</span>
                     </span>
 
                     <div
@@ -79,7 +86,7 @@ export function Navbar() {
                                 aria-pressed={language === option.code}
                                 title={option.nativeName}
                                 onClick={() => setLanguage(option.code)}
-                                className={`focus-visible:outline-gm-cyan h-8 min-w-9 cursor-pointer rounded-full px-2 text-xs font-bold uppercase transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 ${
+                                className={`focus-visible:outline-gm-cyan h-8 min-w-8 cursor-pointer rounded-full px-2 text-xs font-bold uppercase transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 sm:min-w-9 ${
                                     language === option.code
                                         ? "bg-gm-grape text-gm-ink"
                                         : "text-gm-ink-dim hover:text-gm-ink"

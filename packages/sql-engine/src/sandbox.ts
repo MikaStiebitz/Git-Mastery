@@ -17,6 +17,20 @@ import type { Database, Sqlite3Static } from "@sqlite.org/sqlite-wasm";
 
 import type { ExecOutcome, ResultSet, SqlType, SqlValue } from "./types";
 
+/**
+ * How a REAL is shown: like the sqlite3 shell, with at most 15 significant digits. SQLite's own text
+ * carries 17, so `price * stock` would show `419.85999999999996` where the shell prints `419.86`.
+ * Short values keep SQLite's text as it is (`3.0` stays `3.0`).
+ */
+export function displayReal(value: number, sqliteText: string): string {
+    const digits = sqliteText.replace(/e.*$/i, "").replace(/\D/g, "").replace(/^0+/, "").length;
+    if (digits <= 15 || !Number.isFinite(value)) return sqliteText;
+    const rounded = Number(value.toPrecision(15));
+    // %g switches to exponent form from 1e15 on; JavaScript would only from 1e21.
+    const text = Math.abs(rounded) >= 1e15 ? rounded.toExponential() : String(rounded);
+    return /[.e]/i.test(text) ? text : `${text}.0`;
+}
+
 export interface DeterminismOptions {
     /** The instant `datetime('now')` and `CURRENT_TIMESTAMP` report, in ms since the epoch. */
     nowMs: number;
@@ -298,11 +312,13 @@ export class SqlSandboxDatabase {
                 display.push(value.toString());
                 return;
             }
-            case capi.SQLITE_FLOAT:
-                row.push(capi.sqlite3_column_double(statement, index));
+            case capi.SQLITE_FLOAT: {
+                const value = capi.sqlite3_column_double(statement, index);
+                row.push(value);
                 types.push("real");
-                display.push(String(capi.sqlite3_column_text(statement, index)));
+                display.push(displayReal(value, String(capi.sqlite3_column_text(statement, index))));
                 return;
+            }
             case capi.SQLITE_TEXT: {
                 const value = String(capi.sqlite3_column_text(statement, index) ?? "");
                 row.push(value);

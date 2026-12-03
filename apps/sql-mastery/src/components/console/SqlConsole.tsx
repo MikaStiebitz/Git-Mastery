@@ -2,11 +2,20 @@
 
 import { Button } from "@mastery/ui/button";
 import { isCompleteStatement } from "@mastery/sql-engine";
-import { CheckCircle2, CornerDownLeft, HelpCircle, Lightbulb, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
+import {
+    CheckCircle2,
+    CornerDownLeft,
+    HelpCircle,
+    Lightbulb,
+    Loader2,
+    RotateCcw,
+    RotateCw,
+    TriangleAlert,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
-import { complete, type Completion } from "~/lib/completion";
+import { tabComplete, type Completion } from "~/lib/completion";
 
 import { ResultTable } from "./ResultTable";
 import type { ConsoleEntry, SqlConsoleState } from "./useSqlConsole";
@@ -163,9 +172,9 @@ export function SqlConsole({
         inputRef.current?.focus({ preventScroll: true });
     }, [autoFocus, sql.status]);
 
-    const submit = (value = text) => {
-        if (!value.trim() || sql.busy || sql.status !== "ready") return;
-        const entry = value.trim();
+    const submit = () => {
+        if (!text.trim() || sql.busy || sql.status !== "ready") return;
+        const entry = text.trim();
         if (history.current[history.current.length - 1] !== entry) history.current.push(entry);
         historyIndex.current = null;
         setText("");
@@ -174,8 +183,19 @@ export function SqlConsole({
         void sql.run(entry);
     };
 
-    const setCaretToEnd = (value: string) => {
-        pendingCaret.current = value.length;
+    /**
+     * Puts `value` in the input with the caret at `caret`. When the text does not change, React skips
+     * the render, so the caret is placed right away instead of waiting for one: a caret left pending
+     * would jump back on the next keystroke and scramble what the learner types.
+     */
+    const replaceText = (value: string, caret = value.length) => {
+        const input = inputRef.current;
+        if (value === text) {
+            if (input) input.selectionStart = input.selectionEnd = caret;
+            return;
+        }
+        setText(value);
+        pendingCaret.current = caret;
     };
 
     const browseHistory = (direction: -1 | 1) => {
@@ -190,13 +210,11 @@ export function SqlConsole({
         if (next < 0) return true;
         if (next >= entries.length) {
             historyIndex.current = null;
-            setText(draft.current);
-            setCaretToEnd(draft.current);
+            replaceText(draft.current);
             return true;
         }
         historyIndex.current = next;
-        setText(entries[next]!);
-        setCaretToEnd(entries[next]!);
+        replaceText(entries[next]!);
         return true;
     };
 
@@ -228,14 +246,12 @@ export function SqlConsole({
             return;
         }
         if (event.key === "Tab" && !event.shiftKey && collapsed && text.trim()) {
-            const found = complete(text, caret, context);
-            // With nothing to complete, Tab keeps its usual job of moving focus on.
-            if (!found) return;
+            const action = tabComplete(text, caret, context, completion);
+            // With nothing (more) to complete, Tab keeps its usual job of moving focus on.
+            if (action.kind === "pass") return;
             event.preventDefault();
-            const value = text.slice(0, found.start) + found.replacement + text.slice(caret);
-            setText(value);
-            pendingCaret.current = found.start + found.replacement.length;
-            setCompletion(found.candidates.length > 1 ? found : undefined);
+            if (action.kind === "insert") replaceText(action.text, action.caret);
+            setCompletion(action.completion);
             return;
         }
         if (event.key === "Escape") setCompletion(undefined);
@@ -268,8 +284,9 @@ export function SqlConsole({
                     <Button
                         variant="ghost"
                         size="icon"
-                        className="h-9 w-9"
-                        onClick={() => submit(".help")}
+                        className="h-9 w-9 disabled:border-transparent"
+                        // Straight to the console: what the learner is typing stays in the input.
+                        onClick={() => void sql.run(".help")}
                         disabled={sql.status !== "ready"}
                         title=".help"
                         aria-label=".help">
@@ -279,7 +296,7 @@ export function SqlConsole({
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="h-9 w-9"
+                            className="h-9 w-9 disabled:border-transparent"
                             onClick={onReset}
                             disabled={sql.status !== "ready" || sql.busy}
                             title={resetLabel}
@@ -302,7 +319,18 @@ export function SqlConsole({
                         {t("console.loading")}
                     </p>
                 )}
-                {sql.status === "failed" && <p className="text-gm-coral py-1.5">{t("console.loadFailed")}</p>}
+                {sql.status === "failed" && (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 py-1.5">
+                        <p className="text-gm-coral">{t("console.loadFailed")}</p>
+                        <button
+                            type="button"
+                            onClick={() => window.location.reload()}
+                            className="btn-arcade btn-arcade-sm btn-arcade-night">
+                            <RotateCw className="h-4 w-4" aria-hidden="true" />
+                            {t("console.reload")}
+                        </button>
+                    </div>
+                )}
                 {sql.entries.map(entry => (
                     <EntryView key={entry.id} entry={entry} />
                 ))}

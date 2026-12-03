@@ -28,6 +28,8 @@ export type Mismatch =
     | { kind: "columnCount"; expected: number; actual: number }
     | { kind: "columnNames"; expected: string[]; actual: string[] }
     | { kind: "rowCount"; expected: number; actual: number }
+    /** Same values, but the columns are in a different order (`SELECT price, name` for `name, price`). */
+    | { kind: "columnOrder" }
     /** Same rows, different order, in a task where the order matters. */
     | { kind: "order" }
     /** Same number of rows, but some differ. Examples are the first row missing and the first extra. */
@@ -85,6 +87,40 @@ function matchRows(actual: SqlValue[][], expected: SqlValue[][], tolerance: numb
     return { missing: unmatchedExpected, extra };
 }
 
+/** Beyond this many columns the permutations are not worth trying. */
+const MAX_PERMUTED_COLUMNS = 6;
+
+function* permutations(size: number): Generator<number[]> {
+    const order = Array.from({ length: size }, (_, index) => index);
+    function* place(from: number): Generator<number[]> {
+        if (from === size) {
+            yield [...order];
+            return;
+        }
+        for (let index = from; index < size; index++) {
+            [order[from], order[index]] = [order[index]!, order[from]!];
+            yield* place(from + 1);
+            [order[from], order[index]] = [order[index]!, order[from]!];
+        }
+    }
+    yield* place(0);
+}
+
+/**
+ * Whether the actual rows hold the expected values once their columns are rearranged, so the only
+ * thing wrong is the column order. Row order is ignored here: the columns come first.
+ */
+function onlyColumnsSwapped(actual: SqlValue[][], expected: SqlValue[][], width: number, tolerance: number) {
+    if (width < 2 || width > MAX_PERMUTED_COLUMNS || expected.length === 0) return false;
+    for (const permutation of permutations(width)) {
+        if (permutation.every((from, to) => from === to)) continue;
+        const rearranged = actual.map(row => permutation.map(from => row[from]!));
+        const { missing, extra } = matchRows(rearranged, expected, tolerance);
+        if (missing.length === 0 && extra.length === 0) return true;
+    }
+    return false;
+}
+
 export function compareResultSets(
     actual: ResultSet | undefined,
     expected: ResultSet,
@@ -124,6 +160,9 @@ export function compareResultSets(
     if (missing.length === 0 && extra.length === 0) {
         // Same multiset. Only reachable with `ordered` when the order was wrong.
         return options.ordered ? { equal: false, mismatch: { kind: "order" } } : { equal: true };
+    }
+    if (onlyColumnsSwapped(actual.rows, expected.rows, expected.columns.length, tolerance)) {
+        return { equal: false, mismatch: { kind: "columnOrder" } };
     }
     return { equal: false, mismatch: { kind: "rows", missing: missing[0], extra: extra[0] } };
 }

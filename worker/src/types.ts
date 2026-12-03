@@ -145,8 +145,8 @@ export interface PublicUser {
 
 // ── Classrooms ───────────────────────────────────────────────────────────────
 //
-// The response shapes of the /v1/classes routes. `src/lib/classroomApi.ts` holds the client's
-// copy; change both together.
+// The response shapes of the /v1/classes routes. `apps/git-mastery/src/lib/classroomApi.ts` holds
+// the client's copy; change both together.
 
 /** What an account is for. Stated at registration, switchable later in the account settings. */
 export type Role = "student" | "teacher";

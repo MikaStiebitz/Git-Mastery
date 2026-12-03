@@ -31,10 +31,18 @@ const initSqlite = sqlite3InitModule as unknown as (options: {
     printErr: (...args: unknown[]) => void;
 }) => Promise<Sqlite3Static>;
 
-let engine: Promise<Sqlite3Static> | undefined;
 const databases = new Map<number, SqlSandboxDatabase>();
 
 const post = (message: FromWorker) => scope.postMessage(message);
+
+// Load SQLite right away and say when it is there. Downloading the WASM can take a while on a slow
+// connection, so the page only starts its timeouts once this "ready" has arrived. If loading
+// fails, the waiting "open" reports the error.
+const engine = initSqlite({ print: () => {}, printErr: () => {} });
+engine.then(
+    sqlite3 => post({ type: "ready", version: sqlite3.version.libVersion }),
+    () => {},
+);
 
 function database(dbId: number): SqlSandboxDatabase {
     const db = databases.get(dbId);
@@ -47,7 +55,6 @@ scope.onmessage = async (event: MessageEvent<ToWorker>) => {
     try {
         switch (message.type) {
             case "open": {
-                engine ??= initSqlite({ print: () => {}, printErr: () => {} });
                 const sqlite3 = await engine;
                 databases.get(message.dbId)?.close();
                 databases.set(message.dbId, SqlSandboxDatabase.open(sqlite3, message.seed, message.determinism));

@@ -6,12 +6,13 @@ import { Card, CardContent, CardHeader } from "@mastery/ui/card";
 import { RequirementChecklist } from "@mastery/ui/RequirementChecklist";
 import { ArrowRight, BookOpen, ClipboardList, HelpCircle, Lock, Store, Table2 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { findLevel, hiddenSeed, levelPath, visibleSeed, type LevelEntry } from "~/content";
 import { getEngine } from "~/lib/engine";
-import { feedbackFor } from "~/lib/feedback";
+import { countsForGrading, feedbackFor } from "~/lib/feedback";
+import { usedTheTool } from "~/lib/objectives";
 import {
     completeLevel,
     isUnlocked,
@@ -37,24 +38,6 @@ const tabClass = (active: boolean) =>
         active ? "bg-gm-grape text-gm-ink" : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
     }`;
 
-/** Did the latest script use the tool this level is about? Ticks the first objective. */
-function usedTheTool(
-    entry: LevelEntry,
-    script: string,
-    outcome: ExecOutcome,
-    graded: Awaited<ReturnType<typeof gradeAttempt>>,
-) {
-    const { task } = entry.level;
-    if (!outcome.ok) return false;
-    if (task.kind === "state") {
-        const wanted = statementKind(splitStatements(task.solution)[0] ?? "");
-        return splitStatements(script).some(statement => statementKind(statement) === wanted);
-    }
-    const comparison = graded.visible.comparison;
-    const shapeOk = comparison.equal || !["noResult", "columnCount"].includes(comparison.mismatch.kind);
-    return shapeOk && graded.missingKeywords.length === 0;
-}
-
 function LevelContent({ entry }: { entry: LevelEntry }) {
     const { t, pick } = useI18n();
     const progress = useProgress();
@@ -70,18 +53,26 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     const [solvedStars, setSolvedStars] = useState<Stars>();
     const scripts = useRef<string[]>([]);
     const mistakes = useRef(0);
+    /** The engine's restart count after the last script, to tell whether the next one caused one. */
+    const restartsSeen = useRef(0);
+
+    useEffect(() => {
+        restartsSeen.current = getEngine().restarts;
+    }, []);
 
     const onScript = useCallback(
         async (script: string, outcome: ExecOutcome) => {
-            // A script stopped for running too long changed nothing; replaying it would only stall
-            // the grader. Anything else counts, failed scripts too: SQLite keeps the statements of a
-            // script that ran before the one that failed.
-            if (!outcome.ok && outcome.timedOut) {
-                mistakes.current++;
-                return undefined;
-            }
+            const engine = getEngine();
+            const workerRestarted = engine.restarts > restartsSeen.current;
+            restartsSeen.current = engine.restarts;
             if (!outcome.ok) mistakes.current++;
-            scripts.current.push(script);
+            // The grader replays what the live database went through, failed scripts included:
+            // SQLite keeps the statements of a script that ran before the one that failed or was
+            // stopped for taking too long.
+            if (countsForGrading(script, outcome, workerRestarted)) scripts.current.push(script);
+            // A stopped script gets no verdict: its message is on screen, and grading it now would
+            // only make the learner wait for the same timeout again.
+            if (!outcome.ok && outcome.timedOut) return undefined;
 
             const { task } = level;
             const changes = splitStatements(script).some(statement => statementKind(statement) !== "query");
@@ -92,12 +83,12 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
 
             try {
                 const result = await gradeAttempt({
-                    factory: getEngine().factory,
+                    factory: engine.factory,
                     datasets,
                     task,
                     history: scripts.current,
                 });
-                if (usedTheTool(entry, script, outcome, result)) setToolUsed(true);
+                if (usedTheTool(entry.level, script, outcome, result)) setToolUsed(true);
                 if (result.passed) {
                     const stars = starsFor(mistakes.current);
                     setSolvedStars(previous => previous ?? stars);
@@ -108,6 +99,9 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                 // Grading is ours to get right (the content tests run every solution); a failure
                 // here must not cost the learner their console.
                 return undefined;
+            } finally {
+                // Grading runs in the same worker; a restart it caused is not the next script's.
+                restartsSeen.current = engine.restarts;
             }
         },
         [datasets, entry, level, t],
@@ -126,7 +120,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     const done = solved || Boolean(record);
     const objectives = level.objectives.map((objective, index) => ({
         label: <RichText text={pick(objective)} />,
-        completed: solved || (index === 0 && toolUsed),
+        completed: done || (index === 0 && toolUsed),
     }));
 
     const next = entry.next;
@@ -147,6 +141,25 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
         </div>
     ) : null;
 
+    /** Arrow keys, Home and End move between the two tabs, as in any tab list. */
+    const onTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const order = ["task", "tables"] as const;
+        const index = order.indexOf(panel);
+        const target =
+            event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? order.length - 1
+                  : event.key === "ArrowLeft" || event.key === "ArrowRight"
+                    ? (index + 1) % order.length
+                    : undefined;
+        if (target === undefined) return;
+        event.preventDefault();
+        const next = order[target]!;
+        setPanel(next);
+        document.getElementById(`level-tab-${next}`)?.focus();
+    };
+
     return (
         <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
             <Card className="order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[640px]">
@@ -154,6 +167,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                     <div
                         role="tablist"
                         aria-label={t("level.tabs")}
+                        onKeyDown={onTabKey}
                         className="gm-inset flex w-fit min-w-0 items-center gap-1 p-1">
                         <button
                             type="button"
@@ -161,6 +175,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                             id="level-tab-task"
                             aria-selected={panel === "task"}
                             aria-controls="level-panel-task"
+                            tabIndex={panel === "task" ? 0 : -1}
                             onClick={() => setPanel("task")}
                             className={tabClass(panel === "task")}>
                             <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -172,6 +187,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                             id="level-tab-tables"
                             aria-selected={panel === "tables"}
                             aria-controls="level-panel-tables"
+                            tabIndex={panel === "tables" ? 0 : -1}
                             onClick={() => setPanel("tables")}
                             className={tabClass(panel === "tables")}>
                             <Table2 className="h-4 w-4 shrink-0" aria-hidden="true" />

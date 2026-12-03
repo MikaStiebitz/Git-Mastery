@@ -20,6 +20,7 @@ export const de: Record<TranslationKey, string> = {
     "footer.sister": "Auch von uns: Git Mastery",
     "footer.source": "Quellcode",
     "footer.engine": "SQLite {version} (WebAssembly)",
+    "footer.nav": "Fußzeile",
 
     "home.title": "Lerne SQL",
     "home.title2": "spielend",
@@ -51,6 +52,12 @@ export const de: Record<TranslationKey, string> = {
     "home.features.hidden.title": "Kein Glückstreffer",
     "home.features.hidden.body":
         "Jede Antwort wird auch mit Daten geprüft, die du nicht siehst. Eine Abfrage, die nur zu den Zeilen auf dem Bildschirm passt, reicht nicht.",
+    "home.features.pass": "bestanden",
+    "home.features.fail": "nicht bestanden",
+    "home.features.result.same": "Gleiche Zeilen, also zählen beide.",
+    "home.features.hidden.task": "Aufgabe: Zeige die Produkte, die ausverkauft sind.",
+    "home.features.hidden.visible": "Daten, die du siehst",
+    "home.features.hidden.hiddenData": "Versteckte Daten",
     "home.cta.title": "Deine erste Abfrage dauert zehn Sekunden.",
     "home.cta.button": "Jetzt schreiben",
 
@@ -83,8 +90,8 @@ export const de: Record<TranslationKey, string> = {
     "console.runHint": "Enter führt eine Anweisung mit ; aus  ·  Shift+Enter für eine neue Zeile  ·  Tab ergänzt",
     "console.needsSemicolon": "Beende die Anweisung mit ;, um sie mit Enter auszuführen, oder drück Ausführen.",
     "console.loading": "SQLite startet…",
-    "console.loadFailed":
-        "SQLite konnte in diesem Browser nicht starten. Lade die Seite neu, um es noch einmal zu versuchen.",
+    "console.loadFailed": "SQLite konnte nicht geladen werden. Prüf deine Verbindung und lade die Seite dann neu.",
+    "console.reload": "Seite neu laden",
     "console.welcome":
         "SQLite {version} · Byte-Shop-Datenbank geladen. Tippe .tables, um zu sehen, was drin ist, oder .help.",
     "console.rows": "{count} Zeilen",
@@ -114,6 +121,8 @@ export const de: Record<TranslationKey, string> = {
     "feedback.columnNames": "Die Spalten sollen {expected} heißen, deine heißen {actual}.",
     "feedback.rowCount": "Erwartet sind {expected} Zeilen, deine Abfrage hat {actual}.",
     "feedback.rowCountState": "Am Ende soll die Tabelle {expected} Zeilen haben, sie hat {actual}.",
+    "feedback.columnOrder":
+        "Die Werte stimmen, aber die Spalten stehen in einer anderen Reihenfolge. Ordne sie so an, wie die Aufgabe sie nennt.",
     "feedback.order": "Das sind die richtigen Zeilen, aber nicht in der richtigen Reihenfolge.",
     "feedback.rows": "Die Anzahl der Zeilen stimmt, die Zeilen selbst noch nicht.",
     "feedback.rowsState": "Die Zeilen stimmen noch nicht ganz.",
@@ -125,7 +134,10 @@ export const de: Record<TranslationKey, string> = {
         "Das Ergebnis stimmt, aber in diesem Level geht es um {keywords}. Benutz es in deiner Anweisung.",
     "feedback.dataChanged":
         "Du hast in diesem Level Daten geändert, deshalb weichen die Tabellen vom Original ab. Setz das Level zurück, um neu anzufangen.",
-    "feedback.stateError": "Die Prüfung konnte die Daten nicht lesen: {error}",
+    "feedback.dataChangedState":
+        "Alles, was du in diesem Level ausgeführt hast, zählt, auch frühere Anweisungen. Wenn eine davon schiefging, setz das Level zurück und versuch es noch mal.",
+    "feedback.stateError":
+        "Die Prüfung konnte die Daten nicht lesen ({error}). Vergleiche deine Tabellen- und Spaltennamen mit denen aus der Aufgabe.",
 
     "tables.label": "Tabellen",
     "tables.rows": "{count} Zeilen",

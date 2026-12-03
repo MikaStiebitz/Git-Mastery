@@ -63,6 +63,10 @@ PASSWORD_PEPPER="any-long-random-string-for-local-use"
 Do not also create a `.env` — if `.dev.vars` exists, `.env` is silently ignored and you will spend
 an afternoon wondering why an edit had no effect.
 
+To point the site at this local Worker, put `NEXT_PUBLIC_ACCOUNT_API_URL=http://localhost:8787` in
+`apps/git-mastery/.env.local`, not in a `.env.local` at the repository root: Next reads env files
+from the app's folder, and without the variable the account UI silently stays hidden.
+
 ## What is safe to commit
 
 `wrangler.jsonc` is committed, `database_id` and all. That id is not a secret: D1 has no public
@@ -96,8 +100,8 @@ decorative: a full-price player cannot own everything without having played thro
 It holds without the three limited themes too: the permanent items alone cost 805. That matters,
 because a limited theme is only on sale a few weeks a year and is charged no more than the balance
 can cover, so it cannot be what keeps the ceiling below the shop.
-`src/test/worker/catalog-parity.test.ts` checks the numbers in this paragraph against the catalog, so
-they cannot go stale.
+`apps/git-mastery/src/test/worker/catalog-parity.test.ts` checks the numbers in this paragraph
+against the catalog, so they cannot go stale.
 
 Accepting a client-chosen `key` would void all of this, which is why `ClientEvent` in `types.ts`
 does not have one.
@@ -117,9 +121,10 @@ Two things double a row's coins, and each is priced by the server from the fact'
   someone ranks should not depend on the month they played in. The calendar is `SEASONAL_EVENTS` in
   `src/catalog.ts` — Git Birthday (7–13 April), Open Source October (1–31 October) and Code Freeze
   (1–31 December), whole UTC days, start and end inclusive, every year. It is a copy of the game's
-  `src/lib/seasonalEvents.ts`, and `src/test/worker/seasonal-parity.test.ts` walks both across two
-  years of instants, because a disagreement about when December starts would move a signed-in
-  player's balance on sync.
+  `apps/git-mastery/src/lib/seasonalEvents.ts`, and
+  `apps/git-mastery/src/test/worker/seasonal-parity.test.ts` walks both across two years of
+  instants, because a disagreement about when December starts would move a signed-in player's
+  balance on sync.
 
 They never stack. A row's coins are priced at the _larger_ of the two multipliers, not their product,
 so an event during Double XP is still 2x, not 4x, and the ceiling above is the one Double XP alone
@@ -178,13 +183,13 @@ level_stars.stars` makes a non-improving write a no-op, so a replay costs no wri
   opening a profile in the UI needs no second request. Everything is built from tables that already exist:
   `SUM(score_delta)` over the ledger for the overall board (one scan), `minigame_best` for the arcade
   boards (a small table), and the listed players' own rows for their achievements. Achievements are
-  computed in `src/achievements.ts`, and `src/test/worker/achievements-parity.test.ts` runs the game's and
-  the Worker's rules over the same generated saves so a badge cannot differ between your screen and the
-  board. The snapshot is kept in memory for an hour. The only write the board ever causes is a player
-  flipping the opt-out switch (`POST /v1/account/leaderboard`, column `users.leaderboard_hidden`). Accounts
-  are visible by default, with the notice shown at registration. Hiding takes effect at once: each response
-  re-checks the (at most ~100) listed accounts by primary key, so a stale snapshot never shows someone who
-  has opted out or still shows an old name.
+  computed in `src/achievements.ts`, and `apps/git-mastery/src/test/worker/achievements-parity.test.ts` runs
+  the game's and the Worker's rules over the same generated saves so a badge cannot differ between your
+  screen and the board. The snapshot is kept in memory for an hour. The only write the board ever causes is
+  a player flipping the opt-out switch (`POST /v1/account/leaderboard`, column `users.leaderboard_hidden`).
+  Accounts are visible by default, with the notice shown at registration. Hiding takes effect at once: each
+  response re-checks the (at most ~100) listed accounts by primary key, so a stale snapshot never shows
+  someone who has opted out or still shows an old name.
 - **Arcade scores are clamped.** `minigame_best` is reported by the client, so `MINIGAME_SCORE_CEILING` in
   `src/catalog.ts` holds the highest score each game can produce (derivations in the comment), and a
   `bests` value above it is clamped. Unknown game ids are dropped. Ties on a board go to whoever set the
@@ -388,8 +393,8 @@ a second copy of it, and it cannot touch the ledger or the coin ceiling.
   would cross it (`INSERT ... SELECT ... WHERE (SELECT COUNT(*) ...) < cap`), so two students taking
   the last seat at once cannot both get it. Names and notes are stored in NFC with control and format
   characters removed, except the zero-width joiner and non-joiner that Persian words and emoji need.
-  `src/test/worker/classroom-parity.test.ts` checks the client's copy of the limits, the alphabet,
-  code normalisation and the level list against this Worker.
+  `apps/git-mastery/src/test/worker/classroom-parity.test.ts` checks the client's copy of the
+  limits, the alphabet, code normalisation and the level list against this Worker.
 
 What a dashboard load costs: about 4 rows read per member, plus about 3 per class level a member has
 cleared. Measured in local D1, a class of 30 students and 20 levels with every level cleared and
@@ -403,12 +408,11 @@ stops refreshing itself after 90 minutes in which nobody touched the page; the r
 works. For the class of 30 students and 20 levels that is at most 20 loads, about 40,000 rows, per
 hour on screen, and a dashboard left open on a projector stops after about 30 loads (60,000 rows).
 The largest class would read about 680,000 rows an hour, which is what the idle stop is for. The
-timing lives in `src/components/classroom/teacher/autoRefresh.ts` in the game. The client's manners
-are not the bound, though: `RL_CLASS_READ` lets one account open a class (and save one, since a
-save answers with the dashboard) 12 times a minute, so a script cannot loop the largest dashboard
-faster than about 400,000 rows a minute per account.
-`GET /v1/classes` reads each class an account teaches plus its member range for the count, and each
-class it has joined.
+timing lives in `apps/git-mastery/src/components/classroom/teacher/autoRefresh.ts` in the game. The
+client's manners are not the bound, though: `RL_CLASS_READ` lets one account open a class (and save
+one, since a save answers with the dashboard) 12 times a minute, so a script cannot loop the largest
+dashboard faster than about 400,000 rows a minute per account. `GET /v1/classes` reads each class an
+account teaches plus its member range for the count, and each class it has joined.
 
 Deploying it: apply migration `0004` **before** deploying the Worker that uses it. The new Worker
 reads `users.role` with every session, so the other order turns every signed-in request into a 500

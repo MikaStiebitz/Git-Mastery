@@ -173,4 +173,17 @@ describe("gradeAttempt for state tasks", () => {
         expect(result.passed).toBe(true);
         expect(result.visible.error).toBe("no such table: nope");
     });
+
+    it("replays a script stopped by the time budget up to the statement that was stopped", async () => {
+        // The live console keeps the UPDATE of such a script, so the grader has to as well.
+        const runaway = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c;";
+        const result = await gradeAttempt({
+            factory: createNodeSandboxFactory(undefined, { budgetMs: 100 }),
+            datasets,
+            task,
+            history: [`UPDATE kunden SET punkte = punkte + 5 WHERE stadt = 'Berlin'; ${runaway}`],
+        });
+        expect(result.passed).toBe(true);
+        expect(result.visible.error).toBe("interrupted");
+    });
 });

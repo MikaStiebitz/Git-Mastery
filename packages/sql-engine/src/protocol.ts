@@ -8,6 +8,8 @@ export type ToWorker =
     | { type: "close"; requestId: number; dbId: number };
 
 export type FromWorker =
+    /** Sent once, unprompted, when SQLite has loaded: from then on the worker answers promptly. */
+    | { type: "ready"; version: string }
     | { type: "opened"; requestId: number; version: string }
     | { type: "outcome"; requestId: number; outcome: ExecOutcome }
     | { type: "closed"; requestId: number }

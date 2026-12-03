@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Database, EyeOff, FlaskConical, Lock, Play, Scale, Star, Trophy } from "lucide-react";
+import { ArrowRight, Check, Database, FlaskConical, Lock, Play, Star, Trophy } from "lucide-react";
 import Link from "next/link";
 
 import { useI18n } from "~/contexts/LanguageContext";
@@ -8,6 +8,7 @@ import { ALL_LEVELS, COURSES, levelPath } from "~/content";
 import { isUnlocked, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
 
 import { PageLayout } from "../layout/PageLayout";
+import { Features } from "./Features";
 import { HeroDemo } from "./HeroDemo";
 
 const TICKER = [
@@ -43,7 +44,7 @@ function Ticker({ className = "" }: { className?: string }) {
 }
 
 export function Home() {
-    const { t, pick } = useI18n();
+    const { t, pick, language } = useI18n();
     const progress = useProgress();
     const hydrated = useHydrated();
     const stats = summary(progress);
@@ -112,8 +113,8 @@ export function Home() {
 
                 {/* ── Player HUD ───────────────────────────────────────────── */}
                 <section className="container mx-auto px-4 pt-20 pb-24 sm:pt-24">
-                    <div className="border-gm-line bg-gm-night flex flex-col overflow-hidden rounded-[1.4rem] border-2 shadow-[0_6px_0_var(--color-gm-line)] md:flex-row md:items-stretch">
-                        <dl className="grid flex-1 grid-cols-2 md:grid-cols-4">
+                    <div className="border-gm-line bg-gm-night flex flex-col overflow-hidden rounded-[1.4rem] border-2 shadow-[0_6px_0_var(--color-gm-line)] xl:flex-row xl:items-stretch">
+                        <dl className="grid flex-1 grid-cols-2 lg:grid-cols-4">
                             {[
                                 {
                                     label: t("home.stats.xp"),
@@ -146,16 +147,19 @@ export function Home() {
                             ].map((stat, index) => (
                                 <div
                                     key={stat.label}
-                                    className={`border-gm-line flex min-w-0 items-center gap-3 px-5 py-5 ${index % 2 === 1 ? "border-s-2" : ""} ${index > 1 ? "border-t-2 md:border-t-0" : ""} ${index === 2 ? "md:border-s-2" : ""}`}>
+                                    className={`border-gm-line flex min-w-0 items-center gap-3 px-5 py-5 ${index % 2 === 1 ? "border-s-2" : ""} ${index > 1 ? "border-t-2 lg:border-t-0" : ""} ${index === 2 ? "lg:border-s-2" : ""}`}>
+                                    {/* On a phone the badge would leave the value too little room. */}
                                     <span
-                                        className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${stat.tone}`}
+                                        className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:flex ${stat.tone}`}
                                         aria-hidden="true">
                                         {stat.icon}
                                     </span>
                                     <div className="min-w-0">
                                         <dt className="text-gm-ink-dim text-sm">{stat.label}</dt>
+                                        {/* A level name wraps instead of being cut, so the next level is always readable. */}
                                         <dd
-                                            className={`text-gm-ink truncate tabular-nums ${stat.small ? "text-base font-semibold" : "font-display text-2xl"}`}
+                                            lang={stat.small ? language : undefined}
+                                            className={`text-gm-ink tabular-nums ${stat.small ? "line-clamp-3 text-base leading-snug font-semibold break-words hyphens-auto" : "font-display truncate text-2xl"}`}
                                             title={stat.small ? stat.value : undefined}>
                                             {stat.value}
                                         </dd>
@@ -163,10 +167,10 @@ export function Home() {
                                 </div>
                             ))}
                         </dl>
-                        <div className="border-gm-line flex items-center border-t-2 p-4 md:border-s-2 md:border-t-0 md:px-6">
+                        <div className="border-gm-line flex items-center justify-end border-t-2 p-4 xl:border-s-2 xl:border-t-0 xl:px-6">
                             <Link
                                 href={continueHref}
-                                className="btn-arcade btn-arcade-lime group w-full whitespace-nowrap md:w-auto">
+                                className="btn-arcade btn-arcade-lime group w-full whitespace-nowrap sm:w-auto">
                                 <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                                 {started ? t("home.continue") : t("home.start")}
                             </Link>
@@ -333,47 +337,7 @@ export function Home() {
                 </section>
 
                 {/* ── What makes it different ─────────────────────────────── */}
-                <section className="container mx-auto px-4 py-24 sm:py-32">
-                    <h2 className="font-display text-gm-ink max-w-3xl text-[clamp(1.8rem,4.6vw,3.6rem)] leading-[1.02] [text-wrap:balance] [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
-                        {t("home.features.title")}
-                    </h2>
-                    <div className="mt-12 grid gap-5 md:grid-cols-3">
-                        {[
-                            {
-                                key: "real",
-                                icon: Database,
-                                tone: "text-gm-cyan bg-gm-cyan/12",
-                                edge: "var(--color-gm-cyan)",
-                            },
-                            {
-                                key: "result",
-                                icon: Scale,
-                                tone: "text-gm-lime bg-gm-lime/12",
-                                edge: "var(--color-gm-lime)",
-                            },
-                            {
-                                key: "hidden",
-                                icon: EyeOff,
-                                tone: "text-gm-coral bg-gm-coral/12",
-                                edge: "var(--color-gm-coral)",
-                            },
-                        ].map(({ key, icon: Icon, tone, edge }) => (
-                            <article key={key} className="gm-panel p-6 sm:p-7" style={{ boxShadow: `0 6px 0 ${edge}` }}>
-                                <span
-                                    className={`flex h-12 w-12 items-center justify-center rounded-xl ${tone}`}
-                                    aria-hidden="true">
-                                    <Icon className="h-6 w-6" />
-                                </span>
-                                <h3 className="font-display text-gm-ink mt-5 text-xl leading-tight sm:text-2xl">
-                                    {t(`home.features.${key as "real" | "result" | "hidden"}.title`)}
-                                </h3>
-                                <p className="text-gm-ink-soft mt-3 leading-relaxed">
-                                    {t(`home.features.${key as "real" | "result" | "hidden"}.body`)}
-                                </p>
-                            </article>
-                        ))}
-                    </div>
-                </section>
+                <Features />
 
                 {/* ── Final call ───────────────────────────────────────────── */}
                 <section className="border-gm-line bg-gm-night relative isolate overflow-hidden border-t-2 py-28 sm:py-36">

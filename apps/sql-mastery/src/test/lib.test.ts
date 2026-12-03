@@ -157,6 +157,12 @@ describe("feedback", () => {
     });
 });
 
+describe("formatRow", () => {
+    it("rounds floats like the grids and quotes text", () => {
+        expect(formatRow([20.99 * 20, 3, null, "Mo's"])).toBe("(419.8, 3, NULL, 'Mo''s')");
+    });
+});
+
 describe("progress", () => {
     const first = ALL_LEVELS[0]!.level.id;
     const second = ALL_LEVELS[1]!.level.id;

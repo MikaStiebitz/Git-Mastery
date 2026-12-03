@@ -227,9 +227,32 @@ export function isCompleteStatement(sql: string): boolean {
 
 export type StatementKind = "query" | "insert" | "update" | "delete" | "ddl" | "transaction" | "pragma" | "other";
 
-/** What kind of statement this is, from its first keyword (`WITH` counts as a query). */
+/**
+ * The verb of a statement that starts with `WITH`: the first word after the closing parenthesis of
+ * the last common table expression. `WITH r AS (SELECT 1) INSERT INTO t SELECT * FROM r` is an
+ * INSERT; a CTE that cannot be read to its end counts as a query.
+ */
+function verbAfterWith(tokens: Token[]): string {
+    let depth = 0;
+    for (let index = 1; index < tokens.length; index++) {
+        const token = tokens[index]!;
+        if (token.kind !== "punct") continue;
+        if (token.text === "(") depth++;
+        else if (token.text === ")" && depth > 0) {
+            depth--;
+            const next = tokens[index + 1];
+            // `name(a, b) AS (…)`: a column list is followed by AS, the CTE body by `,` or the verb.
+            if (depth === 0 && next?.kind === "word" && next.upper !== "AS") return next.upper;
+        }
+    }
+    return "SELECT";
+}
+
+/** What kind of statement this is, from its verb (a leading `WITH` is looked past). */
 export function statementKind(statement: string): StatementKind {
-    const first = significant(lex(statement).tokens).find(token => token.kind === "word")?.upper;
+    const tokens = significant(lex(statement).tokens);
+    let first = tokens.find(token => token.kind === "word")?.upper;
+    if (first === "WITH" && tokens[0]?.upper === "WITH") first = verbAfterWith(tokens);
     switch (first) {
         case "SELECT":
         case "WITH":

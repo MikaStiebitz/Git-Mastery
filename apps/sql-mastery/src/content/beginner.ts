@@ -70,8 +70,8 @@ export const beginnerCourse: Course = {
                         de: "Statt `*` nennst du die Spalten, die du willst, getrennt durch Kommas. Sie kommen in der Reihenfolge zurück, in der du sie aufzählst: `SELECT city, name FROM customers;`",
                     },
                     story: {
-                        en: "Mo needs new price tags printed. Only name and price, please, the printer is tiny.",
-                        de: "Mo braucht neue Preisschilder. Bitte nur Name und Preis, der Drucker ist winzig.",
+                        en: "I need new price tags printed. Only name and price, please, the printer is tiny.",
+                        de: "Ich brauche neue Preisschilder. Bitte nur Name und Preis, der Drucker ist winzig.",
                     },
                     objectives: [
                         { en: "Select only `name` and `price`", de: "Wähle nur `name` und `price` aus" },
@@ -93,7 +93,7 @@ export const beginnerCourse: Course = {
                 },
                 {
                     id: "calculate",
-                    title: { en: "What's on the Shelf Worth?", de: "Was liegt im Regal?" },
+                    title: { en: "What's on the Shelf Worth?", de: "Was ist das Regal wert?" },
                     goal: {
                         en: "For every product, show its `name` and the value of its stock (`price` times `stock`) in a column called `stock_value`.",
                         de: "Zeig für jedes Produkt den `name` und den Wert des Lagerbestands (`price` mal `stock`) in einer Spalte namens `stock_value`.",
@@ -142,8 +142,8 @@ export const beginnerCourse: Course = {
                         de: "`SELECT DISTINCT` entfernt doppelte Zeilen aus dem Ergebnis: `SELECT DISTINCT city FROM customers;` zeigt jede Stadt einmal, egal wie viele Kunden dort wohnen.",
                     },
                     story: {
-                        en: "We want signs for each department in the shop. How many signs do we need?",
-                        de: "Wir wollen für jede Abteilung im Laden ein Schild. Wie viele Schilder brauchen wir?",
+                        en: "We want signs for each department in the shop. Which signs do we need?",
+                        de: "Wir wollen für jede Abteilung im Laden ein Schild. Welche Schilder brauchen wir?",
                     },
                     objectives: [
                         { en: "Use `DISTINCT`", de: "Benutze `DISTINCT`" },
@@ -295,7 +295,7 @@ export const beginnerCourse: Course = {
                     title: { en: "The Delivery Route", de: "Die Lieferroute" },
                     goal: {
                         en: "Show the `name` and `city` of every customer who lives in Berlin, Hamburg or Munich.",
-                        de: "Zeig `name` und `city` aller Kunden, die in Berlin, Hamburg oder Munich wohnen.",
+                        de: "Zeig `name` und `city` aller Kunden, die in Berlin, Hamburg oder München wohnen (in der Tabelle steht `Munich`).",
                     },
                     lesson: {
                         en: "`IN` checks a value against a list, which is shorter than many `OR`s: `SELECT * FROM orders WHERE status IN ('pending', 'cancelled');`",
@@ -314,7 +314,7 @@ export const beginnerCourse: Course = {
                     ],
                     hints: [
                         {
-                            en: "The cities are stored in English: `'Munich'`, not `'München'`.",
+                            en: "Write the city names exactly as they appear in the `city` column, in single quotes.",
                             de: "Die Städte sind auf Englisch gespeichert: `'Munich'`, nicht `'München'`.",
                         },
                         {
@@ -337,8 +337,8 @@ export const beginnerCourse: Course = {
                         de: "Zeig den `name` aller Produkte, deren Name mit `Super` beginnt.",
                     },
                     lesson: {
-                        en: "`LIKE` compares with a pattern: `%` stands for any text, even none. `name LIKE '%a'` means \"ends with a\": `SELECT * FROM customers WHERE email LIKE '%@example.com';`",
-                        de: "`LIKE` vergleicht mit einem Muster: `%` steht für beliebigen Text, auch für gar keinen. `name LIKE '%a'` heißt \"endet auf a\": `SELECT * FROM customers WHERE email LIKE '%@example.com';`",
+                        en: "`LIKE` compares with a pattern: `%` stands for any text, even none. Unlike `=`, `LIKE` in SQLite ignores upper and lower case. `name LIKE '%a'` means \"ends with a\": `SELECT * FROM customers WHERE email LIKE '%@example.com';`",
+                        de: "`LIKE` vergleicht mit einem Muster: `%` steht für beliebigen Text, auch für gar keinen. Anders als `=` achtet `LIKE` in SQLite nicht auf Groß- und Kleinschreibung. `name LIKE '%a'` heißt \"endet auf a\": `SELECT * FROM customers WHERE email LIKE '%@example.com';`",
                     },
                     story: {
                         en: 'A collector wants everything from the "Super" series. Find all of it.',
@@ -372,16 +372,16 @@ export const beginnerCourse: Course = {
                     id: "null",
                     title: { en: "No E-Mail, No Newsletter", de: "Ohne Mail kein Newsletter" },
                     goal: {
-                        en: "Show the `name` of every customer without an e-mail address (`email` is empty, NULL).",
-                        de: "Zeig den `name` aller Kunden ohne E-Mail-Adresse (`email` ist leer, also NULL).",
+                        en: "Show the `name` of every customer who has no e-mail address (`email` is NULL).",
+                        de: "Zeig den `name` aller Kunden, die keine E-Mail-Adresse haben (`email` ist NULL).",
                     },
                     lesson: {
                         en: 'NULL means "no value". It is not equal to anything, not even to NULL, so `= NULL` never matches. Ask with `IS NULL` or `IS NOT NULL`: `SELECT * FROM products WHERE released IS NULL;`',
                         de: 'NULL heißt "kein Wert". NULL ist mit nichts gleich, nicht einmal mit NULL, darum trifft `= NULL` nie zu. Frag mit `IS NULL` oder `IS NOT NULL`: `SELECT * FROM products WHERE released IS NULL;`',
                     },
                     story: {
-                        en: "The newsletter bounced for some customers. Who do we have to call instead?",
-                        de: "Der Newsletter kam bei einigen Kunden nicht an. Wen müssen wir stattdessen anrufen?",
+                        en: "The newsletter goes out today, but we have no e-mail address for some customers. Who do we have to call instead?",
+                        de: "Heute geht der Newsletter raus, aber von einigen Kunden haben wir keine E-Mail-Adresse. Wen müssen wir stattdessen anrufen?",
                     },
                     objectives: [
                         { en: "Check for missing values with `IS NULL`", de: "Prüfe mit `IS NULL` auf fehlende Werte" },

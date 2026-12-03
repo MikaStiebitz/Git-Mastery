@@ -28,6 +28,20 @@ describe("SqlSandboxDatabase", () => {
         db.close();
     });
 
+    it("shows a REAL like the sqlite3 shell, with at most 15 significant digits", async () => {
+        const db = await open();
+        const outcome = db.exec(
+            "SELECT 0.1 + 0.2, 20.99 * 20, 3.0, 2.5, 1e300 * 1e10, -0.000001234, 123456789012345678.0;",
+        );
+        expect(outcome.ok).toBe(true);
+        if (!outcome.ok) return;
+        const [set] = outcome.results;
+        expect(set!.display[0]).toEqual(["0.3", "419.8", "3.0", "2.5", "Inf", "-1.234e-06", "1.23456789012346e+17"]);
+        // The value itself is untouched, so grading still compares the exact number.
+        expect(set!.rows[0]![0]).toBe(0.1 + 0.2);
+        db.close();
+    });
+
     it("returns one result set per row-returning statement and counts changes", async () => {
         const db = await open();
         const outcome = db.exec(

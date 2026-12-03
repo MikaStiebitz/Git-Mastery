@@ -123,6 +123,36 @@ describe("compareResultSets", () => {
         ).toEqual({ equal: true });
     });
 
+    it("says when only the column order is wrong", () => {
+        const swapped = set(
+            ["stadt", "name"],
+            [
+                ["Hamburg", "Ben"],
+                ["Berlin", "Anna"],
+                ["Berlin", "Anna"],
+            ],
+        );
+        for (const ordered of [false, true]) {
+            expect(compareResultSets(swapped, expected, { ordered })).toEqual({
+                equal: false,
+                mismatch: { kind: "columnOrder" },
+            });
+        }
+        // Swapping the columns would not fix these rows, so they are just wrong.
+        const wrong = set(
+            ["stadt", "name"],
+            [
+                ["Hamburg", "Ben"],
+                ["Berlin", "Anna"],
+                ["Köln", "Anna"],
+            ],
+        );
+        expect(compareResultSets(wrong, expected, { ordered: false })).toMatchObject({
+            equal: false,
+            mismatch: { kind: "rows" },
+        });
+    });
+
     it("reports a missing result", () => {
         expect(compareResultSets(undefined, expected, { ordered: false })).toEqual({
             equal: false,
