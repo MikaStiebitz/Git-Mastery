@@ -158,7 +158,6 @@ describe("the invite, signed in", () => {
         expect(screen.getByRole("heading", { name: en("classroom.join.teacherTitle") })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: en("classroom.join.joinClass") })).not.toBeInTheDocument();
     });
-
 });
 
 describe("a class that is closed to new students", () => {

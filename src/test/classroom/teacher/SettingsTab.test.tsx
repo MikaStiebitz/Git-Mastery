@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 
 import { ClassDashboard } from "~/components/classroom/teacher/ClassDashboard";
@@ -40,6 +41,12 @@ function renderSettings(detail: TeacherClassDetail = makeDetail()) {
     return { onDetailChange };
 }
 
+/** The dashboard with its class held in state, as the class page holds it, so a save shows what came back. */
+function SettingsPage({ initial }: { initial: TeacherClassDetail }) {
+    const [detail, setDetail] = useState(initial);
+    return <ClassDashboard detail={detail} onDetailChange={setDetail} initialTab="settings" />;
+}
+
 const save = () => screen.getByRole("button", { name: en("classroom.teacher.settings.save") });
 
 beforeEach(() => {
@@ -79,6 +86,74 @@ describe("the settings tab", () => {
         });
         expect(onDetailChange).toHaveBeenCalledWith(saved);
         expect(screen.getByText(en("classroom.teacher.settings.saved"))).toBeInTheDocument();
+    });
+
+    describe("while a save is on its way", () => {
+        /** The next save answers only when the test says so. */
+        function holdSave() {
+            let answer!: (value: unknown) => void;
+            mocks.updateClass.mockReturnValueOnce(
+                new Promise(resolve => {
+                    answer = resolve;
+                }),
+            );
+            return (value: unknown) => act(async () => answer(value));
+        }
+
+        const nameField = () => screen.getByLabelText(en("classroom.teacher.field.name"));
+        const noteField = () => screen.getByLabelText(en("classroom.teacher.field.note"));
+
+        it("keeps what was typed meanwhile as unsaved changes", async () => {
+            const answer = holdSave();
+            renderInLanguage(<SettingsPage initial={makeDetail()} />);
+
+            fireEvent.change(nameField(), { target: { value: "10c Informatik" } });
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { name: "10c Informatik" });
+            expect(save()).toBeDisabled();
+
+            fireEvent.change(noteField(), { target: { value: "Bring headphones" } });
+            await answer({ ok: true, class: makeDetail({ name: "10c Informatik" }) });
+
+            expect(screen.getByText(en("classroom.teacher.settings.saved"))).toBeInTheDocument();
+            expect(nameField()).toHaveValue("10c Informatik");
+            expect(noteField()).toHaveValue("Bring headphones");
+            expect(save()).toBeEnabled();
+            expect(screen.getByRole("tab", { name: /Settings/ })).toHaveTextContent(
+                en("classroom.teacher.tab.unsaved"),
+            );
+
+            // The next save sends only the note: the name is saved already.
+            mocks.updateClass.mockResolvedValueOnce({
+                ok: true,
+                class: makeDetail({ name: "10c Informatik", note: "Bring headphones" }),
+            });
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            expect(mocks.updateClass).toHaveBeenLastCalledWith("teacher-token", 42, { note: "Bring headphones" });
+            expect(save()).toBeDisabled();
+        });
+
+        it("settles when nothing was typed meanwhile", async () => {
+            const answer = holdSave();
+            renderInLanguage(<SettingsPage initial={makeDetail()} />);
+
+            fireEvent.change(nameField(), { target: { value: " 10c  Informatik " } });
+            await act(async () => {
+                fireEvent.click(save());
+            });
+            await answer({ ok: true, class: makeDetail({ name: "10c Informatik" }) });
+
+            expect(nameField()).toHaveValue("10c Informatik");
+            expect(save()).toBeDisabled();
+            expect(screen.queryByRole("button", { name: en("classroom.teacher.savebar.discard") })).toBeNull();
+            expect(screen.getByRole("tab", { name: /Settings/ })).not.toHaveTextContent(
+                en("classroom.teacher.tab.unsaved"),
+            );
+        });
     });
 
     describe("the commit graph", () => {

@@ -26,6 +26,7 @@ import { fillTemplate } from "~/lib/fillTemplate";
 export function ProgressTab({
     detail,
     onDetailChange,
+    onDetailPatch = onDetailChange,
     sort,
     onSortChange,
     onGoTo,
@@ -38,6 +39,12 @@ export function ProgressTab({
      */
     loadedAt: number;
     onDetailChange: (detail: TeacherClassDetail) => void;
+    /**
+     * For a change made here without reading the class again (a removed student, a new join code).
+     * The dashboard keeps its load time for these, so the progress shown is not taken for fresh.
+     * Defaults to `onDetailChange`.
+     */
+    onDetailPatch?: (detail: TeacherClassDetail) => void;
     sort: MemberSort;
     onSortChange: (sort: MemberSort) => void;
     onGoTo: (tab: "levels" | "settings") => void;
@@ -275,7 +282,7 @@ export function ProgressTab({
                 onRemoved={username => {
                     setOpenName(null);
                     const current = latest.current.detail;
-                    onDetailChange({ ...current, members: current.members.filter(m => m.username !== username) });
+                    onDetailPatch({ ...current, members: current.members.filter(m => m.username !== username) });
                     setNotice(fillTemplate(t("classroom.teacher.student.removed"), { name: username }));
                 }}
             />

@@ -34,11 +34,18 @@ const FIELD_ERRORS: Record<string, Field> = { invalid_name: "name", invalid_note
 export function SettingsTab({
     detail,
     onDetailChange,
+    onDetailPatch = onDetailChange,
     draft,
     onDraftChange,
 }: {
     detail: TeacherClassDetail;
     onDetailChange: (detail: TeacherClassDetail) => void;
+    /**
+     * For a change made here without reading the class again (a removed student, a new join code).
+     * The dashboard keeps its load time for these, so the progress shown is not taken for fresh.
+     * Defaults to `onDetailChange`.
+     */
+    onDetailPatch?: (detail: TeacherClassDetail) => void;
     /** Unsaved values, held by the dashboard so they survive a tab switch. `null` = none. */
     draft: SettingsValues | null;
     onDraftChange: (draft: SettingsValues | null) => void;
@@ -324,7 +331,7 @@ export function SettingsTab({
                 onConfirm={async () => {
                     const result = await auth.authed(token => regenerateCode(token, detail.id));
                     if (!result.ok) return result;
-                    onDetailChange({ ...detail, code: result.code });
+                    onDetailPatch({ ...detail, code: result.code });
                     setNotice(fillTemplate(t("classroom.teacher.danger.codeDone"), { code: formatCode(result.code) }));
                 }}
             />

@@ -125,15 +125,26 @@ export function ClassDashboard({
 
     useUnsavedChangesWarning(dirty);
 
-    // When the class shown was last read from the Worker: every new `detail` is a fresh read (the
-    // first load, a refresh, or a save, which answers with the whole class again).
+    // When the class shown was last read from the Worker. A new `detail` is a fresh read (the first
+    // load, a refresh, or a save, which answers with the whole class again), except when a tab
+    // patched it in place (a removed student, a new join code): the progress in it is as old as it
+    // was, and the progress tab has to know that to reload it.
     const [loadedAt, setLoadedAt] = useState(() => Date.now());
     const shownDetail = useRef(detail);
+    const patching = useRef(false);
     useEffect(() => {
         if (shownDetail.current === detail) return;
         shownDetail.current = detail;
+        if (patching.current) {
+            patching.current = false;
+            return;
+        }
         setLoadedAt(Date.now());
     }, [detail]);
+    const patchDetail = (next: TeacherClassDetail) => {
+        patching.current = true;
+        onDetailChange(next);
+    };
     // Every in-site link while edits are pending (the top bar, the footer, "All classes", the
     // student view) asks first, the same way.
     useLeaveGuard(dirty, proceed => setLeave({ proceed }));
@@ -285,6 +296,7 @@ export function ClassDashboard({
                                 detail={detail}
                                 loadedAt={loadedAt}
                                 onDetailChange={onDetailChange}
+                                onDetailPatch={patchDetail}
                                 sort={sort}
                                 onSortChange={setSort}
                                 onGoTo={goTo}
@@ -303,6 +315,7 @@ export function ClassDashboard({
                             <SettingsTab
                                 detail={detail}
                                 onDetailChange={onDetailChange}
+                                onDetailPatch={patchDetail}
                                 draft={drafts.settings}
                                 onDraftChange={next => updateDrafts({ settings: next })}
                             />

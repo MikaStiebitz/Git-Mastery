@@ -242,6 +242,58 @@ describe("switching roles", () => {
         );
     });
 
+    /**
+     * Confirms the switch and keeps the request open until `answer` is called, so the buttons are
+     * disabled while it runs, as they are for a real request.
+     */
+    function startSwitch(dialog: ReturnType<typeof openDialog>, to: "student" | "teacher") {
+        let answer!: (result: unknown) => void;
+        mocks.setRole.mockImplementation(
+            (role: "student" | "teacher") =>
+                new Promise(resolve => {
+                    answer = result => {
+                        // The provider remembers the new role before the dialog hears back.
+                        if ((result as { ok: boolean }).ok) mocks.session = { ...mocks.session, role };
+                        resolve(result);
+                    };
+                }),
+        );
+        fireEvent.click(
+            dialog.getByRole("button", {
+                name: en(to === "teacher" ? "classroom.role.switchToTeacher" : "classroom.role.switchToStudent"),
+            }),
+        );
+        fireEvent.click(dialog.getByRole("button", { name: en("classroom.role.confirmAction") }));
+        return async (result: unknown) => {
+            await act(async () => {
+                answer(result);
+            });
+        };
+    }
+
+    it("puts focus on the switch button once the switch went through", async () => {
+        const dialog = openSignedIn("student");
+        const answer = startSwitch(dialog, "teacher");
+        expect(dialog.getByRole("button", { name: en("classroom.role.switchToTeacher") })).toBeDisabled();
+
+        await answer({ ok: true, role: "teacher" });
+
+        expect(dialog.getByRole("status")).toHaveTextContent(
+            en("classroom.role.switched", { role: en("classroom.role.nameTeacher") }),
+        );
+        expect(dialog.getByRole("button", { name: en("classroom.role.switchToStudent") })).toHaveFocus();
+    });
+
+    it("puts focus on the switch button when the switch is refused", async () => {
+        const dialog = openSignedIn("student");
+        const answer = startSwitch(dialog, "teacher");
+
+        await answer({ ok: false, code: "member_of_classes", status: 409, retryable: false });
+
+        expect(dialog.getByRole("alert")).toHaveTextContent(en("classroom.error.member_of_classes"));
+        expect(dialog.getByRole("button", { name: en("classroom.role.switchToTeacher") })).toHaveFocus();
+    });
+
     it("offers no detour for a failure the classes have nothing to do with", async () => {
         mocks.setRole.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
         const dialog = openSignedIn("student");

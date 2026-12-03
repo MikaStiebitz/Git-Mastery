@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
@@ -70,6 +71,49 @@ function renderPicker(detail: TeacherClassDetail = makeDetail()) {
     return { ...view, onDetailChange };
 }
 
+/** The dashboard as the class page holds it: every answer from the Worker becomes the class shown. */
+function LivePicker({ initial, onDetailChange }: { initial: TeacherClassDetail; onDetailChange: () => void }) {
+    const [detail, setDetail] = useState(initial);
+    return (
+        <ClassDashboard
+            detail={detail}
+            onDetailChange={next => {
+                onDetailChange();
+                setDetail(next);
+            }}
+            initialTab="levels"
+        />
+    );
+}
+
+function renderLivePicker(detail: TeacherClassDetail) {
+    const onDetailChange = vi.fn();
+    const view = renderInLanguage(<LivePicker initial={detail} onDetailChange={onDetailChange} />);
+    return { ...view, onDetailChange };
+}
+
+/** Makes updateClass wait until the test answers for the Worker. */
+function holdSave() {
+    let answer: (result: Awaited<ReturnType<typeof ClassroomApi.updateClass>>) => void = () => {};
+    mocks.updateClass.mockImplementation(
+        () =>
+            new Promise(resolve => {
+                answer = resolve;
+            }),
+    );
+    return (result: Awaited<ReturnType<typeof ClassroomApi.updateClass>>) => answer(result);
+}
+
+function removeFromPlan(ref: string) {
+    fireEvent.click(
+        screen.getByRole("button", { name: en("classroom.teacher.plan.remove", { level: levelName(ref) }) }),
+    );
+}
+
+function saveBar() {
+    return screen.queryByRole("region", { name: en("classroom.teacher.savebar.label") });
+}
+
 beforeEach(() => {
     mocks.updateClass.mockReset();
     mocks.getClass.mockReset();
@@ -99,7 +143,9 @@ describe("the level picker", () => {
         expect(expanded).toHaveLength(1);
         expect(expanded[0]).toHaveAccessibleName(new RegExp(stageName(INTRO[0]!)));
         expect(
-            library().getByRole("button", { name: en("classroom.teacher.library.toggle", { level: levelName(INTRO[0]!) }) }),
+            library().getByRole("button", {
+                name: en("classroom.teacher.library.toggle", { level: levelName(INTRO[0]!) }),
+            }),
         ).toBeInTheDocument();
     });
 
@@ -163,6 +209,26 @@ describe("the level picker", () => {
         );
     });
 
+    it("keeps focus on the library's toggle when it takes a level out, so pressing it again puts the level back", () => {
+        renderPicker(makeDetail({ levels: ["intro/1", "intro/2", "intro/3"] }));
+        expandStage("intro/2");
+        const toggle = library().getByRole("button", {
+            name: en("classroom.teacher.library.toggle", { level: levelName("intro/2") }),
+        });
+        expect(toggle).toHaveAttribute("aria-pressed", "true");
+
+        toggle.focus();
+        fireEvent.click(toggle);
+        expect(planRefs()).toEqual(["intro/1", "intro/3"]);
+        expect(toggle).toHaveAttribute("aria-pressed", "false");
+        expect(document.activeElement).toBe(toggle);
+
+        // The next Enter goes to whatever has focus: it must bring intro/2 back, not remove intro/3.
+        fireEvent.click(document.activeElement!);
+        expect(planRefs()).toEqual(["intro/1", "intro/3", "intro/2"]);
+        expect(document.activeElement).toBe(toggle);
+    });
+
     it("moves levels with the up and down keys, which stop at the ends", () => {
         renderPicker(makeDetail({ levels: ["intro/1", "intro/2", "intro/3"] }));
         const down = (ref: string) =>
@@ -181,6 +247,14 @@ describe("the level picker", () => {
         fireEvent.click(up("intro/2"));
         fireEvent.click(down("intro/1"));
         expect(planRefs()).toEqual(["intro/2", "intro/3", "intro/1"]);
+    });
+
+    it("tells screen readers each plan item's grip is a drag handle", () => {
+        renderPicker(makeDetail({ levels: ["intro/1", "intro/2"] }));
+        const handle = screen.getByRole("button", {
+            name: en("classroom.teacher.plan.handle", { level: levelName("intro/2"), position: 2, total: 2 }),
+        });
+        expect(handle).toHaveAttribute("aria-roledescription", en("classroom.teacher.plan.handleRole"));
     });
 
     it("renumbers the stations with the plan", () => {
@@ -228,6 +302,52 @@ describe("the level picker", () => {
             levels: ["intro/2", "intro/1", "files/1"],
         });
         expect(onDetailChange).toHaveBeenCalledWith(saved);
+    });
+
+    it("keeps edits made while a save is on its way, as unsaved changes against the saved plan", async () => {
+        const detail = makeDetail({ levels: ["intro/1", "intro/2", "intro/3"] });
+        const answer = holdSave();
+        const { onDetailChange } = renderLivePicker(detail);
+
+        removeFromPlan("intro/1");
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: en("classroom.teacher.savebar.save") }));
+        });
+        expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { levels: ["intro/2", "intro/3"] });
+
+        // Still saving: the teacher takes out another level.
+        removeFromPlan("intro/2");
+        expect(planRefs()).toEqual(["intro/3"]);
+
+        await act(async () => {
+            answer({ ok: true, class: { ...detail, levels: ["intro/2", "intro/3"] } });
+        });
+
+        expect(onDetailChange).toHaveBeenCalledTimes(1);
+        expect(planRefs()).toEqual(["intro/3"]);
+        const bar = within(saveBar()!);
+        expect(bar.getByText(en("classroom.teacher.savebar.removed", { count: 1 }))).toBeInTheDocument();
+        expect(bar.getByRole("button", { name: en("classroom.teacher.savebar.save") })).toBeEnabled();
+    });
+
+    it("closes the save bar when the save comes back and nothing changed in the meantime", async () => {
+        const detail = makeDetail({ levels: ["intro/1", "intro/2", "intro/3"] });
+        const answer = holdSave();
+        renderLivePicker(detail);
+
+        removeFromPlan("intro/1");
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: en("classroom.teacher.savebar.save") }));
+        });
+        // While the Worker answers, the bar stays and cannot be pressed twice.
+        expect(within(saveBar()!).getByRole("button", { name: en("classroom.teacher.savebar.save") })).toBeDisabled();
+
+        await act(async () => {
+            answer({ ok: true, class: { ...detail, levels: ["intro/2", "intro/3"] } });
+        });
+
+        expect(planRefs()).toEqual(["intro/2", "intro/3"]);
+        expect(saveBar()).toBeNull();
     });
 
     it("keeps the draft and shows the Worker's error when saving fails", async () => {
@@ -315,5 +435,25 @@ describe("the level picker", () => {
         expect(
             library().getByText(en("classroom.teacher.library.noMatch", { query: "zzzz-nothing" })),
         ).toBeInTheDocument();
+    });
+
+    it("hands focus back to the Add levels button when the library dialog closes", async () => {
+        // jsdom has no matchMedia, so the tab lays out as it does below `lg`: the library is a dialog.
+        renderPicker();
+        const addLevels = screen.getByRole("button", { name: en("classroom.teacher.plan.addLevels") });
+        addLevels.focus();
+        fireEvent.click(addLevels);
+
+        const dialog = within(screen.getByRole("dialog", { name: en("classroom.teacher.plan.addLevels") }));
+        fireEvent.click(
+            dialog.getByRole("button", {
+                name: en("classroom.teacher.library.toggle", { level: levelName(INTRO[0]!) }),
+            }),
+        );
+        fireEvent.click(dialog.getByRole("button", { name: en("classroom.teacher.library.done") }));
+
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(planRefs()).toEqual([INTRO[0]]);
+        await waitFor(() => expect(document.activeElement).toBe(addLevels));
     });
 });
