@@ -403,3 +403,35 @@ describe("LevelVisualizer while an operation waits", () => {
         expect(within(sheet).getByRole("button", { name: /git cherry-pick --skip/ })).toBeTruthy();
     });
 });
+
+describe("LevelVisualizer drawing another repository", () => {
+    it("draws the repository it is given, read-only and without a step to explain", () => {
+        // The game's own repository is empty; the one handed in (the exam's) has a commit.
+        const otherFs = new FileSystem();
+        const other = new GitRepository(otherFs);
+        const run = (command: string) =>
+            new CommandProcessor(otherFs, other, new ProgressManager()).processCommand(command);
+        run("git init");
+        run("touch a.txt");
+        run("git add a.txt");
+        run('git commit -m "exam work"');
+        game.graphStep = {
+            id: 1,
+            command: "git status",
+            before: takeSnapshot(game.gitRepository),
+            after: takeSnapshot(game.gitRepository),
+            failed: false,
+        };
+
+        render(<LevelVisualizer source={{ gitRepository: other, refreshKey: "task-1-0" }} />);
+
+        expect(screen.getByRole("button", { name: /^Commit C1/ })).toBeTruthy();
+        // The game's last command is none of this repository's business, and nothing can be run.
+        expect(screen.queryByText("git status")).toBeNull();
+        expect(screen.queryByRole("button", { name: en["graph.panel.toggle"]! })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: /^Commit C1/ }));
+        const sheet = screen.getByTestId("graph-actions");
+        expect(within(sheet).getAllByRole("button")).toHaveLength(1); // only "Close"
+        expect(game.handleCommand).not.toHaveBeenCalled();
+    });
+});
