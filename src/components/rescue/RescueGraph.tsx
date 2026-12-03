@@ -134,7 +134,7 @@ export interface PlacedRow {
     pills: PlacedPill[];
 }
 
-const ROW_GAP = 4;
+const ROW_GAP = 10;
 
 /**
  * Where every pill row of a snapshot goes. Each row is centred under its commit, but an attached

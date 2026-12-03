@@ -151,6 +151,7 @@ export const RESCUE_SITUATIONS: RescueSituation[] = [
             "git config",
             "auto-detect email",
         ],
+        practice: { stage: "Intro", level: 5 },
         related: ["not-a-git-repository", "stuck-in-editor"],
     },
     {
@@ -401,6 +402,7 @@ export const RESCUE_SITUATIONS: RescueSituation[] = [
             },
         ],
         terms: ["gitignore", "node_modules", "dist", "build", "ignore", "untrack", "rm --cached", "large file"],
+        practice: { stage: "Files", level: 5 },
         related: ["committed-a-secret", "staged-wrong-file"],
     },
 
@@ -1000,7 +1002,7 @@ export const RESCUE_SITUATIONS: RescueSituation[] = [
                 ],
             },
         ],
-        practice: { stage: "TeamWork", level: 2 },
+        practice: { stage: "TeamWork", level: 5 },
         terms: [
             "rejected",
             "fetch first",
@@ -1074,7 +1076,7 @@ export const RESCUE_SITUATIONS: RescueSituation[] = [
                 ],
             },
         ],
-        practice: { stage: "TeamWork", level: 2 },
+        practice: { stage: "TeamWork", level: 5 },
         terms: [
             "divergent branches",
             "reconcile",

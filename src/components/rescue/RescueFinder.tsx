@@ -24,7 +24,7 @@ import { Button } from "~/components/ui/button";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { translations } from "~/translations";
 import { rescueKeys } from "~/lib/rescue/keys";
-import { rescueHref } from "~/lib/rescue/links";
+import { rescueHref, textDirection } from "~/lib/rescue/links";
 import { buildIndex, search } from "~/lib/rescue/search";
 import { buildSearchDocs, HERO_EXAMPLES, RESCUE_SITUATIONS, situationsByCategory } from "~/lib/rescue/situations";
 import { RESCUE_CATEGORIES, type RescueCategory, type RescueSituation } from "~/lib/rescue/types";
@@ -195,7 +195,9 @@ export function RescueFinder() {
         const url = new URL(window.location.href);
         if (q) url.searchParams.set("q", q);
         else url.searchParams.delete("q");
-        if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+        // No state of our own: Next.js copies its own in and, unlike for its internal calls, also
+        // updates useSearchParams, so a later link to plain /rescue reads as a change.
+        if (url.href !== window.location.href) window.history.replaceState(null, "", url);
     };
 
     /** The address bar changed without typing: a shared link, a link to this page, Back. */
@@ -248,7 +250,9 @@ export function RescueFinder() {
             <Suspense fallback={null}>
                 <UrlWatcher onChange={followUrl} />
             </Suspense>
-            <div className="mx-auto w-full max-w-5xl px-4 pt-10 pb-16 [font-variant-ligatures:none] sm:px-6 sm:pt-16 sm:pb-24">
+            <div
+                dir={textDirection(language)}
+                className="mx-auto w-full max-w-5xl px-4 pt-10 pb-16 [font-variant-ligatures:none] sm:px-6 sm:pt-16 sm:pb-24">
                 <header className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8">
                     <DetachedHead size={104} className="hidden shrink-0 sm:block" />
                     <div className="min-w-0">

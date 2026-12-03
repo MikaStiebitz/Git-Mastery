@@ -8,7 +8,7 @@ import { Button } from "~/components/ui/button";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { plainCommand } from "~/lib/rescue/commands";
 import { rescueKeys } from "~/lib/rescue/keys";
-import { practiceHref, rescueHref, resolvePractice } from "~/lib/rescue/links";
+import { practiceHref, rescueHref, resolvePractice, textDirection } from "~/lib/rescue/links";
 import { getSituation } from "~/lib/rescue/situations";
 import type { RescueSituation, RescueVariant } from "~/lib/rescue/types";
 import { cn } from "~/lib/utils";
@@ -202,7 +202,7 @@ function Related({ slugs }: { slugs: string[] }) {
 }
 
 export function RescueDetail({ slug }: { slug: string }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const situation = getSituation(slug);
     const [active, setActive] = useState(0);
     const idBase = useId().replace(/:/g, "");
@@ -215,7 +215,9 @@ export function RescueDetail({ slug }: { slug: string }) {
 
     return (
         <PageLayout>
-            <article className="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 [font-variant-ligatures:none] sm:px-6 sm:pt-10 sm:pb-24">
+            <article
+                dir={textDirection(language)}
+                className="mx-auto w-full max-w-6xl px-4 pt-6 pb-16 [font-variant-ligatures:none] sm:px-6 sm:pt-10 sm:pb-24">
                 <Link
                     href={rescueHref()}
                     className="text-gm-ink-soft hover:text-gm-lime focus-visible:outline-gm-cyan -ms-2 inline-flex min-h-10 items-center gap-2 rounded-[0.7rem] px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2">
@@ -249,7 +251,9 @@ export function RescueDetail({ slug }: { slug: string }) {
                 <div className="mt-12 grid gap-10 lg:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-12">
                     <div className="flex min-w-0 flex-col gap-10">
                         <section aria-labelledby={`${idBase}-fix`} className="gm-panel p-5 sm:p-7">
-                            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                            {/* The tabs sit beside the heading when they fit and drop below it as one row
+                                when they do not (German and Persian labels run long). */}
+                            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
                                 <h2 id={`${idBase}-fix`} className="text-gm-ink text-xl font-bold sm:text-2xl">
                                     {t("rescue.fixTitle")}
                                 </h2>

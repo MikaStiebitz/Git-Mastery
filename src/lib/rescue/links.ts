@@ -6,6 +6,14 @@ type StageKey = keyof typeof allStages;
 
 export const RESCUE_BASE_PATH = "/rescue";
 
+/**
+ * Writing direction for these pages. The rest of the app does not switch to right-to-left yet,
+ * but this content is mostly running text, so Persian readers get it the right way round here.
+ */
+export function textDirection(language: string): "rtl" | undefined {
+    return language === "fa" ? "rtl" : undefined;
+}
+
 export function rescueHref(slug?: string): string {
     return slug ? `${RESCUE_BASE_PATH}/${slug}` : RESCUE_BASE_PATH;
 }

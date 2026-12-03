@@ -265,7 +265,7 @@ describe("RescueDetail", () => {
             expect.stringMatching(/^\/playground\/?$/),
         );
         cleanup();
-        render(<RescueDetail slug="author-identity-unknown" />);
+        render(<RescueDetail slug="stuck-in-editor" />);
         expect(screen.queryByText(en["rescue.practiceTitle"]!)).toBeNull();
         expect(screen.queryByText(en["rescue.playgroundTitle"]!)).toBeNull();
     });
