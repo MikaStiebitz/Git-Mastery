@@ -81,6 +81,29 @@ const graph = {
         "Opens the message box, then saves your very first commit. The branch {branch} starts there.",
     "graph.work.commit.hintDetached":
         "Opens the message box, then saves a new commit after HEAD. No branch moves along: HEAD is detached.",
+    "graph.work.commit.hintMerge":
+        "Opens the message box and finishes the merge: a merge commit with two parents lands on {branch}.",
+    "graph.work.addPatch.label": "Stage parts of a file",
+    "graph.work.addPatch.hint": "Opens the hunk picker: choose piece by piece which edits go into the next commit.",
+    "graph.work.mergetool.label": "Resolve the conflicts",
+    "graph.work.mergetool.hint":
+        "Opens the conflict editor on each file in conflict. Saving a file marks it as resolved and stages it.",
+    "graph.work.continueRebase.label": "Continue the rebase",
+    "graph.work.continueRebase.hint":
+        "Saves the resolved commit and replays the next one. Git stops again if another conflict comes up.",
+    "graph.work.continueCherryPick.label": "Finish the cherry-pick",
+    "graph.work.continueCherryPick.hint": "Saves the copied commit, with your resolution, on {branch}.",
+    "graph.work.continueRevert.label": "Finish the revert",
+    "graph.work.continueRevert.hint": "Saves the undoing commit, with your resolution, on {branch}.",
+    "graph.work.abortMerge.label": "Abort the merge",
+    "graph.work.abortMerge.hint":
+        "Stops the merge and puts the branch, the staging area and your files back as they were.",
+    "graph.work.abortRebase.label": "Abort the rebase",
+    "graph.work.abortRebase.hint": "Stops the rebase: the branch goes back to where it was before it started.",
+    "graph.work.abortCherryPick.label": "Abort the cherry-pick",
+    "graph.work.abortCherryPick.hint": "Stops copying the commit and puts everything back as it was.",
+    "graph.work.abortRevert.label": "Abort the revert",
+    "graph.work.abortRevert.hint": "Stops the revert and puts everything back as it was.",
     "graph.work.diff.label": "Show what changed",
     "graph.work.diff.hint": "Lists the edits that are not staged yet, line by line.",
     "graph.work.diffStaged.label": "Show what is staged",

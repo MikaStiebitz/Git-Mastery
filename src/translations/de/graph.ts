@@ -81,6 +81,29 @@ const graph = {
         "Öffnet das Nachrichtenfeld und speichert dann deinen allerersten Commit. Dort beginnt der Branch {branch}.",
     "graph.work.commit.hintDetached":
         "Öffnet das Nachrichtenfeld und speichert dann einen neuen Commit nach HEAD. Kein Branch rückt mit: HEAD ist losgelöst.",
+    "graph.work.commit.hintMerge":
+        "Öffnet das Nachrichtenfeld und schließt den Merge ab: Ein Merge-Commit mit zwei Eltern landet auf {branch}.",
+    "graph.work.addPatch.label": "Teile einer Datei stagen",
+    "graph.work.addPatch.hint":
+        "Öffnet die Hunk-Auswahl: Du wählst Stück für Stück, welche Änderungen in den nächsten Commit kommen.",
+    "graph.work.mergetool.label": "Konflikte lösen",
+    "graph.work.mergetool.hint":
+        "Öffnet den Konflikt-Editor für jede Datei mit Konflikt. Speicherst du eine Datei, gilt sie als gelöst und wird gestaged.",
+    "graph.work.continueRebase.label": "Rebase fortsetzen",
+    "graph.work.continueRebase.hint":
+        "Speichert den gelösten Commit und spielt den nächsten ab. Git hält wieder an, wenn noch ein Konflikt kommt.",
+    "graph.work.continueCherryPick.label": "Cherry-Pick abschließen",
+    "graph.work.continueCherryPick.hint": "Speichert den kopierten Commit mit deiner Lösung auf {branch}.",
+    "graph.work.continueRevert.label": "Revert abschließen",
+    "graph.work.continueRevert.hint": "Speichert den rückgängig machenden Commit mit deiner Lösung auf {branch}.",
+    "graph.work.abortMerge.label": "Merge abbrechen",
+    "graph.work.abortMerge.hint": "Stoppt den Merge und stellt Branch, Staging-Area und Dateien wieder her wie vorher.",
+    "graph.work.abortRebase.label": "Rebase abbrechen",
+    "graph.work.abortRebase.hint": "Stoppt den Rebase: Der Branch springt zurück, wo er vor dem Start war.",
+    "graph.work.abortCherryPick.label": "Cherry-Pick abbrechen",
+    "graph.work.abortCherryPick.hint": "Hört auf, den Commit zu kopieren, und stellt alles wieder her wie vorher.",
+    "graph.work.abortRevert.label": "Revert abbrechen",
+    "graph.work.abortRevert.hint": "Stoppt den Revert und stellt alles wieder her wie vorher.",
     "graph.work.diff.label": "Zeigen, was sich geändert hat",
     "graph.work.diff.hint": "Listet die noch nicht gestagten Änderungen Zeile für Zeile.",
     "graph.work.diffStaged.label": "Zeigen, was gestaged ist",

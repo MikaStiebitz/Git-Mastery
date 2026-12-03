@@ -125,7 +125,8 @@ describe("workspaceActions", () => {
         run('git commit -m "first"');
         fs.writeFile("/a.txt", "edited");
         const actions = workspaceActions({ snapshot: snap() });
-        expect(ids(actions)).toEqual(["add:a.txt", "diff", "discard:a.txt", "status"]);
+        expect(ids(actions)).toEqual(["add:a.txt", "add-patch", "diff", "discard:a.txt", "status"]);
+        expect(byId(actions, "add-patch").command).toBe("git add -p");
         expect(run(byId(actions, "diff").command).join("\n")).toContain("+edited");
 
         const discard = byId(actions, "discard:a.txt");
@@ -146,6 +147,7 @@ describe("workspaceActions", () => {
         expect(ids(workspaceActions({ snapshot: snap() }))).toEqual([
             "commit",
             "add:a.txt",
+            "add-patch",
             "diff",
             "diff-staged",
             "unstage:a.txt",
@@ -171,23 +173,60 @@ describe("workspaceActions", () => {
         expect(snap().work.staged).toEqual(["my notes.txt"]);
     });
 
-    it("does not offer to commit or stage over a conflict", () => {
+    /** main and topic both change a.txt; `git <command> topic` (or its commit) stops on a conflict. */
+    const conflictWith = (command: string) => {
         fs.writeFile("/a.txt", "base");
         run("git add a.txt");
         run('git commit -m "base"');
         run("git switch -c topic");
         fs.writeFile("/a.txt", "topic");
         run('git commit -am "topic"');
+        const topic = repo.getHeadCommitId()!;
         run("git switch main");
         fs.writeFile("/a.txt", "main");
         run('git commit -am "main"');
-        run("git merge topic");
+        run(command.replace("<topic>", topic.slice(0, 7)));
         expect(snap().work.conflicted).toEqual(["a.txt"]);
+    };
 
+    it("offers the conflict editor and a way out, but no commit, over a conflict", () => {
+        conflictWith("git merge topic");
+        const actions = workspaceActions({ snapshot: snap() });
+        expect(ids(actions)).toEqual(["mergetool", "abort", "status"]);
+        expect(byId(actions, "mergetool").command).toBe("git mergetool");
+        expect(run("git mergetool").join("\n")).toContain("__OPEN_MERGETOOL__");
+
+        const abort = byId(actions, "abort");
+        expect(abort).toMatchObject({ command: "git merge --abort", labelKey: "graph.work.abortMerge.label" });
+        run(abort.command);
+        expect(snap().operation).toBeNull();
+        expect(hasWork(snap())).toBe(false);
+    });
+
+    it("finishes a resolved merge with a merge commit", () => {
+        conflictWith("git merge topic");
+        fs.writeFile("/a.txt", "both");
+        run("git add a.txt");
+        const commit = byId(workspaceActions({ snapshot: snap() }), "commit");
+        expect(commit.hintKey).toBe("graph.work.commit.hintMerge");
+        run('git commit -m "merge"');
+        expect(snap().commits[repo.getHeadCommitId()!]?.isMerge).toBe(true);
+    });
+
+    it.each([
+        ["rebase", "git rebase topic", "continueRebase"],
+        ["cherry-pick", "git cherry-pick <topic>", "continueCherryPick"],
+    ])("carries a resolved %s on with --continue instead of a plain commit", (operation, command, kind) => {
+        conflictWith(command);
+        expect(byId(workspaceActions({ snapshot: snap() }), "abort").command).toBe(`git ${operation} --abort`);
+        fs.writeFile("/a.txt", "both");
+        run("git add a.txt");
         const actions = workspaceActions({ snapshot: snap() });
         expect(ids(actions)).not.toContain("commit");
-        expect(ids(actions)).not.toContain("add:a.txt");
-        expect(ids(actions)).toContain("status");
+        const next = byId(actions, "continue");
+        expect(next).toMatchObject({ command: `git ${operation} --continue`, labelKey: `graph.work.${kind}.label` });
+        run(next.command);
+        expect(snap().operation).toBeNull();
     });
 
     it("says that no branch moves when HEAD is detached", () => {
@@ -276,6 +315,11 @@ describe("translations", () => {
         fs.writeFile("/a.txt", "edit");
         run("git add b.txt");
         all.push(...workspaceActions({ snapshot: snap() }), ...inspectActions({ snapshot: snap() }));
+        // Every operation that can stop: its abort, and its way on.
+        for (const operation of ["merge", "rebase", "cherry-pick", "revert"] as const) {
+            const stopped = { ...snap(), operation, work: { ...snap().work, conflicted: [] } };
+            all.push(...workspaceActions({ snapshot: stopped }));
+        }
         for (const action of all) {
             kinds.add(action.labelKey);
             for (const table of [en, de] as Record<string, string>[]) {

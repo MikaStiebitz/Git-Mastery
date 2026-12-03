@@ -8,7 +8,7 @@ import { didCommandFail } from "~/models/commandOutcome";
 import { splitChainedCommands, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
 import { findCardForCommand, getLevelHand } from "~/lib/visualCards";
 import { translations } from "~/translations";
-import { snapshotSignature, takeSnapshot } from "~/lib/graph/snapshot";
+import { EMPTY_SNAPSHOT, snapshotSignature, takeSnapshot } from "~/lib/graph/snapshot";
 import {
     branchActions,
     commitActions,
@@ -595,6 +595,148 @@ describe("commitOntoHead", () => {
     });
 });
 
+/**
+ *   a ─ b ─ m          main (m merges side)
+ *    ╲     ╱
+ *      c               side;  base on a
+ */
+const SIDE_MERGE: CommitSpec[] = [
+    ["a", []],
+    ["b", ["a"]],
+    ["c", ["a"]],
+    ["m", ["b", "c"]],
+];
+
+describe("rebasing a branch with a merge on top", () => {
+    // Git only answers "Current branch is up to date" when the branch sits on the upstream with
+    // linear history (is_linear_history in builtin/rebase.c). With a merge on top it replays the
+    // commits and drops the merge, even though the upstream is in the branch's history. (Checked
+    // against Git 2.43. The engine still answers "up to date" when the oldest replayed commit
+    // already sits on the upstream, as onto `base` here, which is why this is a hand-built test.)
+    const s = snap(SIDE_MERGE, { branches: { main: "m", side: "c", base: "a" }, head: onBranch("main", "m") });
+
+    it("replays instead of promising that nothing happens", () => {
+        for (const target of ["side", "base"]) {
+            expect(gesture({ type: "branchOntoBranch", source: "main", target }, ctxOf(s))[0]).toMatchObject({
+                command: `git rebase ${target}`,
+                hintKey: "graph.action.rebase.hint",
+            });
+            expect(
+                gesture(
+                    { type: "branchOntoBranch", source: "main", target },
+                    ctxOf({ ...s, head: detachedAt("b") }),
+                )[0],
+            ).toMatchObject({ command: `git rebase ${target} main`, hintKey: "graph.action.rebase-onto.hint" });
+        }
+        expect(branchMenu("side", ctxOf(s)).find(a => a.id === "rebase")).toMatchObject({
+            hintKey: "graph.action.rebase.hint",
+        });
+    });
+
+    it("still says up to date for linear history on top, and merging stays up to date", () => {
+        const linear = { ...s, branches: { main: "b", base: "a", side: "c" }, head: onBranch("main", "b") };
+        expect(gesture({ type: "branchOntoBranch", source: "main", target: "base" }, ctxOf(linear))[0]).toMatchObject({
+            hintKey: "graph.action.rebase.hintUpToDate",
+        });
+        expect(gesture({ type: "branchOntoBranch", source: "side", target: "main" }, ctxOf(s))[0]).toMatchObject({
+            command: "git merge side",
+            hintKey: "graph.action.merge.hintUpToDate",
+        });
+    });
+
+    it("moves to the upstream when the only commit of its own is a merge, which a rebase drops", () => {
+        // main is a merge of b and a, both already in up's history.
+        const t = snap(
+            [
+                ["a", []],
+                ["b", ["a"]],
+                ["u", ["b"]],
+                ["m", ["b", "a"]],
+            ],
+            { branches: { main: "m", up: "u" }, head: onBranch("main", "m") },
+        );
+        expect(gesture({ type: "branchOntoBranch", source: "main", target: "up" }, ctxOf(t))[0]).toMatchObject({
+            command: "git rebase up",
+            hintKey: "graph.action.rebase.hintFastForward",
+        });
+    });
+});
+
+/**
+ *   a ─ b ─ c ─ o       main (o merges b, x and y: three parents)
+ *    ╲ ╲   ╱ ╱
+ *     ╲  x  ╱           left
+ *       y               right
+ */
+const OCTOPUS: CommitSpec[] = [
+    ["a", []],
+    ["b", ["a"]],
+    ["x", ["a"]],
+    ["y", ["a"]],
+    ["o", ["b", "x", "y"]],
+];
+
+describe("an octopus merge with three parents", () => {
+    const s = snap(OCTOPUS, { branches: { main: "o", left: "x", right: "y" }, head: onBranch("main", "o") });
+
+    it("counts every parent as history, the third one too", () => {
+        expect(isAncestorIn(s, "y", "o")).toBe(true);
+        expect(isAncestorIn(s, "a", "o")).toBe(true);
+        expect(isAncestorIn(s, "o", "y")).toBe(false);
+        expect(gesture({ type: "commitOntoHead", commit: "y" }, ctxOf(s))).toEqual([]);
+        expect(gesture({ type: "branchOntoBranch", source: "right", target: "main" }, ctxOf(s))[0]).toMatchObject({
+            hintKey: "graph.action.merge.hintUpToDate",
+        });
+        // right is merged into HEAD through the third parent, so -d deletes it.
+        expect(branchMenu("right", ctxOf(s)).at(-1)).toMatchObject({ command: "git branch -d right", danger: false });
+    });
+
+    it("reverts a commit that came in through the third parent, but never the merge itself", () => {
+        expect(ids(commitMenu("y", ctxOf(s)))).toContain("revert");
+        expect(ids(commitMenu("o", ctxOf(s)))).not.toContain("revert");
+        const onLeft = { ...s, head: onBranch("left", "x") };
+        expect(ids(commitMenu("o", ctxOf(onLeft)))).not.toContain("cherry-pick");
+        expect(gesture({ type: "commitOntoHead", commit: "o" }, ctxOf(onLeft))).toEqual([]);
+    });
+
+    it("resets back into the second or third parent's line, and fast-forwards a parent to the merge", () => {
+        expect(ids(gesture({ type: "moveBranch", branch: "main", to: "y" }, ctxOf(s)))).toEqual([
+            "reset-soft",
+            "reset",
+            "reset-hard",
+        ]);
+        const onRight = { ...s, head: onBranch("right", "y") };
+        expect(commands(gesture({ type: "moveBranch", branch: "right", to: "o" }, ctxOf(onRight)))).toEqual([
+            `git merge --ff-only ${sha("o")}`,
+            `git reset --hard ${sha("o")}`,
+        ]);
+    });
+});
+
+describe("names and ids the snapshot does not have", () => {
+    it("means nothing, also for names that Object.prototype has", () => {
+        for (const name of ["nope", "constructor", "toString", "__proto__", "hasOwnProperty"]) {
+            const ctx = ctxOf(base());
+            expect(gesture({ type: "moveHead", to: { kind: "branch", name } }, ctx), name).toEqual([]);
+            expect(gesture({ type: "moveHead", to: { kind: "commit", id: name } }, ctx), name).toEqual([]);
+            expect(gesture({ type: "moveBranch", branch: name, to: "a" }, ctx), name).toEqual([]);
+            expect(gesture({ type: "moveBranch", branch: "feature", to: name }, ctx), name).toEqual([]);
+            expect(gesture({ type: "branchOntoBranch", source: name, target: "main" }, ctx), name).toEqual([]);
+            expect(gesture({ type: "branchOntoBranch", source: "feature", target: name }, ctx), name).toEqual([]);
+            expect(gesture({ type: "commitOntoHead", commit: name }, ctx), name).toEqual([]);
+            expect(commitMenu(name, ctx), name).toEqual([]);
+            expect(branchMenu(name, ctx), name).toEqual([]);
+        }
+    });
+
+    it("offers nothing before git init", () => {
+        const ctx = ctxOf(EMPTY_SNAPSHOT);
+        expect(headMenu(ctx)).toEqual([]);
+        expect(branchMenu("main", ctx)).toEqual([]);
+        expect(gesture({ type: "moveHead", to: { kind: "branch", name: "main" } }, ctx)).toEqual([]);
+    });
+});
+
 // ── Menus ────────────────────────────────────────────────────────────────────────────────────
 
 describe("commitActions", () => {
@@ -954,6 +1096,8 @@ interface Scenario {
     name: string;
     build: () => Session;
     levelCards?: string[];
+    /** Fewer distinct commands than usual exist in a tiny repository. */
+    minRuns?: number;
 }
 
 /** C1 ─ C2 ─ C5 main (tag v1 on C1), C2 ─ C3 ─ C4 feature, HEAD on main. */
@@ -1015,6 +1159,101 @@ function mergedAndPicked(): Session {
     return s;
 }
 
+/** main C1 ─ M5 merging one (C2) and two (C3) in one commit with three parents; three C1 ─ C4. */
+function octopus(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.run("git branch one", "git branch two", "git branch three");
+    for (const [branch, label] of [
+        ["one", "C2"],
+        ["two", "C3"],
+        ["three", "C4"],
+    ] as const) {
+        s.run(`git switch ${branch}`);
+        s.commit(`${branch}.txt`, label);
+    }
+    s.run("git switch main", "git merge one two");
+    return s;
+}
+
+/** main C1 ─ C3 ─ M4 merging side (C1 ─ C2): rebasing main onto side replays C3 and drops M4. */
+function sideMerge(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.run("git switch -c side");
+    s.commit("s.txt", "C2");
+    s.run("git switch main");
+    s.commit("m.txt", "C3");
+    s.run("git merge side");
+    return s;
+}
+
+/**
+ * Slashes in branch names: feature/login C1 ─ C2 (pushed with -u), fix/old on C1, fix/bug-1 on
+ * main's C4 (checked out). C3 is kept only by the tag `keep`.
+ */
+function slashes(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.run("git remote add origin https://github.com/octocat/Hello-World.git", "git branch fix/old");
+    s.run("git switch -c feature/login");
+    s.commit("l.txt", "C2");
+    s.run("git push -u origin feature/login", "git switch -c tmp main");
+    s.commit("t.txt", "C3");
+    s.run("git tag keep", "git switch main", "git branch -D tmp");
+    s.commit("m.txt", "C4");
+    s.run("git switch -c fix/bug-1");
+    return s;
+}
+
+/** main was pushed at C2 and reset to C1, so only origin/main has C2; side C1 ─ C3. */
+function remoteAhead(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.commit("b.txt", "C2");
+    s.run("git remote add origin https://github.com/octocat/Hello-World.git", "git push -u origin main");
+    s.run("git reset --hard HEAD~1", "git switch -c side");
+    s.commit("s.txt", "C3");
+    s.run("git switch main");
+    return s;
+}
+
+/** Two histories without a common commit: main C1 ─ C2, and pages C3 (an orphan branch). */
+function unrelated(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.commit("b.txt", "C2");
+    s.run("git switch --orphan pages");
+    s.commit("p.txt", "C3");
+    s.run("git switch main");
+    return s;
+}
+
+/** HEAD detached on C4, on top of C3 that only the tag v1 keeps; main on C2. */
+function detachedOnTag(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.commit("b.txt", "C2");
+    s.run("git switch --detach HEAD");
+    s.commit("c.txt", "C3");
+    s.run("git tag v1");
+    s.commit("d.txt", "C4");
+    return s;
+}
+
+/** Branch names the terminal would split or expand unless quoted. */
+function oddNames(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.run(`git switch -c "it's"`);
+    s.commit("b.txt", "C2");
+    s.run("git switch -c 'a;b' main");
+    s.commit("c.txt", "C3");
+    s.run("git branch 'x&&y' main", `git branch '#1' "it's"`, "git branch 'ü/$HOME' main", "git switch main");
+    s.commit("d.txt", "C4");
+    return s;
+}
+
 const SCENARIOS: Scenario[] = [
     { name: "two lines, on main", build: diverged },
     {
@@ -1059,6 +1298,40 @@ const SCENARIOS: Scenario[] = [
             return s;
         },
         levelCards: ["branch-create", "checkout", "merge", "tag"],
+    },
+    { name: "an octopus merge with three parents", build: octopus },
+    {
+        name: "an octopus merge, from one of its parents",
+        build: () => {
+            const s = octopus();
+            s.run("git switch one");
+            return s;
+        },
+    },
+    { name: "a merge on top of the branch it merged", build: sideMerge },
+    { name: "slashes in branch names, a commit only a tag keeps", build: slashes },
+    { name: "a commit only a remote-tracking branch has", build: remoteAhead },
+    { name: "unrelated histories", build: unrelated },
+    {
+        name: "a lone root commit with two branches",
+        build: () => {
+            const s = new Session();
+            s.commit("a.txt", "C1");
+            s.run("git branch other");
+            return s;
+        },
+        minRuns: 5,
+    },
+    { name: "a detached HEAD on top of a commit only a tag keeps", build: detachedOnTag },
+    { name: "the same, in a level that teaches checkout", build: detachedOnTag, levelCards: ["checkout"] },
+    { name: "branch names that need quoting", build: oddNames },
+    {
+        name: "branch names that need quoting, one checked out",
+        build: () => {
+            const s = oddNames();
+            s.run(`git switch "it's"`);
+            return s;
+        },
     },
 ];
 
@@ -1326,7 +1599,7 @@ describe("every action runs on the real engine and does what it says", () => {
                         ran++;
                     });
                 }
-                expect(ran).toBeGreaterThan(10);
+                expect(ran).toBeGreaterThan(scenario.minRuns ?? 10);
             },
             60_000,
         );
@@ -1362,6 +1635,18 @@ describe("every action runs on the real engine and does what it says", () => {
         );
         // Every special case too: each hint variant was run and checked at least once.
         expect(Object.keys(en).filter(key => !ranTexts.has(key))).toEqual([]);
+    });
+
+    it("offers nothing in a repository without commits", () => {
+        const snapshot = new Session().snapshot();
+        expect(snapshot.head).toEqual({ kind: "branch", name: "main", id: null });
+        for (const source of allSources(snapshot)) {
+            expect(source.actions(snapshot, { snapshot }), source.name).toEqual([]);
+        }
+        const ctx = { snapshot };
+        expect(branchMenu("main", ctx)).toEqual([]);
+        expect(gesture({ type: "moveHead", to: { kind: "branch", name: "main" } }, ctx)).toEqual([]);
+        expect(gesture({ type: "branchOntoBranch", source: "main", target: "main" }, ctx)).toEqual([]);
     });
 });
 
@@ -1424,10 +1709,10 @@ describe("real levels can be finished with the first action a gesture offers", (
         expect(level.play(actions[0]!.command).completed).toBe(true);
     });
 
-    it("branches/5: a new branch from the checked-out one", () => {
+    it("branches/5 teaches checkout -b: a new branch from the checked-out one", () => {
         const level = new LevelRun("branches", 5);
         const [create] = branchMenu("main", level.ctx());
-        expect(create).toMatchObject({ id: "switch-create", needs: "branchName" });
+        expect(create).toMatchObject({ id: "checkout-create", command: "git checkout -b {name}", needs: "branchName" });
         expect(level.play(fillName(create!, "login-page")).completed).toBe(true);
     });
 

@@ -941,6 +941,22 @@ describe("explainStep on the real engine", () => {
             expect(s.chips(e)).toEqual(["created c.txt", "worktree a.txt"]);
         });
 
+        it("a file that only becomes untracked is not called new", () => {
+            const removed = twoCommits();
+            expect(removed.chips(removed.step("git rm --cached a.txt"))).not.toContain("created a.txt");
+
+            const unstaged = twoCommits();
+            unstaged.write("/b.txt", "b\n");
+            unstaged.run("git add b.txt");
+            const back = unstaged.step("git restore --staged b.txt");
+            expect(back.key).toBe("graph.explain.unstage.one");
+            expect(unstaged.chips(back)).not.toContain("created b.txt");
+
+            const reset = twoCommits();
+            reset.commit("/b.txt", "b\n", "third");
+            expect(reset.chips(reset.step("git reset HEAD~1"))).not.toContain("created b.txt");
+        });
+
         it("rm of an untracked file is a working tree change, not a discard", () => {
             const s = twoCommits();
             s.write("/b.txt", "b\n");
@@ -1979,6 +1995,22 @@ describe("explainStep: edge cases that once told the wrong story", () => {
             expect(s.chips(e)).toEqual(["branch feature ->C3 created"]);
         });
 
+        it("an open conflict is not news again when a fetch brings commits", () => {
+            const s = withRemote();
+            s.write("/a.txt", "stashed\n");
+            s.run("git stash");
+            s.commit("/a.txt", "committed\n", "conflicting");
+            s.cp.processCommand("git stash pop");
+            s.repo.setRemoteCommits("main", [{ id: "x", message: "teammate", files: { "/t.txt": "t\n" } }]);
+            // The merge refuses to run with unmerged files; only the fetch happened.
+            const e = s.step("git fetch && git merge origin/main", () => {
+                s.cp.processCommand("git fetch");
+                s.cp.processCommand("git merge origin/main");
+            });
+            expect(e.kind).toBe("fetch");
+            expect(s.chips(e)).not.toContain("conflict a.txt");
+        });
+
         it("git stash in the middle of a merge puts the merged changes aside", () => {
             const s = diverged();
             s.run("git merge --no-commit feature");
@@ -2010,6 +2042,15 @@ describe("explainStep: edge cases that once told the wrong story", () => {
             expect(s.chips(e)[0]).toBe("staged a.txt");
         });
 
+        it("git rm --cached of a file with a staged edit turns that edit into a staged removal", () => {
+            const s = twoCommits();
+            s.write("/a.txt", "edited\n");
+            s.run("git add a.txt");
+            const e = s.step("git rm --cached a.txt");
+            expect(e.key).toBe("graph.explain.stage.removed.one");
+            expect(s.chips(e)[0]).toBe("staged a.txt");
+        });
+
         it("git rm of several files", () => {
             const s = twoCommits();
             s.commit("/b.txt", "b\n", "b");
@@ -2022,6 +2063,23 @@ describe("explainStep: edge cases that once told the wrong story", () => {
             const s = twoCommits();
             const e = s.step("git mv a.txt b.txt");
             expect(e.key).toBe("graph.explain.stage.other");
+        });
+
+        it("git add after git rm --cached tracks the file again: nothing is thrown away", () => {
+            const s = twoCommits();
+            s.run("git rm --cached a.txt");
+            const e = s.step("git add a.txt");
+            expect(e.kind).toBe("unstage");
+            expect(e.tone).toBe("info");
+        });
+
+        it("rm of the untracked copy after git rm --cached stages nothing", () => {
+            const s = twoCommits();
+            s.run("git rm --cached a.txt");
+            const e = s.step("rm a.txt");
+            expect(e.kind).toBe("worktree");
+            expect(e.key).toBe("graph.explain.worktree.one");
+            expect(s.chips(e)).toEqual(["worktree a.txt"]);
         });
 
         it("staging a file again after another edit lists it as staged", () => {
@@ -2138,6 +2196,112 @@ describe("explainStep: edge cases that once told the wrong story", () => {
             expect(e.kind).toBe("failed");
             expect(s.params(e)).toEqual({ command: "gti" });
         });
+    });
+
+    it("random command sequences on the real engine always give a sentence", () => {
+        // xorshift32: the same sequences on every run, so a failure can be replayed.
+        const random = (() => {
+            let x = 2463534242;
+            return (): number => {
+                x ^= x << 13;
+                x >>>= 0;
+                x ^= x >>> 17;
+                x ^= x << 5;
+                x >>>= 0;
+                return x / 0x100000000;
+            };
+        })();
+        const commands = [
+            "git status",
+            "git add .",
+            'git commit -m "work"',
+            "git commit --amend --no-edit",
+            'git commit -am "all"',
+            "git branch feature",
+            "git branch -D feature",
+            "git branch -m feature topic/x",
+            "git branch -f feature HEAD~1",
+            "git switch feature",
+            "git switch main",
+            "git switch -c feature",
+            "git switch -",
+            "git switch -C feature HEAD~1",
+            "git checkout HEAD~1",
+            "git checkout --detach",
+            "git merge feature",
+            "git merge --no-ff feature -m merged",
+            "git merge --squash feature",
+            "git merge --abort",
+            "git rebase main",
+            "git rebase --continue",
+            "git rebase --abort",
+            "git rebase --skip",
+            "git rebase -i HEAD~2",
+            "git cherry-pick feature",
+            "git cherry-pick -n feature",
+            "git cherry-pick --abort",
+            "git cherry-pick --skip",
+            "git revert HEAD --no-edit",
+            "git revert -n HEAD",
+            "git revert --abort",
+            "git reset --hard HEAD~1",
+            "git reset --soft HEAD~1",
+            "git reset HEAD~1",
+            "git reset --hard",
+            "git restore a.txt",
+            "git restore --staged a.txt",
+            "git rm b.txt",
+            "git rm --cached a.txt",
+            "git stash",
+            "git stash pop",
+            "git stash apply",
+            "git stash drop",
+            "git tag v1",
+            "git tag -d v1",
+            "git push",
+            "git push -u origin feature",
+            "git push --force",
+            "git push origin --delete feature",
+            "git fetch",
+            "git pull",
+            "git pull --rebase",
+            "git bisect start",
+            "git bisect bad",
+            "git bisect good HEAD~2",
+            "git bisect reset",
+            "git add a.txt && git commit -m chained",
+            "git fetch && git merge origin/main",
+            "ls",
+            "mkdir dir",
+            "rm a.txt",
+            "touch c.txt",
+        ];
+        let steps = 0;
+        for (let run = 0; run < 40; run++) {
+            const s = withRemote();
+            for (let i = 0; i < 40; i++) {
+                const roll = random();
+                if (roll < 0.15) {
+                    const file = ["/a.txt", "/b.txt", "/c.txt"][Math.floor(random() * 3)]!;
+                    const content = `${Math.floor(random() * 1000)}\n`;
+                    s.step(`nano ${file.slice(1)}`, () => s.write(file, content));
+                } else {
+                    if (roll < 0.2) {
+                        s.repo.setRemoteCommits("main", [
+                            { id: `r${run}-${i}`, message: `remote ${i}`, files: { "/r.txt": `${i}\n` } },
+                        ]);
+                    }
+                    const command = commands[Math.floor(random() * commands.length)]!;
+                    const parts = command.split(" && ");
+                    // Chained lines run one command at a time, the way the terminal runs them.
+                    if (parts.length > 1) s.step(command, () => parts.forEach(part => s.cp.processCommand(part)));
+                    else s.step(command);
+                }
+                steps++;
+            }
+        }
+        // Every explanation went into `produced`: the translation checks below cover all of them.
+        expect(steps).toBe(1600);
     });
 
     describe("operations on top of a running bisect", () => {

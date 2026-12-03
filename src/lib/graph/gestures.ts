@@ -321,13 +321,29 @@ function mergeRelation(
 }
 
 /**
+ * Whether the first-parent line from `tip` down to `base` has no merge commit. Git only answers
+ * "is up to date" when the branch sits on the upstream with linear history (is_linear_history in
+ * builtin/rebase.c); with a merge on top it replays the commits and drops the merge.
+ */
+function linearOnTop(snapshot: RepoSnapshot, base: string, tip: string): boolean {
+    let id: string | undefined = tip;
+    while (id !== undefined && id !== base) {
+        const parents: string[] = snapshot.commits[id]?.parents ?? [];
+        if (parents.length > 1) return false;
+        id = parents[0];
+    }
+    return true;
+}
+
+/**
  * What `git rebase <upstream>` does to a branch at `tip`: nothing when the upstream is already in
- * its history ("Current branch is up to date"); a plain move to the upstream when the branch has
- * no commit to replay, either none of its own or only ones whose patch the upstream already has
- * (Git skips those as "previously applied"); otherwise a replay of its commits as copies.
+ * its history and nothing but plain commits sit on top of it ("Current branch is up to date"); a
+ * plain move to the upstream when the branch has no commit to replay, either none of its own or
+ * only ones whose patch the upstream already has (Git skips those as "previously applied");
+ * otherwise a replay of its commits as copies.
  */
 function rebaseVariant(snapshot: RepoSnapshot, tip: string, upstream: string): HintVariant | undefined {
-    if (isAncestorIn(snapshot, upstream, tip)) return "UpToDate";
+    if (isAncestorIn(snapshot, upstream, tip) && linearOnTop(snapshot, upstream, tip)) return "UpToDate";
     const ours = ancestry(snapshot, tip);
     const theirs = ancestry(snapshot, upstream);
     const onlyIn = (side: ReadonlySet<string>, other: ReadonlySet<string>): CommitInfo[] =>
@@ -381,6 +397,15 @@ function safeToDelete(snapshot: RepoSnapshot, branch: string): boolean {
 /** The commit's graph label, `C{seq}`, which never changes while the commit exists. */
 const label = (commit: CommitInfo): string => `C${commit.seq}`;
 
+/**
+ * A branch's tip, or a commit, by a name or id the UI hands in. Only the record's own entries
+ * count: an unknown name like `constructor` must not find a member of Object.prototype.
+ */
+const tipOf = (snapshot: RepoSnapshot, branch: string): string | undefined =>
+    Object.hasOwn(snapshot.branches, branch) ? snapshot.branches[branch] : undefined;
+const commitOf = (snapshot: RepoSnapshot, id: string): CommitInfo | undefined =>
+    Object.hasOwn(snapshot.commits, id) ? snapshot.commits[id] : undefined;
+
 /** The checked-out branch, or null when HEAD is detached. */
 const currentBranch = (snapshot: RepoSnapshot): string | null =>
     snapshot.head.kind === "branch" ? snapshot.head.name : null;
@@ -433,7 +458,7 @@ export function gestureActions(gesture: GraphGesture, ctx: ActionContext): Graph
 
 function moveHeadToBranch(branch: string, ctx: ActionContext): GraphAction[] {
     const { snapshot } = ctx;
-    if (!(branch in snapshot.branches) || currentBranch(snapshot) === branch) return [];
+    if (tipOf(snapshot, branch) === undefined || currentBranch(snapshot) === branch) return [];
     return finish([switchDraftLosing(ctx, branch)], ctx);
 }
 
@@ -444,7 +469,7 @@ function moveHeadToBranch(branch: string, ctx: ActionContext): GraphAction[] {
  */
 function moveHeadToCommit(id: string, ctx: ActionContext): GraphAction[] {
     const { snapshot } = ctx;
-    const commit = snapshot.commits[id];
+    const commit = commitOf(snapshot, id);
     if (!commit) return [];
     const drafts = switchesAt(ctx, id, MAX_COMMIT_SWITCHES);
     if (snapshot.head.id !== id) drafts.push(detachDraft(ctx, commit));
@@ -457,8 +482,8 @@ function moveHeadToCommit(id: string, ctx: ActionContext): GraphAction[] {
  */
 function moveBranch(branch: string, id: string, ctx: ActionContext): GraphAction[] {
     const { snapshot } = ctx;
-    const tip = snapshot.branches[branch];
-    const commit = snapshot.commits[id];
+    const tip = tipOf(snapshot, branch);
+    const commit = commitOf(snapshot, id);
     if (!tip || !commit || tip === id) return [];
 
     if (currentBranch(snapshot) !== branch) {
@@ -509,8 +534,8 @@ function moveCheckedOutDrafts(snapshot: RepoSnapshot, branch: string, tip: strin
  */
 function branchOntoBranch(source: string, target: string, ctx: ActionContext): GraphAction[] {
     const { snapshot } = ctx;
-    const sourceTip = snapshot.branches[source];
-    const targetTip = snapshot.branches[target];
+    const sourceTip = tipOf(snapshot, source);
+    const targetTip = tipOf(snapshot, target);
     if (source === target || !sourceTip || !targetTip) return [];
     const current = currentBranch(snapshot);
 
@@ -556,7 +581,7 @@ function rebaseOntoDraft(snapshot: RepoSnapshot, source: string, target: string)
 
 /** `git merge <source>` on the checked-out `current`, unless the histories are unrelated (Git refuses). */
 function mergeDrafts(snapshot: RepoSnapshot, source: string, current: string): Draft[] {
-    const relation = mergeRelation(snapshot, snapshot.branches[current] ?? null, snapshot.branches[source]!);
+    const relation = mergeRelation(snapshot, tipOf(snapshot, current) ?? null, snapshot.branches[source]!);
     if (relation === "unrelated") return [];
     return [
         {
@@ -586,7 +611,7 @@ function rebaseDraft(
 
 /** A commit onto HEAD: copy its change here, if that makes a new commit. */
 function commitOntoHead(id: string, ctx: ActionContext): GraphAction[] {
-    const commit = ctx.snapshot.commits[id];
+    const commit = commitOf(ctx.snapshot, id);
     if (!commit || !canCherryPick(ctx.snapshot, commit)) return [];
     return finish([cherryPickDraft(ctx.snapshot, commit)], ctx);
 }
@@ -604,7 +629,7 @@ function cherryPickDraft(snapshot: RepoSnapshot, commit: CommitInfo): Draft {
 /** What a tapped commit offers: moving there, building on it, undoing it, naming it, reading it. */
 export function commitActions(commitId: string, ctx: ActionContext): GraphAction[] {
     const { snapshot } = ctx;
-    const commit = snapshot.commits[commitId];
+    const commit = commitOf(snapshot, commitId);
     if (!commit) return [];
     const headId = snapshot.head.id;
     const current = currentBranch(snapshot);
@@ -665,7 +690,7 @@ export function commitActions(commitId: string, ctx: ActionContext): GraphAction
  */
 export function branchActions(branch: string, ctx: ActionContext): GraphAction[] {
     const { snapshot } = ctx;
-    const tip = snapshot.branches[branch];
+    const tip = tipOf(snapshot, branch);
     const tipCommit = tip ? snapshot.commits[tip] : undefined;
     if (!tip || !tipCommit) return [];
     const current = currentBranch(snapshot);

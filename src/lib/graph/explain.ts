@@ -358,8 +358,7 @@ function conflictStory(ctx: Context): Story | null {
     // went on to its next commit (`--continue`, `--skip`). Creating a branch while a conflict from
     // `git stash pop` is still open is a branch story.
     const fresh = paths.some(path => !before.work.conflicted.includes(path));
-    const appliedAgain =
-        diff.operation !== null || diff.added.length > 0 || diff.head?.moved === true || anyFlag(ctx, "continue", "skip");
+    const appliedAgain = diff.operation !== null || diff.head?.moved === true || anyFlag(ctx, "continue", "skip");
     if (!fresh && !appliedAgain) return null;
 
     const count = paths.length;
@@ -384,7 +383,7 @@ function emptyStopStory(ctx: Context): Story | null {
     const operation = after.operation;
     if (operation !== "cherry-pick" && operation !== "revert") return null;
     if (after.work.staged.length > 0 || after.work.conflicted.length > 0) return null;
-    if (!ran(ctx, operation) && diff.operation === null) return null;
+    if (!ran(ctx, operation) && diff.operation?.before !== null) return null;
     return story(operation === "revert" ? "revert" : "cherryPick", `${OPERATION_KEYS[operation]}.empty`, "info", {
         branch: headToken(ctx),
         first: codeToken(`git ${operation} --skip`),
@@ -984,20 +983,55 @@ function operationStory(ctx: Context): Story | null {
  */
 function resolvedConflicts(ctx: Context): { staged: string[]; discarded: string[] } {
     const { before, after, diff } = ctx;
-    if (diff.operation !== null) return { staged: [], discarded: [] };
+    if (diff.operation !== null || onlyOtherPrograms(ctx)) return { staged: [], discarded: [] };
     const conflictedNow = new Set(after.work.conflicted);
     const dirtyNow = new Set([...after.work.modified, ...after.work.untracked]);
     const resolved = before.work.conflicted.filter(path => !conflictedNow.has(path) && !dirtyNow.has(path));
-    const discarding = ["reset", "restore", "checkout"].some(sub => ran(ctx, sub));
-    return discarding ? { staged: [], discarded: resolved } : { staged: resolved, discarded: [] };
+    return overwritesFiles(ctx) ? { staged: [], discarded: resolved } : { staged: resolved, discarded: [] };
 }
 
-/** Paths staged in this step: newly staged, staged again after another edit, or resolved. */
+/** The line ran commands, and none of them was Git: the staging area cannot have changed. */
+const onlyOtherPrograms = (ctx: Context): boolean =>
+    ctx.cmd.commands.length > 0 && ctx.cmd.commands.every(command => command.program !== "git");
+
+/** Commands that write a committed or staged version over the file in the working tree. */
+const overwritesFiles = (ctx: Context): boolean => ["reset", "restore", "checkout"].some(sub => ran(ctx, sub));
+
+/**
+ * Paths staged in this step: newly staged, staged again after another edit, resolved, or whose
+ * staged change became a removal (`git rm --cached` of a path that already had a staged edit).
+ */
 function stagedInStep(ctx: Context): string[] {
-    const stagedNow = new Set(ctx.after.work.staged);
+    const { before, after, diff } = ctx;
+    // Only Git changes the staging area: `rm` of the untracked copy of a path whose removal is
+    // staged cleans the working tree, but stages nothing.
+    if (onlyOtherPrograms(ctx)) return diff.work.staged;
+    const stagedNow = new Set(after.work.staged);
     // A path already staged once and now staged again moves from the "changed" column into the index.
-    const restaged = ctx.diff.work.cleaned.filter(path => stagedNow.has(path));
-    return [...new Set([...ctx.diff.work.staged, ...restaged, ...resolvedConflicts(ctx).staged])].sort();
+    const restaged = diff.work.cleaned.filter(path => stagedNow.has(path));
+    // Staged and untracked at once is a staged removal whose file is still on disk.
+    const removalBefore = new Set(before.work.staged.filter(path => before.work.untracked.includes(path)));
+    const removals = after.work.staged.filter(path => after.work.untracked.includes(path) && !removalBefore.has(path));
+    return [...new Set([...diff.work.staged, ...restaged, ...removals, ...resolvedConflicts(ctx).staged])].sort();
+}
+
+/**
+ * Paths that appeared in the working directory in this step: untracked now, unknown to Git and to
+ * the working tree before, and not left behind by a command that moved HEAD. A file that only
+ * became untracked (`git rm --cached`, unstaging a new file, a mixed reset) was there all along.
+ */
+function createdPaths(ctx: Context, paths: string[]): string[] {
+    const { before, after } = ctx;
+    if (before.head.id !== after.head.id) return [];
+    const untracked = new Set(after.work.untracked);
+    const stagedNow = new Set(after.work.staged);
+    const known = new Set([
+        ...before.work.staged,
+        ...before.work.modified,
+        ...before.work.untracked,
+        ...before.work.conflicted,
+    ]);
+    return paths.filter(path => untracked.has(path) && !stagedNow.has(path) && !known.has(path));
 }
 
 function workStory(ctx: Context): Story | null {
@@ -1017,19 +1051,20 @@ function workStory(ctx: Context): Story | null {
         // `git rm --cached` the path is staged and untracked at once, which only a removal can be.
         const untrackedNow = new Set(after.work.untracked);
         const removal =
-            newlyStaged.every(path => untrackedNow.has(path)) ||
-            (ctx.cmd.commands.length === 1 && ran(ctx, "rm"));
+            newlyStaged.every(path => untrackedNow.has(path)) || (ctx.cmd.commands.length === 1 && ran(ctx, "rm"));
         const key = removal ? `stage.removed.${plural(newlyStaged.length)}` : `stage.${plural(newlyStaged.length)}`;
         return story("stage", key, "info", files(newlyStaged));
     }
 
     // Unstaging keeps the change in the file; a path that leaves the index and is clean afterwards
-    // lost its change (`git reset --hard`, `git restore --staged --worktree`).
+    // lost its change (`git reset --hard`, `git restore --staged --worktree`). A staged removal
+    // whose file was still on disk (`git rm --cached`) loses nothing when `git add` tracks it again.
     const dirtyNow = new Set([...after.work.modified, ...after.work.untracked]);
+    const keptOnDisk = new Set(overwritesFiles(ctx) ? [] : ctx.before.work.untracked);
     const thrownAway = [
         ...new Set([
-            ...cleaned.filter(path => !stagedNow.has(path)),
-            ...unstaged.filter(path => !dirtyNow.has(path)),
+            ...cleaned.filter(path => !stagedNow.has(path) && !(keptOnDisk.has(path) && unstaged.includes(path))),
+            ...unstaged.filter(path => !dirtyNow.has(path) && !keptOnDisk.has(path)),
             ...resolvedConflicts(ctx).discarded,
         ]),
     ].sort();
@@ -1038,8 +1073,7 @@ function workStory(ctx: Context): Story | null {
     if (unstaged.length > 0) return story("unstage", `unstage.${plural(unstaged.length)}`, "info", files(unstaged));
     const touched = [...new Set([...changed, ...cleaned])].sort();
     // Only new files: Git sees them, but does not track them until they are staged.
-    const untracked = new Set(after.work.untracked);
-    if (touched.length > 0 && touched.every(path => untracked.has(path)))
+    if (touched.length > 0 && createdPaths(ctx, touched).length === touched.length)
         return story("worktree", `worktree.new.${plural(touched.length)}`, "info", files(touched));
     if (touched.length > 0) return story("worktree", `worktree.${plural(touched.length)}`, "info", files(touched));
     return null;
@@ -1112,14 +1146,13 @@ function buildChips(ctx: Context, kind: ExplainKind): ExplainChip[] {
     // a file that went from the working tree into the staging area did not change on disk.
     const committed = diff.added.length > 0;
     if (diff.work.unstaged.length > 0 && !committed) chips.push({ type: "unstaged", paths: diff.work.unstaged });
-    const stagedNow = new Set(ctx.after.work.staged);
+    const stagedHere = new Set(staged);
     const cleaned = committed
         ? []
-        : [...diff.work.cleaned.filter(path => !stagedNow.has(path)), ...resolvedConflicts(ctx).discarded];
+        : [...diff.work.cleaned.filter(path => !stagedHere.has(path)), ...resolvedConflicts(ctx).discarded];
     const touched = [...new Set([...diff.work.changed, ...cleaned])].sort();
-    const untracked = new Set(ctx.after.work.untracked);
-    const created = touched.filter(path => untracked.has(path));
-    const worktree = touched.filter(path => !untracked.has(path));
+    const created = createdPaths(ctx, touched);
+    const worktree = touched.filter(path => !created.includes(path));
     if (created.length > 0) chips.push({ type: "created", paths: created });
     if (worktree.length > 0) chips.push({ type: "worktree", paths: worktree });
     if (diff.stash !== 0) chips.push({ type: "stash", delta: diff.stash });

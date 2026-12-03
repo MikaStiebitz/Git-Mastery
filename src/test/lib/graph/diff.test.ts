@@ -464,4 +464,93 @@ describe("diffSnapshots on the real engine", () => {
         expect(diff.branches).toEqual([]);
         expect(diff.head).toMatchObject({ moved: false, switched: true });
     });
+
+    it("a rebase of several commits pairs each copy with its own original, in order", () => {
+        const { fs, repo, cp, step } = session();
+        cp.processCommand("git init");
+        fs.writeFile("/a.txt", "a");
+        cp.processCommand("git add a.txt");
+        cp.processCommand('git commit -m "first"');
+        cp.processCommand("git switch -c feature/x");
+        const originals: string[] = [];
+        for (const name of ["b", "c"]) {
+            fs.writeFile(`/${name}.txt`, name);
+            cp.processCommand(`git add ${name}.txt`);
+            cp.processCommand(`git commit -m "add ${name}"`);
+            originals.push(repo.getHeadCommitId()!);
+        }
+        cp.processCommand("git switch main");
+        fs.writeFile("/m.txt", "m");
+        cp.processCommand("git add m.txt");
+        cp.processCommand('git commit -m "main work"');
+        cp.processCommand("git switch feature/x");
+        const diff = step("git rebase main");
+        const copyOfC = repo.getHeadCommitId()!;
+        const copyOfB = repo.getCommit(copyOfC)!.parents[0]!;
+        expect(diff.copies).toEqual({ [copyOfB]: originals[0], [copyOfC]: originals[1] });
+        expect(diff.lost).toEqual(originals);
+        expect(diff.branches).toEqual([{ name: "feature/x", from: originals[1], to: copyOfC, kind: "rewritten" }]);
+    });
+});
+
+describe("diffSnapshots: adversarial shapes", () => {
+    it("counts a move to an octopus merge through its third parent as forward", () => {
+        const octopus = commit(6, [3, 4, 2]);
+        const before = snap({ commits: GRAPH, branches: { side: "c2" } });
+        const after = snap({ commits: { ...GRAPH, c6: octopus }, branches: { side: "c6" } });
+        expect(diffSnapshots(before, after).branches).toEqual([
+            { name: "side", from: "c2", to: "c6", kind: "forward" },
+        ]);
+    });
+
+    it("calls a move between commits it knows nothing about rewritten, without failing", () => {
+        const before = snap({ branches: { main: "ghost1" } });
+        const after = snap({ branches: { main: "ghost2" } });
+        expect(diffSnapshots(before, after).branches).toEqual([
+            { name: "main", from: "ghost1", to: "ghost2", kind: "rewritten" },
+        ]);
+    });
+
+    it("a branch deleted while another moves onto its commit is not a rename", () => {
+        const before = snap({ commits: GRAPH, branches: { a: "c4", b: "c3" } });
+        const after = snap({ commits: GRAPH, branches: { b: "c4" } });
+        const diff = diffSnapshots(before, after);
+        expect(diff.renamed).toEqual([]);
+        expect(diff.branches.map(move => `${move.name}:${move.kind}`)).toEqual(["a:deleted", "b:rewritten"]);
+    });
+
+    it("HEAD leaving a detached commit for a branch on the same commit switches without moving", () => {
+        const before = snap({ commits: GRAPH, branches: { main: "c3" }, head: { kind: "detached", id: "c3" } });
+        const after = snap({ ...before, head: { kind: "branch", name: "main", id: "c3" } });
+        expect(diffSnapshots(before, after).head).toMatchObject({ moved: false, switched: true });
+    });
+
+    it("a path that stays dirty (untracked, then modified) is neither changed nor cleaned", () => {
+        const before = snap({ work: { ...NO_WORK, untracked: ["a.txt"] } });
+        const after = snap({ work: { ...NO_WORK, staged: ["a.txt"], modified: ["a.txt"] } });
+        const diff = diffSnapshots(before, after);
+        expect(diff.work).toEqual({ staged: ["a.txt"], unstaged: [], changed: [], cleaned: [] });
+        expect(diff.workChanged).toBe(true);
+    });
+
+    it("a staged path that turns into a conflict leaves the staged list and is reported as a conflict", () => {
+        const before = snap({ work: { ...NO_WORK, staged: ["a.txt"] } });
+        const after = snap({ work: { ...NO_WORK, conflicted: ["a.txt"] } });
+        const diff = diffSnapshots(before, after);
+        expect(diff.work.unstaged).toEqual(["a.txt"]);
+        expect(diff.conflicts).toEqual(["a.txt"]);
+        expect(diff.workChanged).toBe(true);
+        expect(diff.graphChanged).toBe(false);
+    });
+
+    it("an empty commit is never matched as the copy of another empty commit, even across branches", () => {
+        const emptyA = commit(6, [3], "wip", "");
+        const emptyB = commit(7, [4], "wip", "");
+        const before = snap({ commits: { ...GRAPH, c6: emptyA }, branches: { main: "c6", feature: "c4" } });
+        const after = snap({
+            commits: { ...GRAPH, c6: emptyA, c7: emptyB },
+            branches: { main: "c6", feature: "c7" },
+        });
+        expect(diffSnapshots(before, after).copies).toEqual({});
+    });
 });

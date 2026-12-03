@@ -278,6 +278,22 @@ describe("branchRole", () => {
         // cannot tell that from a local "bugfix/..." name, so it reads the whole name.
         expect(remoteBranchRole("bugtracker/feature")).toBe("feature");
         expect(branchRole("bugtracker/feature")).toBe("fix");
+        // Only the first slash separates the remote: the rest is the remote's branch name as it is.
+        expect(remoteBranchRole("origin/feature/main")).toBe("feature");
+        expect(remoteBranchRole("origin/release/fix-crash")).toBe("fix");
+        expect(remoteBranchRole("upstream/master")).toBe("main");
+        expect(remoteBranchRole("main")).toBe("main");
+    });
+
+    it("colours remote-tracking lines by the branch on the remote", () => {
+        const commits = history(["m"], ["a", "m"], ["b", "m"], ["c", "m"]);
+        const layout = layoutGraph(
+            handInput(commits, {
+                branches: { main: "m" },
+                remoteBranches: { "origin/feature/main": "a", "bugtracker/topic": "b", "origin/hotfix/1.2": "c" },
+            }),
+        );
+        expect(["a", "b", "c"].map(id => layout.commits[id]!.role)).toEqual(["feature", "feature", "fix"]);
     });
 });
 
@@ -490,6 +506,26 @@ describe("layoutGraph", () => {
             step(() => sb.run("git switch feature"));
             step(() => sb.commit("f4"));
             expect(before.laneCount).toBeLessThanOrEqual(4);
+        });
+
+        it("changes nothing when a command fails", () => {
+            const { sb } = busyRepository();
+            sb.run("git switch feature");
+            const reference = sb.layout(true);
+            for (const command of [
+                "git switch nowhere",
+                "git checkout -b feature",
+                "git merge nowhere",
+                'git commit -m "nothing staged"',
+                "git branch -d feature",
+                "git rebase nowhere",
+                "git cherry-pick nowhere",
+                "git reset --hard nowhere",
+                "git tag v1",
+            ]) {
+                sb.run(command);
+                expect([command, sb.layout(true)]).toEqual([command, reference]);
+            }
         });
     });
 
@@ -718,6 +754,63 @@ describe("layoutGraph", () => {
             expect(laneOf(layout, merge)).toBe(0);
             expect(new Set(branches.map(id => laneOf(layout, id)))).toEqual(new Set([1, 2, 3]));
             expect(layout.edges.filter(e => e.child === merge && e.merge)).toHaveLength(3);
+        });
+
+        it("lays out a commit that lists a parent twice like one that lists it once", () => {
+            // The engine writes `git merge a a` with a repeated parent (real Git drops it). The
+            // repeat gets no edge, so it must not reserve a merge line either.
+            const sb = new Sandbox();
+            sb.commit("m1");
+            sb.run("git switch -c a");
+            sb.commit("a1");
+            sb.run("git switch -c topic main");
+            sb.commit("t1");
+            sb.run("git merge a a -m twice");
+            const t2 = sb.commit("t2");
+            const snapshot = sb.snapshot();
+            expect(snapshot.commits[sb.id("HEAD~1")]!.parents).toHaveLength(3);
+            const once = Object.fromEntries(
+                Object.entries(snapshot.commits).map(([id, commit]) => [
+                    id,
+                    { ...commit, parents: [...new Set(commit.parents)] },
+                ]),
+            );
+            const input = inputOf(snapshot);
+            const layout = layoutGraph(input);
+            expectValidLayout(input, layout);
+            expect(layout).toEqual(layoutGraph({ ...input, commits: once }));
+            expect(laneOf(layout, t2)).toBe(laneOf(layout, sb.id("topic~2")));
+
+            // A repeated first parent: still one line, not a merge of the line into itself.
+            const commits = history(["m"], ["f1", "m"], ["n", "m"], ["f2", "f1", "f1"], ["f3", "f2"]);
+            const repeated = handInput(commits, { branches: { main: "n", feature: "f3" } });
+            const plain = handInput(history(["m"], ["f1", "m"], ["n", "m"], ["f2", "f1"], ["f3", "f2"]), {
+                branches: { main: "n", feature: "f3" },
+            });
+            expectValidLayout(repeated, layoutGraph(repeated));
+            expect(positions(layoutGraph(repeated))).toEqual(positions(layoutGraph(plain)));
+            expect(["f1", "f2", "f3"].map(id => laneOf(layoutGraph(repeated), id))).toEqual([1, 1, 1]);
+            expect(layoutGraph(repeated).edges.filter(e => e.child === "f2")).toEqual([
+                { id: "f2>f1", child: "f2", parent: "f1", role: "feature", ghost: false, merge: false },
+            ]);
+        });
+
+        it("keeps a merge line clear when a merge also names an ancestor of another parent", () => {
+            // `git merge a a-old` with a-old behind a: the engine records both (real Git keeps a only).
+            const sb = new Sandbox();
+            sb.commit("m1");
+            sb.run("git switch -c a");
+            const old = sb.commit("a1");
+            const a2 = sb.commit("a2");
+            sb.run("git branch a-old HEAD~1");
+            sb.run("git switch main");
+            sb.commit("m2");
+            sb.run("git merge a a-old -m octopus");
+            const input = inputOf(sb.snapshot());
+            const layout = layoutGraph(input);
+            expectValidLayout(input, layout);
+            // The merge line from a1 runs down a1's lane, so a2 cannot sit on it.
+            expect(laneOf(layout, a2)).not.toBe(laneOf(layout, old));
         });
     });
 
@@ -1015,6 +1108,33 @@ describe("layoutGraph", () => {
             expectValidLayout(input, ghosted);
             expectLiveLanesKept(plain, ghosted);
         });
+
+        it("keeps a lost merge's line clear of the lost commits stacked on the commit it merged", () => {
+            // M merged s1 while s2 already sat on s1; W kept both alive until one reset lost all four.
+            const sb = new Sandbox();
+            sb.commit("m1");
+            sb.run("git switch -c side");
+            const s1 = sb.commit("s1");
+            const s2 = sb.commit("s2");
+            sb.run("git switch -c integ main");
+            sb.run(`git merge --no-ff ${s1} -m M`);
+            const merge = sb.id("HEAD");
+            sb.run("git switch -c work side");
+            sb.run("git merge integ -m W");
+            const w = sb.id("HEAD");
+            sb.run("git branch -D integ");
+            sb.run("git branch -D side");
+            const before = sb.snapshot();
+            sb.run("git reset --hard main");
+            const { lost, input, ghosted, plain } = withGhosts(before, sb.snapshot());
+
+            expect(lost).toEqual([s1, s2, merge, w]);
+            expectValidLayout(input, ghosted);
+            expectLiveLanesKept(plain, ghosted);
+            // The line from s1 down into M would otherwise run through s2.
+            expect(laneOf(ghosted, s2)).not.toBe(laneOf(ghosted, s1));
+            expect(laneOf(ghosted, w)).toBe(laneOf(ghosted, s2));
+        });
     });
 
     describe("draft", () => {
@@ -1086,6 +1206,11 @@ describe("layoutGraph", () => {
             const layout = layoutGraph(input);
             expectValidLayout(input, layout);
             expect(layout.draft).toEqual({ row: 2, lane: 2, parent: null, role: "feature" });
+            // ... which is where that root lands, without moving anything.
+            const root = sb.commit("p1");
+            const after = sb.layout();
+            expectGrowthOnly(layout, after);
+            expect(after.commits[root]).toEqual({ id: root, row: 2, lane: 2, role: "feature", ghost: false });
         });
 
         it("moves over when the lane below HEAD is taken", () => {
@@ -1269,6 +1394,155 @@ describe("layoutGraph", () => {
             expect(seen.still).toBeGreaterThan(50);
             expect(seen.refs).toBeGreaterThan(200);
             expect(seen.commits).toBeGreaterThan(100);
+        });
+    });
+
+    describe("on random hand-made histories", () => {
+        /** Every commit reachable from `starts`. */
+        function reachable(commits: Record<string, CommitInfo>, starts: readonly string[]): Set<string> {
+            const seen = new Set<string>();
+            const stack = starts.filter(id => id in commits);
+            while (stack.length > 0) {
+                const id = stack.pop()!;
+                if (seen.has(id)) continue;
+                seen.add(id);
+                stack.push(...commits[id]!.parents.filter(parent => parent in commits));
+            }
+            return seen;
+        }
+
+        /**
+         * Shapes the engine walk rarely reaches: octopus merges of anything, several roots, refs of
+         * every kind anywhere, and ghosts that are whole lost histories (merges of lost lines included).
+         */
+        function randomHistory(seed: number) {
+            const random = mulberry32(seed);
+            const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+            const raw: [string, ...string[]][] = [];
+            const count = 1 + Math.floor(random() * 30);
+            for (let i = 0; i < count; i++) {
+                if (i === 0 || random() < 0.04) {
+                    raw.push([`c${i}`]);
+                    continue;
+                }
+                const so = history(...raw);
+                const parents = [random() < 0.7 ? pick(raw.slice(-6))[0] : pick(raw)[0]];
+                const extra = random() < 0.25 ? (random() < 0.25 ? 3 : 1) : 0;
+                for (let k = 0; k < extra; k++) {
+                    const candidate = pick(raw)[0];
+                    // Like Git: no parent twice, and none that another parent already contains
+                    // (only the first parent may be behind a later one: merge --no-ff).
+                    if (parents.some(p => reachable(so, [p]).has(candidate))) continue;
+                    if (parents.slice(1).some(p => reachable(so, [candidate]).has(p))) continue;
+                    parents.push(candidate);
+                }
+                raw.push([`c${i}`, ...parents]);
+            }
+            const all = history(...raw);
+            const ids = Object.keys(all);
+            const some = (names: readonly string[], chance: number): Record<string, string> =>
+                Object.fromEntries(names.filter(() => random() < chance).map(name => [name, pick(ids)]));
+            const branches = some(["main", "master", "dev", "feature", "fix-1", "topic/a", "hotfix/x", "b1"], 0.35);
+            const remoteBranches = some(["origin/main", "origin/feature", "upstream/main", "origin/fix-2"], 0.2);
+            const tags = some(["v1", "v2"], 0.15);
+            const names = Object.keys(branches);
+            const roll = random();
+            const head: HeadRef =
+                names.length > 0 && roll < 0.6
+                    ? { kind: "branch", name: pick(names), id: null }
+                    : roll < 0.9
+                      ? { kind: "detached", id: pick(ids) }
+                      : { kind: "branch", name: "unborn", id: null };
+            if (head.kind === "branch" && head.name in branches) head.id = branches[head.name]!;
+            const live = reachable(all, [
+                ...Object.values(branches),
+                ...Object.values(remoteBranches),
+                ...Object.values(tags),
+                ...(head.id !== null ? [head.id] : []),
+            ]);
+            const commits = Object.fromEntries(Object.entries(all).filter(([id]) => live.has(id)));
+            const input: LayoutInput = { commits, branches, remoteBranches, tags, head };
+            return { all, input, ghosts: new Set(ids.filter(id => !live.has(id))), pick, live: [...live] };
+        }
+
+        it("keeps every promise of the layout", () => {
+            const seen: Record<string, number> = {};
+            for (let seed = 1; seed <= 400; seed++) {
+                const { all, input, ghosts, pick, live } = randomHistory(seed);
+                const context = `seed ${seed}`;
+                const plain = layoutGraph(input);
+                expectValidLayout(input, plain);
+                const drafted = layoutGraph({ ...input, draft: true });
+                expectValidLayout({ ...input, draft: true }, drafted);
+                expect([context, positions(drafted)]).toEqual([context, positions(plain)]);
+                const elsewhere: HeadRef = { kind: "detached", id: live[0] ?? "none" };
+                expect([context, layoutGraph({ ...input, head: elsewhere })]).toEqual([context, plain]);
+
+                if (ghosts.size > 0) {
+                    // Lost histories are drawn apart and move no live commit sideways.
+                    seen.ghosts = (seen.ghosts ?? 0) + 1;
+                    const ghostInput: LayoutInput = { ...input, commits: all, ghosts, draft: true };
+                    const ghosted = layoutGraph(ghostInput);
+                    expectValidLayout(ghostInput, ghosted);
+                    for (const id of plain.order) {
+                        expect([context, id, laneOf(ghosted, id), ghosted.commits[id]!.role]).toEqual([
+                            context,
+                            id,
+                            laneOf(plain, id),
+                            plain.commits[id]!.role,
+                        ]);
+                    }
+                }
+
+                if (live.length > 0) {
+                    // A new branch or tag on any commit moves nothing (while the trunk stays).
+                    const at = pick(live);
+                    const tagged = layoutGraph({ ...input, tags: { ...input.tags, added: at } });
+                    expect([context, positions(tagged)]).toEqual([context, positions(plain)]);
+                    if (["main", "master", "dev"].some(name => name in input.branches)) {
+                        seen.branched = (seen.branched ?? 0) + 1;
+                        const branched = layoutGraph({ ...input, branches: { ...input.branches, added: at } });
+                        expect([context, positions(branched)]).toEqual([context, positions(plain)]);
+                    }
+                }
+
+                const parent = input.head.id;
+                if (parent !== null) {
+                    // A commit on HEAD only adds the bottom row, exactly where the draft was.
+                    seen.commits = (seen.commits ?? 0) + 1;
+                    const seq = Math.max(...Object.values(input.commits).map(commit => commit.seq)) + 1;
+                    const next: CommitInfo = {
+                        ...input.commits[parent]!,
+                        id: "next",
+                        parents: [parent],
+                        seq,
+                        isMerge: false,
+                    };
+                    const grown: LayoutInput = {
+                        ...input,
+                        commits: { ...input.commits, next },
+                        branches:
+                            input.head.kind === "branch"
+                                ? { ...input.branches, [input.head.name]: "next" }
+                                : input.branches,
+                        head:
+                            input.head.kind === "branch"
+                                ? { ...input.head, id: "next" }
+                                : { kind: "detached", id: "next" },
+                    };
+                    const after = layoutGraph(grown);
+                    expectValidLayout(grown, after);
+                    expectGrowthOnly(plain, after);
+                    expect([context, after.commits.next!.row, after.commits.next!.lane]).toEqual([
+                        context,
+                        drafted.draft!.row,
+                        drafted.draft!.lane,
+                    ]);
+                }
+            }
+            expect(seen.ghosts).toBeGreaterThan(150);
+            expect(seen.branched).toBeGreaterThan(100);
+            expect(seen.commits).toBeGreaterThan(250);
         });
     });
 });

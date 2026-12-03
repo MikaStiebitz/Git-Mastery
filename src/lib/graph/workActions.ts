@@ -9,7 +9,7 @@ import type { ActionTone, GraphAction, RepoSnapshot } from "./types";
  * terminal: the player sees the words for what they tapped, and the level counts it.
  *
  * Translation keys: `graph.work.<kind>.label` and `graph.work.<kind>.hint` (the commit row has
- * `hintFirst` and `hintDetached` variants).
+ * `hintFirst`, `hintDetached` and `hintMerge` variants).
  */
 
 type WorkKind =
@@ -25,7 +25,22 @@ type WorkKind =
     | "diff"
     | "diffStaged"
     | "unstage"
-    | "discard";
+    | "discard"
+    | "addPatch"
+    | "mergetool"
+    | "abortMerge"
+    | "abortRebase"
+    | "abortCherryPick"
+    | "abortRevert"
+    | "continueRebase"
+    | "continueCherryPick"
+    | "continueRevert";
+
+/** Operations that stop for conflicts, and the suffix of their abort / continue kinds. */
+const STOPPING = { merge: "Merge", rebase: "Rebase", "cherry-pick": "CherryPick", revert: "Revert" } as const;
+type Stopping = keyof typeof STOPPING;
+const stopping = (snapshot: RepoSnapshot): Stopping | null =>
+    snapshot.operation && snapshot.operation in STOPPING ? (snapshot.operation as Stopping) : null;
 
 /** Per-file rows are capped, so a level with many files still gets a short menu. */
 export const MAX_FILE_ACTIONS = 4;
@@ -119,22 +134,36 @@ export function startActions(ctx: WorkContext): GraphAction[] {
 
 /**
  * The working directory's menu (the dashed node above HEAD): commit what is staged, stage what is
- * not, look at the changes, take something back out of the next commit, or throw edits away.
+ * not, look at the changes, take something back out of the next commit, or throw edits away. In
+ * the middle of a merge, rebase, cherry-pick or revert: resolve the conflicts, carry on, or abort.
  */
 export function workspaceActions(ctx: WorkContext): GraphAction[] {
     const { snapshot } = ctx;
     const { staged, modified, conflicted } = snapshot.work;
     const unstaged = unstagedPaths(snapshot).filter(path => !conflicted.includes(path));
     const branch = headName(snapshot);
+    const operation = stopping(snapshot);
     const actions: GraphAction[] = [];
 
-    // Committing with unresolved conflicts fails; the conflict has to be settled first.
+    // Conflicts first: the editor resolves them one file at a time and stages each one.
+    if (conflicted.length > 0) {
+        actions.push(action("mergetool", "mergetool", "git mergetool", "lime", { count: String(conflicted.length) }));
+    }
+
+    // Committing with unresolved conflicts fails; the conflict has to be settled first. A stopped
+    // rebase, cherry-pick or revert carries on with --continue, which makes the commit itself.
     if (staged.length > 0 && conflicted.length === 0) {
-        const commit = action("commit", "commit", "git commit", "lime", { branch, count: String(staged.length) });
-        // The hint says what moves: a branch's first commit starts it, a detached HEAD moves alone.
-        if (snapshot.head.kind === "detached") commit.hintKey = "graph.work.commit.hintDetached";
-        else if (snapshot.head.id === null) commit.hintKey = "graph.work.commit.hintFirst";
-        actions.push(commit);
+        if (operation && operation !== "merge") {
+            const kind = `continue${STOPPING[operation]}` as WorkKind;
+            actions.push(action("continue", kind, `git ${operation} --continue`, "lime", { branch }));
+        } else {
+            const commit = action("commit", "commit", "git commit", "lime", { branch, count: String(staged.length) });
+            // The hint says what moves: a merge commit, a branch's first commit, or a detached HEAD alone.
+            if (operation === "merge") commit.hintKey = "graph.work.commit.hintMerge";
+            else if (snapshot.head.kind === "detached") commit.hintKey = "graph.work.commit.hintDetached";
+            else if (snapshot.head.id === null) commit.hintKey = "graph.work.commit.hintFirst";
+            actions.push(commit);
+        }
     }
 
     if (unstaged.length > 1) {
@@ -144,7 +173,10 @@ export function workspaceActions(ctx: WorkContext): GraphAction[] {
         actions.push(action(`add:${path}`, "add", `git add ${quotePath(path)}`, "lime", { file: path }));
     }
 
+    // Edits to tracked files can be staged hunk by hunk (the hunk picker). New files cannot.
     const editedTracked = modified.filter(path => !conflicted.includes(path));
+    if (editedTracked.length > 0) actions.push(action("add-patch", "addPatch", "git add -p", "lime"));
+
     if (editedTracked.length > 0) actions.push(action("diff", "diff", "git diff", "grape"));
     if (staged.length > 0) actions.push(action("diff-staged", "diffStaged", "git diff --staged", "grape"));
 
@@ -174,6 +206,11 @@ export function workspaceActions(ctx: WorkContext): GraphAction[] {
                 { danger: true },
             ),
         );
+    }
+
+    // Giving up puts everything back as it was before the operation started.
+    if (operation) {
+        actions.push(action("abort", `abort${STOPPING[operation]}` as WorkKind, `git ${operation} --abort`, "coral"));
     }
 
     actions.push(statusAction());
