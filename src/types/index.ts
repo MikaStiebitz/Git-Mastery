@@ -3,6 +3,7 @@ import type { FileSystem } from "~/models/FileSystem";
 import type { LevelManager } from "~/models/LevelManager";
 import type { ProgressManager } from "~/models/ProgressManager";
 import type { GitRepository } from "~/models/GitRepository";
+import type { GraphStep } from "~/lib/graph/types";
 
 // Difficulty levels
 export type DifficultyLevel = "beginner" | "advanced" | "pro";
@@ -257,6 +258,11 @@ export interface GameContextProps {
     currentDifficulty: DifficultyLevel;
     currentFile: { name: string; content: string };
     isCommitDialogOpen: boolean;
+    /**
+     * The last command the player ran, with the repository before and after it. The commit graph
+     * animates and explains it ("Was ist passiert?"). Null after a level (re)starts.
+     */
+    graphStep: GraphStep | null;
 
     // Functions
     handleCommand: (command: string, isPlaygroundMode?: boolean) => void;

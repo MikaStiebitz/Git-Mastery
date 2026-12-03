@@ -7,6 +7,8 @@ import homeEn from "~/translations/en/home";
 import playgroundEn from "~/translations/en/playground";
 import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
+import graphEn from "~/translations/en/graph";
+import graphExplainEn from "~/translations/en/graphExplain";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -15,6 +17,8 @@ import homeDe from "~/translations/de/home";
 import playgroundDe from "~/translations/de/playground";
 import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
+import graphDe from "~/translations/de/graph";
+import graphExplainDe from "~/translations/de/graphExplain";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -23,6 +27,8 @@ import homeEs from "~/translations/es/home";
 import playgroundEs from "~/translations/es/playground";
 import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
+import graphEs from "~/translations/es/graph";
+import graphExplainEs from "~/translations/es/graphExplain";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -31,6 +37,8 @@ import homeFa from "~/translations/fa/home";
 import playgroundFa from "~/translations/fa/playground";
 import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
+import graphFa from "~/translations/fa/graph";
+import graphExplainFa from "~/translations/fa/graphExplain";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -39,6 +47,8 @@ import homeHi from "~/translations/hi/home";
 import playgroundHi from "~/translations/hi/playground";
 import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
+import graphHi from "~/translations/hi/graph";
+import graphExplainHi from "~/translations/hi/graphExplain";
 
 import commonTr from "~/translations/tr/common";
 import levelsTr from "~/translations/tr/levels";
@@ -47,6 +57,8 @@ import homeTr from "~/translations/tr/home";
 import playgroundTr from "~/translations/tr/playground";
 import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
+import graphTr from "~/translations/tr/graph";
+import graphExplainTr from "~/translations/tr/graphExplain";
 
 type TranslationMap = Record<string, string>;
 
@@ -72,6 +84,15 @@ const files: Record<string, Record<string, TranslationMap>> = {
         tr: installationTr,
     },
     faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
+    graph: { en: graphEn, de: graphDe, es: graphEs, fa: graphFa, hi: graphHi, tr: graphTr },
+    graphExplain: {
+        en: graphExplainEn,
+        de: graphExplainDe,
+        es: graphExplainEs,
+        fa: graphExplainFa,
+        hi: graphExplainHi,
+        tr: graphExplainTr,
+    },
 };
 
 // Long strings (multi-sentence prose, story narratives, FAQ answers) that are still byte-identical

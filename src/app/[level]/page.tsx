@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
@@ -34,6 +34,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { StoryDialog } from "~/components/StoryDialog";
 import { GitMascot } from "~/components/GitMascot";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
+import { snapshotSignature } from "~/lib/graph/snapshot";
 import { VisualBoard } from "~/components/visual/VisualBoard";
 import { CommandLog } from "~/components/visual/CommandLog";
 import dynamic from "next/dynamic";
@@ -84,6 +85,7 @@ function LevelPageContent() {
         setShouldShowStoryDialog,
         resetCurrentLevel,
         resetAllProgress,
+        graphStep,
     } = useGameContext();
 
     const searchParams = useSearchParams();
@@ -99,6 +101,18 @@ function LevelPageContent() {
     // The second tab is the commit graph next to the terminal, and the full command log in visual
     // mode, where the graph already sits on the board.
     const [activePanel, setActivePanel] = useState<"challenge" | "side">("challenge");
+    // The last command the graph has shown. A newer one puts a dot on the graph tab, so the player
+    // knows there is something to watch there.
+    const [seenGraphStep, setSeenGraphStep] = useState(0);
+    useEffect(() => {
+        if (activePanel === "side" && graphStep) setSeenGraphStep(graphStep.id);
+    }, [activePanel, graphStep]);
+    const graphStepChanged = useMemo(
+        () => !!graphStep && snapshotSignature(graphStep.before) !== snapshotSignature(graphStep.after),
+        [graphStep],
+    );
+    const graphNews =
+        !isVisualMode && activePanel !== "side" && graphStepChanged && graphStep!.id > seenGraphStep;
 
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {
@@ -701,6 +715,13 @@ function LevelPageContent() {
                                         <span className="truncate">
                                             {isVisualMode ? t("level.tab.log") : t("level.tab.graph")}
                                         </span>
+                                        {graphNews && (
+                                            <span
+                                                className="bg-gm-lime h-2 w-2 shrink-0 rounded-full"
+                                                role="img"
+                                                aria-label={t("graph.tabNews")}
+                                            />
+                                        )}
                                     </button>
                                 </div>
                                 {/* Mode Toggle in top right corner */}

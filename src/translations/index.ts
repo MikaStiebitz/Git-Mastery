@@ -5,6 +5,9 @@ import homeEn from "./en/home";
 import playgroundEn from "./en/playground";
 import installationEn from "./en/installation";
 import faqEn from "./en/faq";
+import graphEn from "./en/graph";
+import graphExplainEn from "./en/graphExplain";
+import graphActionsEn from "./en/graphActions";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -13,6 +16,9 @@ import homeDe from "./de/home";
 import playgroundDe from "./de/playground";
 import installationDe from "./de/installation";
 import faqDe from "./de/faq";
+import graphDe from "./de/graph";
+import graphExplainDe from "./de/graphExplain";
+import graphActionsDe from "./de/graphActions";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -21,6 +27,8 @@ import homeFa from "./fa/home";
 import playgroundFa from "./fa/playground";
 import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
+import graphFa from "./fa/graph";
+import graphExplainFa from "./fa/graphExplain";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -29,6 +37,8 @@ import homeHi from "./hi/home";
 import playgroundHi from "./hi/playground";
 import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
+import graphHi from "./hi/graph";
+import graphExplainHi from "./hi/graphExplain";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -37,6 +47,8 @@ import homeTr from "./tr/home";
 import playgroundTr from "./tr/playground";
 import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
+import graphTr from "./tr/graph";
+import graphExplainTr from "./tr/graphExplain";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -45,6 +57,8 @@ import homeEs from "./es/home";
 import playgroundEs from "./es/playground";
 import installationEs from "./es/installation";
 import faqEs from "./es/faq";
+import graphEs from "./es/graph";
+import graphExplainEs from "./es/graphExplain";
 
 export const translations = {
     en: {
@@ -55,6 +69,9 @@ export const translations = {
         ...playgroundEn,
         ...installationEn,
         ...faqEn,
+        ...graphEn,
+        ...graphExplainEn,
+        ...graphActionsEn,
     },
     de: {
         ...commonDe,
@@ -64,6 +81,9 @@ export const translations = {
         ...playgroundDe,
         ...installationDe,
         ...faqDe,
+        ...graphDe,
+        ...graphExplainDe,
+        ...graphActionsDe,
     },
     fa: {
         ...commonFa,
@@ -73,6 +93,8 @@ export const translations = {
         ...playgroundFa,
         ...installationFa,
         ...faqFa,
+        ...graphFa,
+        ...graphExplainFa,
     },
     hi: {
         ...commonHi,
@@ -82,6 +104,8 @@ export const translations = {
         ...playgroundHi,
         ...installationHi,
         ...faqHi,
+        ...graphHi,
+        ...graphExplainHi,
     },
     tr: {
         ...commonTr,
@@ -91,6 +115,8 @@ export const translations = {
         ...playgroundTr,
         ...installationTr,
         ...faqTr,
+        ...graphTr,
+        ...graphExplainTr,
     },
     es: {
         ...commonEs,
@@ -100,5 +126,7 @@ export const translations = {
         ...playgroundEs,
         ...installationEs,
         ...faqEs,
+        ...graphEs,
+        ...graphExplainEs,
     },
 };

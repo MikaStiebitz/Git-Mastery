@@ -16,6 +16,8 @@ import type { GameContextProps, DifficultyLevel } from "~/types";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSoundManager } from "~/lib/SoundManager";
 import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
+import { takeSnapshot } from "~/lib/graph/snapshot";
+import type { GraphStep, RepoSnapshot } from "~/lib/graph/types";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -58,6 +60,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         t("terminal.levelStarted").replace("{level}", currentLevel.toString()).replace("{stage}", currentStage),
     ]);
     const [isCommitDialogOpen, setIsCommitDialogOpen] = useState<boolean>(false);
+
+    // The last command with the repository before and after it, for the graph's explain mode. Every
+    // path that runs a command records one; every path that (re)builds a level clears it, so the
+    // graph never explains a step that belongs to another level.
+    const [graphStep, setGraphStep] = useState<GraphStep | null>(null);
+    const graphStepCounter = useRef(0);
+    // The command that opened the editor (`git rebase -i`, `nano file`): saving the file finishes
+    // what it started, so the step is named after it.
+    const editorCommand = useRef<string | null>(null);
+    const recordGraphStep = (command: string, before: RepoSnapshot, output: string[]) => {
+        graphStepCounter.current += 1;
+        setGraphStep({
+            id: graphStepCounter.current,
+            command,
+            before,
+            after: takeSnapshot(gitRepository),
+            failed: didCommandFail(output, command),
+        });
+    };
 
     /**
      * Consecutive failed commands on the current level.
@@ -170,8 +191,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const escapedMessage = message.replace(/[\\"$`]/g, char => `\\${char}`);
 
         // Execute the commit command
+        const before = takeSnapshot(gitRepository);
         const output = commandProcessor.processCommand(`git commit -m "${escapedMessage}"`);
         setTerminalOutput(prev => [...prev, ...output]);
+        recordGraphStep(`git commit -m "${escapedMessage}"`, before, output);
 
         // Close the dialog after committing
         closeCommitDialog();
@@ -241,6 +264,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Reset the terminal output
         setTerminalOutput([t("terminal.welcome"), t("terminal.playgroundMode"), GIT_SIMULATION_WARNING]);
+        setGraphStep(null);
 
         // Reset the command processor's current directory
         commandProcessor.setCurrentDirectory("/");
@@ -253,6 +277,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resetTerminalForLevel = () => {
         // Use the LevelManager to set up the environment for this level
         levelManager.setupLevel(currentStage, currentLevel, fileSystem, gitRepository);
+        setGraphStep(null);
 
         // Reset the terminal output
         setTerminalOutput([
@@ -285,6 +310,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // clear/next/nano, the level checks and the mascot all see the same command; the terminal
         // still echoes what the player typed.
         const command = normalizeCommandLine(typedCommand);
+        // A new command ends whatever an earlier one left open in the editor.
+        editorCommand.current = null;
 
         // Special case for clearing the terminal
         if (command.trim() === "clear") {
@@ -322,6 +349,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Add nano command output
                 setTerminalOutput(prev => [...prev, `Opening ${fileName} in editor...`]);
+                editorCommand.current = command.trim();
 
                 // Then open the file editor
                 openFileEditor(fileName, isPlaygroundMode);
@@ -332,6 +360,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Process the command and get output
         const headBefore = gitRepository.getHeadCommitId();
+        const before = takeSnapshot(gitRepository);
         const rawOutput = commandProcessor.processCommand(command);
 
         // A command that needs the editor (git rebase -i) asks for it with a marker line, the way
@@ -340,6 +369,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const output = rawOutput.filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
         setTerminalOutput(prev => [...prev, ...output]);
         if (editorRequest) {
+            editorCommand.current = command.trim();
             openFileEditor(editorRequest.substring(OPEN_EDITOR_MARKER.length), isPlaygroundMode);
         }
 
@@ -359,6 +389,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             openCommitDialog();
             return;
         }
+
+        recordGraphStep(command.trim(), before, output);
 
         // Skip level completion checks if in playground mode
         if (isPlaygroundMode) {
@@ -452,6 +484,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Set up the environment for the next level using LevelManager
                 levelManager.setupLevel(stageId, levelId, fileSystem, gitRepository);
+                setGraphStep(null);
 
                 setTerminalOutput([
                     t("terminal.welcome"),
@@ -522,6 +555,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // This handles ./, ../, double slashes, and relative paths properly
         const currentDir = commandProcessor.getCurrentDirectory();
         const fullPath = resolvePath(path, currentDir);
+        const before = takeSnapshot(gitRepository);
 
         // Write the file. Git notices the change itself: status is derived from file contents.
         fileSystem.writeFile(fullPath, content);
@@ -532,12 +566,22 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Saving a file Git opened in the editor (the `git rebase -i` todo list) hands control back
         // to Git, which carries on exactly as it does when the real editor closes.
         const followUp = gitRepository.takeEditorFollowUp(fullPath);
+        let followUpOutput: string[] = [];
         if (followUp) {
-            const followUpOutput = commandProcessor
+            followUpOutput = commandProcessor
                 .processCommand(followUp)
                 .filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
             setTerminalOutput(prev => [...prev, ...followUpOutput]);
         }
+        // Saving is the last half of whatever opened the editor: name the step after that command.
+        recordGraphStep(
+            followUp
+                ? (editorCommand.current ?? followUp)
+                : (editorCommand.current ?? `nano ${path.replace(/^\//, "")}`),
+            before,
+            followUpOutput,
+        );
+        editorCommand.current = null;
 
         // Check state-based requirements (like file modified checks)
         if (levelManager.checkStateBasedRequirements(currentStage, currentLevel, gitRepository, fileSystem)) {
@@ -554,6 +598,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Set up level with the LevelManager
         levelManager.setupLevel(currentStage, currentLevel, fileSystem, gitRepository);
+        setGraphStep(null);
 
         setIsLevelCompleted(false);
         setTerminalOutput([
@@ -580,6 +625,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Use LevelManager to setup the first level
         levelManager.setupLevel(defaultStage, defaultLevel, fileSystem, gitRepository);
+        setGraphStep(null);
 
         setTerminalOutput([
             t("terminal.progressReset"),
@@ -639,6 +685,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // First set up the environment
                 levelManager.setupLevel(stageId, levelId, fileSystem, gitRepository);
+                setGraphStep(null);
 
                 // Reset the command processor's current directory to "/"
                 // This ensures path resolution works correctly in the new level
@@ -748,6 +795,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setShouldShowStoryDialog,
         setCurrentDifficulty: handleSetCurrentDifficulty,
         isCommitDialogOpen,
+        graphStep,
         handleCommit,
         closeCommitDialog,
         openCommitDialog,
