@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { PageLayout } from "~/components/layout/PageLayout";
 import { ClientOnly } from "~/components/ClientOnly";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useGameContext } from "~/contexts/GameContext";
 import { MinigameGrid } from "~/components/minigames/MinigameGrid";
 import { MINIGAMES } from "~/components/minigames/registry";
+import { MinigameResult } from "~/components/minigames/MinigameResult";
+import { useMinigameSession } from "~/components/minigames/useMinigameSession";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
 import { Gamepad2, Coins, ArrowLeft } from "lucide-react";
@@ -14,33 +15,33 @@ import { Gamepad2, Coins, ArrowLeft } from "lucide-react";
 export default function ArcadePage() {
     const { t } = useLanguage();
     const { progressManager, currentDifficulty } = useGameContext();
-    const [activeMinigame, setActiveMinigame] = useState<string | null>(null);
-
-    const activeDef = MINIGAMES.find(game => game.id === activeMinigame) ?? null;
-
-    const handleComplete = (gameId: string, score: number) => {
-        // The coins are the arcade's advertised reward from the registry; `score` is what the
-        // player just scored. Passing `score` as the reward — which this used to do — paid out a
-        // time-dependent number many times larger than the "+10" on the card.
-        const reward = MINIGAMES.find(game => game.id === gameId)?.coins ?? 0;
-        progressManager.completeMinigame(gameId, reward, score);
-        setActiveMinigame(null);
-    };
+    const { activeDef, run, round, play, playAgain, leave, complete } = useMinigameSession(progressManager);
 
     return (
         <PageLayout>
             <section className="container mx-auto px-4 py-8 sm:py-12">
                 {activeDef ? (
                     <div className="mx-auto max-w-3xl">
-                        <Button variant="ghost" onClick={() => setActiveMinigame(null)} className="mb-4">
+                        <Button variant="ghost" onClick={leave} className="mb-4">
                             <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                             {t("arcade.backToArcade")}
                         </Button>
-                        <activeDef.Component
-                            onComplete={score => handleComplete(activeDef.id, score)}
-                            onClose={() => setActiveMinigame(null)}
-                            difficulty={currentDifficulty}
-                        />
+                        {run ? (
+                            <MinigameResult
+                                run={run}
+                                gameName={t(activeDef.nameKey)}
+                                closeLabel={t("arcade.backToArcade")}
+                                onClose={leave}
+                                onPlayAgain={playAgain}
+                            />
+                        ) : (
+                            <activeDef.Component
+                                key={round}
+                                onComplete={score => complete(activeDef.id, round, score)}
+                                onClose={leave}
+                                difficulty={currentDifficulty}
+                            />
+                        )}
                     </div>
                 ) : (
                     <div className="mx-auto max-w-5xl">
@@ -76,10 +77,7 @@ export default function ArcadePage() {
                                     ))}
                                 </div>
                             }>
-                            <MinigameGrid
-                                completedMinigames={progressManager.getCompletedMinigames()}
-                                onPlay={setActiveMinigame}
-                            />
+                            <MinigameGrid completedMinigames={progressManager.getCompletedMinigames()} onPlay={play} />
                         </ClientOnly>
                     </div>
                 )}

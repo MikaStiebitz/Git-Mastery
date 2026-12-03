@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "~/components/ui/button";
 import { CheckCircle, GitBranch, Timer, Trophy, X, XCircle } from "lucide-react";
 
@@ -260,6 +260,12 @@ export function BranchMaster({ onComplete, onClose, difficulty = "beginner" }: B
     const [currentChallenge, setCurrentChallenge] = useState(0);
     const [score, setScore] = useState(0);
     const [timeLeft, setTimeLeft] = useState(60); // 60 seconds total
+    // The final score is reported from a timeout set when the last answer came in, and the closures
+    // there still hold the score and clock of that earlier render: the last answer's points went
+    // missing from the result. Refs always hold the current values.
+    const scoreRef = useRef(0);
+    const timeLeftRef = useRef(60);
+    const endedRef = useRef(false);
     const [gameStarted, setGameStarted] = useState(false);
     const [gameEnded, setGameEnded] = useState(false);
     const [selectedAnswer, setSelectedAnswer] = useState<string | null>(null);
@@ -306,12 +312,11 @@ export function BranchMaster({ onComplete, onClose, difficulty = "beginner" }: B
     };
 
     const endGame = useCallback(() => {
-        if (!gameEnded) {
-            setGameEnded(true);
-            const finalScore = Math.max(0, score * 2 + timeLeft); // Bonus points for remaining time
-            onComplete(finalScore);
-        }
-    }, [gameEnded, score, timeLeft, onComplete]);
+        if (endedRef.current) return;
+        endedRef.current = true;
+        setGameEnded(true);
+        onComplete(Math.max(0, scoreRef.current * 2 + timeLeftRef.current));
+    }, [onComplete]);
 
     const startGame = () => {
         const challenges = getFilteredChallenges(difficulty);
@@ -319,6 +324,9 @@ export function BranchMaster({ onComplete, onClose, difficulty = "beginner" }: B
         setGameStarted(true);
         setCurrentChallenge(0);
         setScore(0);
+        scoreRef.current = 0;
+        timeLeftRef.current = 60;
+        endedRef.current = false;
         setTimeLeft(60);
         setGameEnded(false);
         setSelectedAnswer(null);
@@ -328,7 +336,11 @@ export function BranchMaster({ onComplete, onClose, difficulty = "beginner" }: B
     // Timer effect
     useEffect(() => {
         if (gameStarted && !gameEnded && timeLeft > 0) {
-            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+            const timer = setTimeout(() => {
+                if (endedRef.current) return;
+                timeLeftRef.current = timeLeft - 1;
+                setTimeLeft(timeLeft - 1);
+            }, 1000);
             return () => clearTimeout(timer);
         } else if (timeLeft === 0) {
             endGame();
@@ -342,7 +354,8 @@ export function BranchMaster({ onComplete, onClose, difficulty = "beginner" }: B
         setTimeout(() => {
             const isCorrect = answer === selectedChallenges[currentChallenge]?.correctAnswer;
             if (isCorrect) {
-                setScore(score + 10);
+                scoreRef.current += 10;
+                setScore(scoreRef.current);
             }
 
             if (currentChallenge < selectedChallenges.length - 1) {
