@@ -12,6 +12,9 @@ import type { DifficultyLevel } from "~/types";
  */
 
 export const CERTIFICATE_ISSUER = "GitMastery";
+
+/** localStorage: course id → ISO date its certificate was first issued on this device. */
+export const CERTIFICATE_ISSUED_STORAGE_KEY = "gitmastery-certificate-issued";
 export const CERTIFICATE_SIGNATORY = "Mika Stiebitz";
 export const CERTIFICATE_SIGNATORY_ROLE = "Founder, GitMastery";
 
@@ -31,22 +34,56 @@ export interface Certificate {
     level: string;
     levelsTotal: number;
     stagesTotal: number;
-    earned: boolean;
     levelsDone: number;
+    /** Every level of the course is cleared. */
+    levelsComplete: boolean;
+    /** The course's final exam was passed, with the best result so far. */
+    exam: { solved: number; total: number } | null;
+    /** Levels done, exam still to pass: the certificate is one exam away. */
+    examPending: boolean;
+    /** The certificate can be issued. */
+    earned: boolean;
 }
 
-/** Every course with whether it is finished. Order matches the learning path. */
-export function getCertificates(completedLevels: Record<string, number[]>): Certificate[] {
+/**
+ * Where each course's final exam stands, as far as certificates care.
+ *
+ * `grandfathered` lists courses whose certificate was already issued before the exam existed: a
+ * certificate someone has downloaded, printed or put on LinkedIn is not taken back.
+ */
+export interface CertificateExamStatus {
+    passed?: Partial<Record<DifficultyLevel, { solved: number; total: number }>>;
+    grandfathered?: Partial<Record<DifficultyLevel, boolean>>;
+}
+
+/**
+ * Every course with whether its certificate is earned. Order matches the learning path.
+ *
+ * A certificate needs both halves: every level of the course cleared, and its final exam passed (or
+ * a certificate issued before the exam existed). Levels alone used to be enough; the exam is what
+ * makes the certificate say something about the person holding it.
+ */
+export function getCertificates(
+    completedLevels: Record<string, number[]>,
+    examStatus: CertificateExamStatus = {},
+): Certificate[] {
     return difficulties.map(difficulty => {
-        const progress = getDifficultyProgress(difficulty.id as DifficultyLevel, completedLevels);
+        const id = difficulty.id as DifficultyLevel;
+        const progress = getDifficultyProgress(id, completedLevels);
+        const levelsComplete = progress.levelsTotal > 0 && progress.levelsDone === progress.levelsTotal;
+        const exam = examStatus.passed?.[id] ?? null;
+        const cleared = exam !== null || examStatus.grandfathered?.[id] === true;
         return {
-            difficultyId: difficulty.id as DifficultyLevel,
-            title: COURSE_TITLES[difficulty.id as DifficultyLevel],
+            difficultyId: id,
+            title: COURSE_TITLES[id],
             level: difficulty.name,
             levelsTotal: progress.levelsTotal,
             stagesTotal: progress.stagesTotal,
             levelsDone: progress.levelsDone,
-            earned: progress.levelsTotal > 0 && progress.levelsDone === progress.levelsTotal,
+            levelsComplete,
+            exam,
+            examPending: levelsComplete && !cleared,
+            earned: levelsComplete && cleared,
         };
     });
 }
@@ -101,8 +138,9 @@ export function getLinkedInShareUrl(): string {
 }
 
 export function getShareCaption(certificate: Certificate): string {
+    const exam = certificate.exam ? " and passed its timed final exam without hints" : "";
     return [
-        `I just completed the GitMastery ${certificate.title} course — ${certificate.levelsTotal} levels of real Git commands across ${certificate.stagesTotal} stages. 🎮`,
+        `I just completed the GitMastery ${certificate.title} course — ${certificate.levelsTotal} levels of real Git commands across ${certificate.stagesTotal} stages${exam}. 🎮`,
         "",
         "Learn Git by playing it, free in your browser:",
         getPageUrl("/"),
@@ -240,7 +278,13 @@ export async function renderCertificate(options: RenderOptions): Promise<HTMLCan
         L,
         720,
     );
-    ctx.fillText("completed by typing real Git commands in a simulated repository.", L, 768);
+    ctx.fillText(
+        certificate.exam
+            ? `and passed its timed final exam without hints, solving ${certificate.exam.solved} of ${certificate.exam.total} tasks.`
+            : "completed by typing real Git commands in a simulated repository.",
+        L,
+        768,
+    );
 
     // Signature
     ctx.fillStyle = COLORS.ink;

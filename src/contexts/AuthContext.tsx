@@ -488,6 +488,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (result.ok) {
             progressManager.clearOutbox();
             progressManager.clearStars();
+            // As with a local reset: an exam pass vouches for levels that are gone now.
+            progressManager.clearExamResults();
             adopt(result.state);
         }
         return result;

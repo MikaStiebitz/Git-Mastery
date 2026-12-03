@@ -80,6 +80,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const isLeaderboardPage = normalizedPathname === "/leaderboard";
     // The hub and everything under it: a class page or an invite is still "in the classroom".
     const isClassroomPage = normalizedPathname === "/classroom" || normalizedPathname.startsWith("/classroom/");
+    const isExamPage = normalizedPathname.startsWith("/exam/");
 
     const handleLanguageSelect = (langCode: Language) => {
         setLanguage(langCode);
@@ -224,7 +225,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                   ? t("nav.leaderboard")
                   : isClassroomPage
                     ? t("classroom.nav")
-                    : null;
+                    : isExamPage
+                      ? t("exam.title")
+                      : null;
 
     // One definition per destination, so the desktop bar and the mobile drawer can never
     // drift apart.

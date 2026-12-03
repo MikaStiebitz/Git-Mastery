@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allStages } from "~/levels";
+import { EXAM_COURSES } from "~/lib/exam/rules";
 import { getPageUrl } from "~/lib/site";
 import { RESCUE_SITUATIONS } from "~/lib/rescue/situations";
 import { rescueUrl } from "~/lib/rescue/links";
@@ -93,5 +94,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
         }
     });
 
-    return [...staticPages, ...rescuePages, ...levelPages];
+    // One final exam per course
+    const examPages: MetadataRoute.Sitemap = EXAM_COURSES.map(course => ({
+        url: page(`/exam/${course}`),
+        lastModified: new Date(),
+        changeFrequency: "monthly" as const,
+        priority: 0.6,
+    }));
+
+    return [...staticPages, ...rescuePages, ...levelPages, ...examPages];
 }

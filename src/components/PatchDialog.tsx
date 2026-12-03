@@ -21,6 +21,7 @@ import {
     type DialogHunk,
     type FilePatch,
     type HunkDecision,
+    type PatchAnswer,
     type PatchHunk,
     type PatchModeId,
 } from "~/models/git/patch";
@@ -68,8 +69,16 @@ function keyOf(session: PatchSession): number {
     return key;
 }
 
-export function PatchDialog() {
-    const { patchSession, finishPatchSession } = useGameContext();
+/** Which session the picker answers. The game's by default; the exam passes its own task's. */
+export interface PatchDialogController {
+    session: PatchSession | null;
+    finish: (answers: PatchAnswer[]) => void;
+}
+
+export function PatchDialog({ controller }: { controller?: PatchDialogController }) {
+    const game = useGameContext();
+    const patchSession = controller ? controller.session : game.patchSession;
+    const finishPatchSession = controller?.finish ?? game.finishPatchSession;
 
     // Keep showing the last session while the dialog animates out.
     const lastSession = useRef<PatchSession | null>(null);
