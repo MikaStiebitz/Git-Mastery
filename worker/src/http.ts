@@ -8,6 +8,7 @@
  */
 
 import type { Env } from "./types";
+import { MAX_BODY_BYTES } from "./validate";
 
 /** Chromium caps preflight caching at 7200s, so there is no point asking for more. */
 const MAX_AGE_SECONDS = 7200;
@@ -149,6 +150,27 @@ export function isQuotaExhausted(error: unknown): boolean {
         current = current.cause;
     }
     return false;
+}
+
+/**
+ * Read a JSON body, refusing oversized ones before parsing.
+ *
+ * The size check comes first deliberately. Parsing a 90MB body to then discover it has too many
+ * events would be exactly the CPU exhaustion an attacker wants, so the cost of a hostile request
+ * has to stay near zero.
+ */
+export async function readJson(request: Request): Promise<unknown | undefined> {
+    const declared = request.headers.get("Content-Length");
+    if (declared !== null && Number(declared) > MAX_BODY_BYTES) return undefined;
+
+    const text = await request.text().catch(() => null);
+    if (text === null || text.length > MAX_BODY_BYTES) return undefined;
+
+    try {
+        return JSON.parse(text) as unknown;
+    } catch {
+        return undefined;
+    }
 }
 
 export function nowSeconds(): number {

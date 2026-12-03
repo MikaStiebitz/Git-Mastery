@@ -26,6 +26,7 @@ import {
     UserRound,
     ListOrdered,
     LifeBuoy,
+    School,
     MessagesSquare,
 } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
@@ -68,6 +69,10 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const [debugModalOpen, setDebugModalOpen] = useState(false);
     const [languageDialogOpen, setLanguageDialogOpen] = useState(false);
     const [purse, setPurse] = useState({ score: 0, coins: 0 });
+    // Where "Start learning" goes: the level the player is on. A real link, read from the save
+    // after mount like the purse, so it opens in a new tab too and the classroom's unsaved-changes
+    // guard sees it like every other link in the bar.
+    const [learnHref, setLearnHref] = useState("/intro?stage=Intro&level=1");
 
     // Determine which page we're on
     const normalizedPathname = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
@@ -78,6 +83,8 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const isRescuePage = normalizedPathname === "/rescue" || normalizedPathname.startsWith("/rescue/");
     const isArcadePage = normalizedPathname === "/arcade";
     const isLeaderboardPage = normalizedPathname === "/leaderboard";
+    // The hub and everything under it: a class page or an invite is still "in the classroom".
+    const isClassroomPage = normalizedPathname === "/classroom" || normalizedPathname.startsWith("/classroom/");
     const isSimulationPage = normalizedPathname === "/simulation" || normalizedPathname.startsWith("/simulation/");
     const isExamPage = normalizedPathname.startsWith("/exam/");
 
@@ -94,7 +101,13 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     // The arcade readout: points earned and coins left to spend. ProgressManager announces
     // every write, so clearing a level or buying in the shop updates the bar immediately.
     useEffect(() => {
-        const read = () => setPurse({ score: progressManager.getProgress().score, coins: progressManager.getCoins() });
+        const read = () => {
+            const progress = progressManager.getProgress();
+            setPurse({ score: progress.score, coins: progressManager.getCoins() });
+            setLearnHref(
+                `/${progress.currentStage.toLowerCase()}?stage=${progress.currentStage}&level=${progress.currentLevel}`,
+            );
+        };
         read();
         window.addEventListener(ProgressManager.CHANGE_EVENT, read);
         window.addEventListener("storage", read);
@@ -118,16 +131,6 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [mobileMenuOpen]);
-
-    // Navigate to learning - use localStorage for current level
-    const navigateToLearning = () => {
-        const progress = progressManager.getProgress();
-        const stageId = progress.currentStage;
-        const levelId = progress.currentLevel;
-
-        // Navigate to the current level from localStorage
-        router.push(`/${stageId.toLowerCase()}?stage=${stageId}&level=${levelId}`);
-    };
 
     // Debug functions
     const handleDebugNavigateToLevel = (stage: string, level: number) => {
@@ -222,11 +225,13 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                 ? t("nav.arcade")
                 : isLeaderboardPage
                   ? t("nav.leaderboard")
-                  : isSimulationPage
-                    ? t("nav.simulation")
-                    : isExamPage
-                      ? t("exam.title")
-                      : null;
+                  : isClassroomPage
+                    ? t("classroom.nav")
+                    : isSimulationPage
+                      ? t("nav.simulation")
+                      : isExamPage
+                        ? t("exam.title")
+                        : null;
 
     // One definition per destination, so the desktop bar and the mobile drawer can never
     // drift apart.
@@ -250,6 +255,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
         // other reference pages: a fourth labelled destination does not fit the bar at xl.
         ...(auth.enabled
             ? [{ href: "/leaderboard", label: t("nav.leaderboard"), icon: ListOrdered, current: isLeaderboardPage }]
+            : []),
+        // Classes live on accounts too, so the same rule applies, and the same place in the bar:
+        // icon-only beside the board, with its label in the drawer and on hover.
+        ...(auth.enabled
+            ? [{ href: "/classroom", label: t("classroom.nav"), icon: School, current: isClassroomPage }]
             : []),
     ];
 
@@ -309,9 +319,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         className={cn("h-4 w-4 shrink-0", auth.signedIn ? "text-gm-lime" : "text-gm-ink-dim")}
                         aria-hidden="true"
                     />
-                    {/* The name only where the bar has room for it; the button's title and label carry it below. */}
+                    {/* The name steps aside from xl to 2xl, where the destinations take their labels
+                        and the bar has no width left for it (measured: up to 56px too wide in Turkish
+                        at 1280px). The lime icon still says you're signed in. */}
                     {auth.signedIn && (
-                        <span className="text-gm-ink-soft hidden max-w-[10ch] truncate text-xs font-semibold 2xl:block">
+                        <span className="text-gm-ink-soft hidden max-w-[10ch] truncate text-xs font-semibold lg:block xl:hidden 2xl:block">
                             {auth.username}
                         </span>
                     )}
@@ -339,7 +351,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                 </span>
                 {/* Coins are the actionable number, so they stay on a phone; the running
                     total joins them once there is room. An account build's desktop bar has none
-                    to spare below 2xl (it carries the board and the account too). */}
+                    to spare below 2xl: it also carries the board, the classroom and the account. */}
                 <span
                     className={cn(
                         "bg-gm-line hidden h-4 w-px shrink-0 sm:block",
@@ -381,22 +393,24 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                 {/* Which page you're on. The level you're playing is deliberately NOT repeated here:
                     the level page's own header already states "Level 4 · Remote Repositories" directly
                     above the content, and a second truncated copy of it ("L4 Remote Repositori…") only
-                    cost the bar its scarcest resource — width — to say something already on screen. */}
-                {/* It takes the room the bar leaves and gives way when that is too little to read: a
-                    word cut to a sliver (a signed-in bar at 1280px in Spanish) says nothing. */}
+                    cost the bar its scarcest resource — width — to say something already on screen.
+                    For the same reason the label shows whole or not at all: it takes the room the
+                    links leave, and a word cut to "Leaderb…" or a sliver says nothing. The empty
+                    first item is the trick: a label wider than the room wraps onto a second line,
+                    which the one-line box clips, so no width has to be measured in any language. */}
                 {!showLevelInfo && pageLabel && (
-                    <span className="@container hidden min-w-0 flex-1 md:block">
-                        <span className="text-gm-ink-soft block truncate text-sm font-semibold @max-[4.5rem]:hidden">
+                    <span className="hidden h-5 min-w-0 flex-1 flex-wrap overflow-hidden md:flex">
+                        <span className="h-5" aria-hidden="true"></span>
+                        <span className="text-gm-ink-soft text-sm leading-5 font-semibold whitespace-nowrap">
                             {pageLabel}
                         </span>
                     </span>
                 )}
 
-                {/* Tight spacing up to 2xl: at 1280px the bar carries three labelled places, the
-                    reference icons and (in account builds) the board and the account, and the page
-                    label next to the logo should still fit in Spanish and Turkish, the longest
-                    languages (measured with a signed-in user too). */}
-                <div className="ms-auto flex items-center gap-2 2xl:gap-3">
+                {/* Account builds carry three more controls (board, classroom, account); they only fit
+                    up to 2xl with the tighter lg spacing and padding, measured at 1280 to 1440px with
+                    a signed-in user in Spanish and Turkish, the longest languages. */}
+                <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-3" : "xl:gap-3")}>
                     <div className="hidden 2xl:block">
                         <BadgeDisplay />
                     </div>
@@ -410,7 +424,10 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                             .filter(link => link.href !== "/")
                             .map(({ href, label, icon: Icon, current }) => (
                                 <li key={href}>
-                                    <Button variant={current ? "secondary" : "ghost"} className="px-3 2xl:px-4" asChild>
+                                    <Button
+                                        variant={current ? "secondary" : "ghost"}
+                                        className={cn("px-3", auth.enabled ? "2xl:px-4" : "xl:px-4")}
+                                        asChild>
                                         <Link href={href} aria-current={current ? "page" : undefined} title={label}>
                                             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                                             <span className="hidden xl:inline">{label}</span>
@@ -492,10 +509,12 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         <Heart className="text-gm-gold h-4 w-4" aria-hidden="true" />
                     </Button>
 
-                    <Button onClick={navigateToLearning} className="hidden px-3 lg:inline-flex xl:px-4">
-                        <Code className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="hidden xl:inline">{t("nav.startLearning")}</span>
-                        <span className="sr-only xl:hidden">{t("nav.startLearning")}</span>
+                    <Button asChild className="hidden px-3 lg:inline-flex xl:px-4">
+                        <Link href={learnHref}>
+                            <Code className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="hidden xl:inline">{t("nav.startLearning")}</span>
+                            <span className="sr-only xl:hidden">{t("nav.startLearning")}</span>
+                        </Link>
                     </Button>
 
                     {/* Mobile menu button */}
@@ -573,14 +592,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                             {t("sponsor.action")}
                         </Button>
 
-                        <Button
-                            className="mt-2 w-full"
-                            onClick={() => {
-                                navigateToLearning();
-                                setMobileMenuOpen(false);
-                            }}>
-                            <Code className="h-4 w-4" aria-hidden="true" />
-                            {t("nav.startLearning")}
+                        <Button asChild className="mt-2 w-full">
+                            <Link href={learnHref} onClick={() => setMobileMenuOpen(false)}>
+                                <Code className="h-4 w-4" aria-hidden="true" />
+                                {t("nav.startLearning")}
+                            </Link>
                         </Button>
                     </div>
                 </div>
