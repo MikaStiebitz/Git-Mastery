@@ -154,6 +154,12 @@ export type LevelRequirement = {
     checkCurrentBranchNot?: string; // HEAD must have moved off this branch
     checkAllFilesStaged?: boolean; // Nothing in the working tree may be left unstaged
     checkDiffHasContent?: boolean; // The diff this command would show is non-empty
+    checkConfigSet?: string; // `git config` has a non-empty value for this key ("user.name")
+    checkFileNotContains?: { path: string; text: string }; // This working-tree file must not contain the text
+
+    // State-based check: every one of these paths is ignored by .gitignore (completes on its own,
+    // like checkFileChanged, as soon as the player has written the patterns).
+    checkPathsIgnored?: string[];
 };
 
 export type StoryContext = {

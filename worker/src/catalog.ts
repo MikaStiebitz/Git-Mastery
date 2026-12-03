@@ -25,17 +25,17 @@ export const LEVEL_COINS = 10;
  * use the lowercase form throughout so one level cannot be banked twice under two spellings.
  */
 export const STAGE_LEVELS: Readonly<Record<string, readonly number[]>> = Object.freeze({
-    intro: [1, 2, 3, 4],
-    files: [1, 2, 3, 4],
+    intro: [1, 2, 3, 4, 5],
+    files: [1, 2, 3, 4, 5],
     branches: [1, 2, 3, 4, 5, 6],
     merge: [1, 2, 3, 4],
     rebase: [1, 2, 3, 4, 5],
-    remote: [1, 2, 3, 4],
-    workflow: [1, 2, 3, 4],
-    teamwork: [1, 2, 3, 4],
-    reset: [1, 2, 3, 4],
+    remote: [1, 2, 3, 4, 5],
+    workflow: [1, 2, 3, 4, 5],
+    teamwork: [1, 2, 3, 4, 5],
+    reset: [1, 2, 3, 4, 5],
     stash: [1, 2, 3, 4],
-    advanced: [1, 2, 3, 4],
+    advanced: [1, 2, 3, 4, 5],
     archaeology: [1, 2, 3, 4],
     mastery: [1, 2, 3, 4],
 });
@@ -102,7 +102,7 @@ export const SHOP_PRICES: Readonly<Record<string, number>> = Object.freeze({
     "double-xp": 120,
     "emoji-commits": 35,
     "pro-tips": 60,
-    "git-legend": 200,
+    "git-legend": 275,
 });
 
 /** The `git gud` terminal easter egg. Awarded once ever, guarded across cloud resets. */
