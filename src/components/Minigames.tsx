@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import {
     Dialog,
@@ -15,7 +14,8 @@ import { Gamepad2 } from "lucide-react";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useGameContext } from "~/contexts/GameContext";
 import { MinigameGrid } from "~/components/minigames/MinigameGrid";
-import { MINIGAMES } from "~/components/minigames/registry";
+import { MinigameResult } from "~/components/minigames/MinigameResult";
+import { useMinigameSession } from "~/components/minigames/useMinigameSession";
 
 interface MinigamesProps {
     isOpen: boolean;
@@ -25,24 +25,20 @@ interface MinigamesProps {
 export function Minigames({ isOpen, onClose }: MinigamesProps) {
     const { t } = useLanguage();
     const { progressManager, currentDifficulty } = useGameContext();
-    const [activeMinigame, setActiveMinigame] = useState<string | null>(null);
-
-    const activeDef = MINIGAMES.find(game => game.id === activeMinigame) ?? null;
-
-    const handleMinigameComplete = (gameId: string, score: number) => {
-        // The coins are the arcade's advertised reward from the registry; `score` is what the
-        // player just scored. Passing `score` as the reward — which this used to do — paid out a
-        // time-dependent number many times larger than the "+10" on the card.
-        const reward = MINIGAMES.find(game => game.id === gameId)?.coins ?? 0;
-        progressManager.completeMinigame(gameId, reward, score);
-        setActiveMinigame(null);
-    };
+    const { activeDef, run, round, play, playAgain, leave, complete } = useMinigameSession(progressManager);
 
     return (
-        <Dialog open={isOpen} onOpenChange={onClose}>
+        <Dialog
+            open={isOpen}
+            onOpenChange={open => {
+                // Closing leaves the game, so reopening starts at the arcade grid and a game that was
+                // still running cannot post its score into the next visit.
+                if (!open) leave();
+                onClose();
+            }}>
             <DialogContent
                 className="sm:max-w-3xl"
-                showClose={!activeMinigame} // Hide X button when a minigame is active
+                showClose={!activeDef} // Hide X button when a minigame is active
             >
                 {activeDef ? (
                     <>
@@ -52,11 +48,22 @@ export function Minigames({ isOpen, onClose }: MinigamesProps) {
                             </VisuallyHidden>
                         </DialogHeader>
                         <div>
-                            <activeDef.Component
-                                onComplete={score => handleMinigameComplete(activeDef.id, score)}
-                                onClose={() => setActiveMinigame(null)}
-                                difficulty={currentDifficulty}
-                            />
+                            {run ? (
+                                <MinigameResult
+                                    run={run}
+                                    gameName={t(activeDef.nameKey)}
+                                    closeLabel={t("minigame.close")}
+                                    onClose={leave}
+                                    onPlayAgain={playAgain}
+                                />
+                            ) : (
+                                <activeDef.Component
+                                    key={round}
+                                    onComplete={score => complete(activeDef.id, round, score)}
+                                    onClose={leave}
+                                    difficulty={currentDifficulty}
+                                />
+                            )}
                         </div>
                     </>
                 ) : (
@@ -75,7 +82,7 @@ export function Minigames({ isOpen, onClose }: MinigamesProps) {
                         <MinigameGrid
                             className="mt-5"
                             completedMinigames={progressManager.getCompletedMinigames()}
-                            onPlay={setActiveMinigame}
+                            onPlay={play}
                         />
 
                         <DialogFooter>

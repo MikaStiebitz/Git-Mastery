@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import { Input } from "~/components/ui/input";
@@ -109,6 +109,12 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
     const [currentChallenge, setCurrentChallenge] = useState(0);
     const [score, setScore] = useState(0);
     const [timeLeft, setTimeLeft] = useState(90); // 90 seconds for more thoughtful responses
+    // The final score is reported from a timeout set when the last answer came in, and the closures
+    // there still hold the score and clock of that earlier render: the last answer's points went
+    // missing from the result. Refs always hold the current values.
+    const scoreRef = useRef(0);
+    const timeLeftRef = useRef(90);
+    const endedRef = useRef(false);
     const [gameStarted, setGameStarted] = useState(false);
     const [gameEnded, setGameEnded] = useState(false);
     const [commitMessage, setCommitMessage] = useState("");
@@ -140,12 +146,11 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
     };
 
     const endGame = useCallback(() => {
-        if (!gameEnded) {
-            setGameEnded(true);
-            const finalScore = Math.max(0, score + timeLeft); // Bonus points for remaining time
-            onComplete(finalScore);
-        }
-    }, [gameEnded, score, timeLeft, onComplete]);
+        if (endedRef.current) return;
+        endedRef.current = true;
+        setGameEnded(true);
+        onComplete(Math.max(0, scoreRef.current + timeLeftRef.current));
+    }, [onComplete]);
 
     const startGame = () => {
         const challenges = getFilteredChallenges(difficulty);
@@ -153,6 +158,9 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
         setGameStarted(true);
         setCurrentChallenge(0);
         setScore(0);
+        scoreRef.current = 0;
+        timeLeftRef.current = 90;
+        endedRef.current = false;
         setTimeLeft(90);
         setGameEnded(false);
         setCommitMessage("");
@@ -162,7 +170,11 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
     // Timer effect
     useEffect(() => {
         if (gameStarted && !gameEnded && timeLeft > 0) {
-            const timer = setTimeout(() => setTimeLeft(timeLeft - 1), 1000);
+            const timer = setTimeout(() => {
+                if (endedRef.current) return;
+                timeLeftRef.current = timeLeft - 1;
+                setTimeLeft(timeLeft - 1);
+            }, 1000);
             return () => clearTimeout(timer);
         } else if (timeLeft === 0) {
             endGame();
@@ -203,7 +215,9 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
     };
 
     const handleSubmitCommit = () => {
-        if (!commitMessage.trim()) return;
+        // Enter still reaches the field while the feedback shows; without this, holding it down
+        // scored the same scenario again on every key repeat.
+        if (!commitMessage.trim() || feedback.type !== null) return;
 
         const challenge = selectedChallenges[currentChallenge];
         if (!challenge) return;
@@ -211,7 +225,8 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
         const result = evaluateCommitMessage(commitMessage, challenge);
 
         if (result.isGood) {
-            setScore(score + result.points);
+            scoreRef.current += result.points;
+            setScore(scoreRef.current);
             setFeedback({
                 type: "good",
                 message: result.points === 15 ? "Excellent commit message! 🎉" : "Good commit message! 👍",
@@ -356,6 +371,7 @@ export function CommitChampion({ onComplete, onClose, difficulty = "beginner" }:
                         placeholder="e.g., Fix user login validation bug"
                         className="[font-family:var(--font-code)]"
                         maxLength={72}
+                        readOnly={feedback.type !== null}
                         onKeyPress={e => {
                             if (e.key === "Enter" && commitMessage.trim()) {
                                 handleSubmitCommit();
