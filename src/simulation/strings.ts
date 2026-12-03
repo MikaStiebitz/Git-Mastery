@@ -4,6 +4,7 @@ import casesDe from "~/translations/de/simulation";
 import casesEs from "~/translations/es/simulation";
 import casesFa from "~/translations/fa/simulation";
 import casesHi from "~/translations/hi/simulation";
+import casesPtBR from "~/translations/pt-BR/simulation";
 import casesTr from "~/translations/tr/simulation";
 
 /**
@@ -19,5 +20,6 @@ export const SIM_STRINGS: Record<Language, Record<string, string>> = {
     es: casesEs,
     fa: casesFa,
     hi: casesHi,
+    "pt-BR": casesPtBR,
     tr: casesTr,
 };

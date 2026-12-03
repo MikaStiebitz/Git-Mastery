@@ -43,6 +43,14 @@ describe("real words and surnames that a naive word list would reject", () => {
         "assistant",
         "associate",
         "cucumber",
+        // Portuguese: the list has `pinto`, `amador` and `aranha`, which are also common surnames.
+        "Pinto",
+        "Amador",
+        "Aranha",
+        "Ariano",
+        "Cunha",
+        "Cerveira",
+        "Oliveira",
     ];
 
     for (const name of names) {
@@ -68,6 +76,11 @@ describe("slurs are refused however they are spelled", () => {
         "arschloch",
         "4rschl0ch",
         "Sch3isse",
+        "caralho",
+        "c4r4lh0",
+        "M3rd4",
+        "filhodaputa_vadia",
+        "paneleiro",
     ];
 
     for (const name of names) {

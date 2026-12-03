@@ -4,38 +4,46 @@ Decisões de vocabulário usadas em `src/translations/pt-BR/`. A regra geral é 
 
 ## Manter em inglês
 
-`commit`, `branch`, `merge`, `push`, `pull`, `fetch`, `rebase`, `stash`, `reset` (comando Git), `checkout`, `switch`, `clone`, `remote`, `origin`, `main`, `develop`, `feature` (nome de branch), `hotfix`, `HEAD`, `hash`, `tag`, `PR/MR`, `fork`, `deploy`, `rollback`, `bug`, `feedback`, `Playground`, `Arcade`, `XP`, `FAQ`, `Git Gud`, `Committer`, `Brancher`, `Merger`, `Rebaser`, `Maintainer`.
+`commit`, `branch`, `merge`, `push`, `pull`, `fetch`, `rebase`, `stash`, `reset` (comando Git), `checkout`, `switch`, `clone`, `remote`, `origin`, `main`, `develop`, `feature` (nome de branch), `hotfix`, `HEAD`, `hash`, `tag`, `PR/MR`, `fork`, `deploy`, `rollback`, `bug`, `feedback`, `Playground`, `Arcade`, `Reflog Rescue` (nome do minijogo), `reflog`, `cherry-pick`, `XP`, `FAQ`, `Git Gud`, `Committer`, `Brancher`, `Merger`, `Rebaser`, `Maintainer`.
 
 ## Traduzir
 
-| Inglês                      | pt-BR                   |
-| --------------------------- | ----------------------- |
-| repository                  | repositório             |
-| working tree                | árvore de trabalho      |
-| working directory           | diretório de trabalho   |
-| staging area                | área de staging         |
-| commit message              | mensagem de commit      |
-| merge conflict              | conflito de merge       |
-| history                     | histórico               |
-| leaderboard                 | ranking                 |
-| achievements                | conquistas              |
-| stars                       | estrelas                |
-| shop                        | loja                    |
-| coins                       | moedas                  |
-| account                     | conta                   |
-| sign in / sign out          | entrar / sair           |
-| username / password         | nome de usuário / senha |
-| hint                        | dica                    |
-| challenge                   | desafio                 |
-| level                       | nível                   |
-| stage (substantivo do jogo) | etapa                   |
-| stage (verbo: stage a file) | preparar                |
-| progress                    | progresso               |
-| difficulty                  | dificuldade             |
-| badge / mascot              | selo / mascote          |
-| cheat sheet                 | colinha ou guia rápido  |
-| claim reward                | resgatar recompensa     |
-| sponsor / paywall           | patrocinar / plano pago |
+| Inglês                      | pt-BR                    |
+| --------------------------- | ------------------------ |
+| repository                  | repositório              |
+| working tree                | árvore de trabalho       |
+| working directory           | diretório de trabalho    |
+| staging area                | área de staging          |
+| commit message              | mensagem de commit       |
+| merge conflict              | conflito de merge        |
+| history                     | histórico                |
+| leaderboard                 | ranking                  |
+| achievements                | conquistas               |
+| stars                       | estrelas                 |
+| shop                        | loja                     |
+| coins                       | moedas                   |
+| account                     | conta                    |
+| sign in / sign out          | entrar / sair            |
+| username / password         | nome de usuário / senha  |
+| hint                        | dica                     |
+| challenge                   | desafio                  |
+| level                       | nível                    |
+| stage (substantivo do jogo) | etapa                    |
+| stage (verbo: stage a file) | preparar                 |
+| progress                    | progresso                |
+| difficulty                  | dificuldade              |
+| badge / mascot              | selo / mascote           |
+| cheat sheet                 | colinha ou guia rápido   |
+| claim reward                | resgatar recompensa      |
+| sponsor / paywall           | patrocinar / plano pago  |
+| detached HEAD               | HEAD desanexado          |
+| hunk (patch mode)           | trecho                   |
+| teacher / student           | docente / estudante      |
+| classroom                   | turma                    |
+| ours / theirs (conflito)    | nosso / deles            |
+| real cases (simulação)      | casos reais              |
+| emergency finder            | Socorro (página /rescue) |
+| final exam                  | prova final              |
 
 ## Evitar traduções literais
 

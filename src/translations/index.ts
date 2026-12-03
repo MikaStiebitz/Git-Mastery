@@ -131,6 +131,19 @@ import homePtBR from "./pt-BR/home";
 import playgroundPtBR from "./pt-BR/playground";
 import installationPtBR from "./pt-BR/installation";
 import faqPtBR from "./pt-BR/faq";
+import graphPtBR from "./pt-BR/graph";
+import graphExplainPtBR from "./pt-BR/graphExplain";
+import graphActionsPtBR from "./pt-BR/graphActions";
+import classroomPtBR from "./pt-BR/classroom";
+import classroomTeacherPtBR from "./pt-BR/classroomTeacher";
+import simulationPtBR from "./pt-BR/simulation/ui";
+import examPtBR from "./pt-BR/exam";
+import rescuePtBR from "./pt-BR/rescue";
+import pwaPtBR from "./pt-BR/pwa";
+import graphTextPtBR from "./pt-BR/graphText";
+import reflogRescuePtBR from "./pt-BR/reflogRescue";
+import seasonalPtBR from "./pt-BR/seasonal";
+import sharePtBR from "./pt-BR/share";
 
 export const translations = {
     en: {
@@ -273,5 +286,18 @@ export const translations = {
         ...playgroundPtBR,
         ...installationPtBR,
         ...faqPtBR,
+        ...graphPtBR,
+        ...graphExplainPtBR,
+        ...graphActionsPtBR,
+        ...classroomPtBR,
+        ...classroomTeacherPtBR,
+        ...simulationPtBR,
+        ...examPtBR,
+        ...rescuePtBR,
+        ...pwaPtBR,
+        ...graphTextPtBR,
+        ...reflogRescuePtBR,
+        ...seasonalPtBR,
+        ...sharePtBR,
     },
 };

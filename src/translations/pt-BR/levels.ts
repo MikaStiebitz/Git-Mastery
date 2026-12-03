@@ -1,4 +1,4 @@
-const levels = {
+const levels: Record<string, string> = {
     "level.gitTerminal": "Terminal do Git",
     "level.currentChallenge": "Desafio Atual",
     "level.objectives": "Objetivos:",
@@ -172,8 +172,7 @@ const levels = {
     "intro.level1.description": "Crie um novo repositório Git",
     "intro.level1.objective1": "Inicialize um novo repositório",
     "intro.level1.hint1": "Use o comando `git init`",
-    "intro.level1.hint2":
-        "Isso cria uma pasta .git oculta — essa pasta *é* o repositório, onde o Git guarda cada versão",
+    "intro.level1.hint2": "Isso cria uma pasta .git oculta — essa pasta é o repositório, onde o Git guarda cada versão",
     "intro.level1.requirement1.description": "Inicialize um repositório Git",
     "intro.level1.requirement1.success": "Mandou bem! Você criou um repositório Git.",
     "intro.level1.story.title": "Bem-vindo à equipe",
@@ -311,20 +310,20 @@ const levels = {
     "branches.level4.story.realWorldContext":
         "O git checkout foi O comando para operações de branch por anos. Muitos devs e ferramentas ainda o usam. Conhecer os dois te deixa mais versátil em projetos e equipes diferentes.",
     "branches.level4.story.taskIntroduction": "Mude para outra branch usando o comando clássico git checkout.",
-    "branches.level5.name": "Criar branch com switch",
-    "branches.level5.description": "Crie e mude para uma nova branch em um único passo",
-    "branches.level5.objective1": "Crie uma nova branch",
-    "branches.level5.hint1": "Use o comando `git switch -c <new-branch-name>`",
-    "branches.level5.hint2": "A flag -c diz ao switch para criar uma nova branch",
-    "branches.level5.requirement1.description": "Crie e mude para uma nova branch usando git switch -c",
-    "branches.level5.requirement1.success": "Perfeito! Agora você domina os dois métodos de criar branches.",
-    "branches.level5.story.title": "Criação rápida de branch",
+    "branches.level5.name": "Criar branch com checkout",
+    "branches.level5.description": "Crie uma branch e mude para ela do jeito clássico",
+    "branches.level5.objective1": "Crie uma nova branch e mude para ela com git checkout -b",
+    "branches.level5.hint1": "Use o comando `git checkout -b <nome-da-nova-branch>`",
+    "branches.level5.hint2": "O -b diz ao checkout para criar a branch primeiro. Faz o mesmo que `git switch -c`",
+    "branches.level5.requirement1.description": "Crie e mude para uma nova branch usando git checkout -b",
+    "branches.level5.requirement1.success":
+        "Perfeito! Agora você conhece as duas formas de criar uma branch e mudar para ela.",
+    "branches.level5.story.title": "O jeito clássico",
     "branches.level5.story.narrative":
-        "\"Outro truque prático\", diz Sarah. \"Você pode usar 'git switch -c' para criar uma nova branch e mudar para ela ao mesmo tempo.\"\n\nEla explica: \"Esse é o jeito moderno no Git. A flag -c vem de 'create' e faz exatamente o mesmo que o antigo 'git checkout -b', mas é mais clara e intuitiva.\"",
+        '"Mais um comando que você vai ver por toda parte", diz a Sarah. "Antes de o `git switch` existir, todo mundo criava branches com `git checkout -b`. Tutoriais antigos, respostas do Stack Overflow e muitos colegas ainda usam."\n\nEla explica: "`git checkout -b novo-nome` cria a branch e muda para ela, exatamente como `git switch -c novo-nome`. O -b vem de branch. Use o que preferir, mas você precisa reconhecer os dois."',
     "branches.level5.story.realWorldContext":
-        "O padrão switch -c é o método moderno e recomendado para criar e trocar de branch. Ele foi introduzido no Git 2.23 para separar as operações de branch das outras funções do checkout e deixá-las mais intuitivas.",
-    "branches.level5.story.taskIntroduction":
-        "Crie uma nova branch usando git switch -c e mude para ela automaticamente.",
+        "O `git checkout -b` existe desde os primeiros tempos do Git e funciona em qualquer lugar. Desde o Git 2.23, o `git switch -c` faz o mesmo trabalho com um nome mais claro, porque o `git checkout` também restaura arquivos, o que é fácil de confundir.",
+    "branches.level5.story.taskIntroduction": "Crie uma nova branch e mude para ela usando `git checkout -b`.",
     "merge.name": "Fazendo merge de branches",
     "merge.description": "Aprenda a fazer merge de branches",
     "merge.level1.name": "Fazendo merge da branch de feature",
@@ -336,7 +335,7 @@ const levels = {
     "merge.level1.requirement1.success": "Excelente! A feature foi integrada na develop.",
     "merge.level1.story.title": "Code review e integração",
     "merge.level1.story.narrative":
-        '"Sua feature está pronta!", diz Sarah, a líder da equipe. "Mas antes de fazer push para a main, precisamos fazer merge dela na branch develop e testar."\n\nEla explica: "Em equipes profissionais, nunca fazemos merge direto na main. Primeiro feature → develop para testar, depois develop → main para produção."',
+        '"Sua feature está pronta!", diz a Sarah, a desenvolvedora sênior. "Mas antes de enviá-la para a main, precisamos fazer o merge dela na branch develop e testar."\n\nEla explica: "Em times profissionais, nunca fazemos merge direto na main. Primeiro feature → develop para testar, depois develop → main para produção."',
     "merge.level1.story.realWorldContext":
         "🔍 Boa prática: pull requests\n\nEm projetos reais, você criaria agora um pull request (PR) ou merge request (MR) no GitHub/GitLab:\n\n1️⃣ Você faz push da sua branch de feature\n\n2️⃣ Você abre um PR: feature/user-auth → develop\n\n3️⃣ Os membros da equipe revisam seu código\n\n4️⃣ Após a aprovação, o PR é mesclado\n\nIsso permite code reviews, discussões e testes automáticos antes do merge! 🚀",
     "merge.level1.story.taskIntroduction":
@@ -518,11 +517,11 @@ const levels = {
     "reset.level2.objective1": "Descarte por completo o último commit problemático",
     "reset.level2.objective2": "Faça reset para HEAD para entender que isso não faz nada",
     "reset.level2.objective3": "Volte vários commits e descarte tudo",
-    "reset.level2.hint1": "⚠️  AVISO: --hard é DESTRUTIVO! Todas as alterações são perdidas para sempre!",
+    "reset.level2.hint1": "⚠️  ATENÇÃO: --hard é DESTRUTIVO! Alterações sem commit são perdidas para sempre!",
     "reset.level2.hint2": "Veja o que você vai perder primeiro: git log --oneline",
     "reset.level2.hint3": "git reset --hard HEAD~1 remove o último commit E todas as alterações",
     "reset.level2.hint4": "git reset --hard HEAD não faz nada (você já está em HEAD)",
-    "reset.level2.hint5": "git reset --hard HEAD~3 volta 3 commits e apaga tudo",
+    "reset.level2.hint5": 'git reset --hard HEAD~2 volta 2 commits, até "Add user dashboard"',
     "reset.level2.hint6": "Use isso quando quiser jogar fora código ruim de vez",
     "reset.level2.hint7": "💡 Na vida real: só use --hard em código que você ainda não fez push!",
     "reset.level2.requirement1.description": "Descarte o último commit usando --hard",
@@ -533,7 +532,7 @@ const levels = {
     "reset.level2.requirement3.success": "💥 Vários commits destruídos! O diretório de trabalho está limpo de novo!",
     "reset.level2.story.title": "Entendendo o git reset --hard — A OPÇÃO NUCLEAR",
     "reset.level2.story.narrative":
-        '⚠️  **Entendendo o git reset --hard — A OPÇÃO NUCLEAR**\n\n**A situação:**\nÉ sexta à noite. Você passou o dia todo experimentando uma feature nova:\n- Commit 6: "Try experimental algorithm v3" — Completamente quebrado! 💀\n- Commit 5: "Try experimental algorithm v2" — Ainda quebrado! 🐛\n- Commit 4: "Try experimental algorithm v1" — Nada! ❌\n- Commit 3: "Add user dashboard" — Esse funcionava! ✅\n- Commit 2: "Add user authentication" — Bom ✅\n- Commit 1: "Initial project" — Bom ✅\n\nVocê percebe: esses experimentos são lixo. Você quer que eles SUMAM. Para sempre. 💣\n\n**O que é git reset --hard?**\nLembra da metáfora das caixas? 📦📦📦\n\n`git reset --soft` removia caixas mas mantinha os itens na mesa de staging.\n\n`git reset --hard` remove as caixas E joga todos os itens no lixo! 🗑️\n\n**⚠️  CRÍTICO: isso é DESTRUTIVO e PERMANENTE!**\n- Os commits são apagados do histórico\n- TODAS as alterações de arquivos são apagadas\n- O diretório de trabalho é limpo\n- A área de staging é limpa\n- **NÃO TEM DESFAZER!**\n\n**Três formas de usar git reset --hard:**\n\n**1. Destrua o último commit (mais comum):**\n`git reset --hard HEAD~1`\n- Remove o último commit\n- Apaga todas as alterações desse commit\n- O diretório de trabalho fica como no commit anterior\n- ⚠️  As alterações se foram PARA SEMPRE!\n\n**2. Reset para HEAD (didático — não faz nada):**\n`git reset --hard HEAD`\n- Significa "deixe meu diretório de trabalho igual a HEAD"\n- Como você já está em HEAD, nada muda\n- Bom para entender: HEAD = posição atual\n\n**3. Destrua vários commits:**\n`git reset --hard HEAD~4`\n- Volta 4 commits\n- Os 4 commits são APAGADOS do histórico\n- Todas as alterações desses commits são APAGADAS\n- É como se nunca tivessem existido! 👻\n\n**Quando usar --hard:**\n- ✅ O experimento falhou, jogue fora\n- ✅ Quebrou tudo, precisa recomeçar\n- ✅ Fez commit de segredos/senhas sem querer\n- ❌ NÃO em commits que você já fez push!\n- ❌ NÃO se você pode precisar das alterações depois!\n\n**Sua missão:**\n\n**Etapa 1:** destrua o último commit quebrado\n`git reset --hard HEAD~1`\nConfira com `git status` — diretório de trabalho limpo! 🧹\n\n**Etapa 2:** tente fazer reset para HEAD (prática segura)\n`git reset --hard HEAD`\nNada acontece — você já está lá!\n\n**Etapa 3:** destrua vários experimentos falhos\n`git reset --hard HEAD~3`\nOs 3 commits ruins sumiram! É como se a sexta nunca tivesse acontecido! 😅\n\n**Lembre-se:**\n- 💥 Esta é a OPÇÃO NUCLEAR\n- 🗑️  Tudo é apagado — commits E alterações\n- ⏪ Não dá para desfazer (a menos que você tenha o hash do commit)\n- 🎯 Use só quando tiver 100% de certeza\n- ⚠️  NUNCA use em commits já enviados!\n\n**Curiosidade:** desenvolvedores profissionais dizem "vou dar um hard reset nisso" quando querem recomeçar do zero! 🔥\n\nPronto para praticar destruição segura? Vamos lá! 💪',
+        '⚠️  **Entendendo o git reset --hard - A OPÇÃO NUCLEAR**\n\n**A situação:**\nÉ sexta-feira à noite. Você passou o dia inteiro experimentando uma nova funcionalidade:\n- Commit 6: "Try experimental algorithm v3" - Completamente quebrado! 💀\n- Commit 5: "Try experimental algorithm v2" - Ainda quebrado! 🐛\n- Commit 4: "Try experimental algorithm v1" - Nada feito! ❌\n- Commit 3: "Add user dashboard" - Esse funcionava! ✅\n- Commit 2: "Add user authentication" - Bom ✅\n- Commit 1: "Initial project" - Bom ✅\n\nVocê percebe: esses experimentos são lixo. Você quer que eles SUMAM. Para sempre. 💣\n\n**O que é o git reset --hard?**\nLembra da metáfora das caixas? 📦📦📦\n\nO `git reset --soft` tirava caixas, mas mantinha os itens na mesa de staging.\n\nO `git reset --hard` tira as caixas E joga todos os itens no lixo! 🗑️\n\n**⚠️  CRÍTICO: isto é DESTRUTIVO!**\n- Os commits somem da sua branch (só o reflog se lembra deles por um tempo)\n- TODAS as alterações em arquivos são apagadas\n- O diretório de trabalho é limpo\n- A área de staging é esvaziada\n- **Alterações sem commit são perdidas para sempre: o Git nunca as guardou!**\n\n**Três jeitos de usar o git reset --hard:**\n\n**1. Destruir o último commit (o mais comum):**\n`git reset --hard HEAD~1`\n- Remove o último commit\n- Apaga todas as alterações desse commit\n- O diretório de trabalho fica igual ao commit anterior\n- ⚠️  Alterações sem commit SOMEM PARA SEMPRE!\n\n**2. Resetar para o HEAD (didático - não faz nada):**\n`git reset --hard HEAD`\n- Significa "deixe meu espaço de trabalho igual ao HEAD"\n- Como você já está no HEAD, nada muda\n- Bom para entender: HEAD = posição atual\n\n**3. Destruir vários commits:**\n`git reset --hard HEAD~4`\n- Volta 4 commits\n- Os 4 commits são APAGADOS do histórico\n- Todas as alterações desses commits são APAGADAS\n- É como se nunca tivessem existido! 👻\n\n**Quando usar o --hard:**\n- ✅ O experimento deu errado, jogue fora\n- ✅ Quebrou tudo, precisa recomeçar\n- ✅ Commitou segredos/senhas por engano\n- ❌ NÃO em commits que você já enviou por push!\n- ❌ NÃO se você puder precisar das alterações depois!\n\n**Sua missão:**\n\n**Passo 1:** Destrua o último commit quebrado\n`git reset --hard HEAD~1`\nConfira com `git status` - o espaço de trabalho está limpo! 🧹\n\n**Passo 2:** Tente resetar para o HEAD (prática segura)\n`git reset --hard HEAD`\nNada acontece - você já está lá!\n\n**Passo 3:** Destrua vários experimentos fracassados\n`git reset --hard HEAD~2`\nOs dois últimos experimentos se foram, e você está de volta em "Add user dashboard". É como se a sexta-feira nunca tivesse acontecido! 😅\n\n**Lembre-se:**\n- 💥 Esta é a OPÇÃO NUCLEAR\n- 🗑️  Tudo é apagado - commits E alterações\n- ⏪ Commits ainda podem ser resgatados com `git reflog`, trabalho sem commit não\n- 🎯 Só use quando tiver 100% de certeza\n- ⚠️  NUNCA use em commits que já foram enviados por push!\n\n**Curiosidade:** Devs profissionais dizem "vou dar um hard reset nisso" quando querem recomeçar do zero! 🔥\n\nPronto para praticar a destruição segura? Vamos lá! 💪',
     "reset.level2.story.realWorldContext":
         "--hard reset é uma ferramenta poderosa, mas perigosa. É usado quando você realmente precisa de um recomeço limpo. Em equipes, tome cuidado com reset em commits já enviados — isso pode confundir os outros.",
     "reset.level2.story.taskIntroduction":
@@ -618,7 +617,7 @@ const levels = {
     "rebase.level4.story.narrative":
         '"Vejo que, enquanto você trabalhava na sua feature, outra pessoa fez push de mudanças na branch main", aponta Sarah. "Antes de mesclarmos seu trabalho, você deve incorporar essas últimas mudanças."\n\nEla continua: "Em vez de fazer merge da main na sua branch, o que cria um commit de merge, eu recomendo fazer rebase da sua branch sobre a main. Isso mantém o histórico mais limpo."',
     "rebase.level4.story.realWorldContext":
-        "Em ambientes colaborativos, as branches main são atualizadas com frequência. Fazer rebase de branches feature sobre a main é um fluxo comum que ajuda a evitar conflitos de merge e mantém as branches feature atualizadas.",
+        "Em times, a main muda o tempo todo. Fazer rebase da sua branch de feature em cima da main a mantém atualizada e dá um histórico limpo e linear. Isso não faz os conflitos desaparecerem: se os seus commits mexem nas mesmas linhas que os novos commits da main, você resolve os conflitos durante o rebase, um commit por vez, na sua própria branch.",
     "rebase.level4.story.taskIntroduction":
         "Faça rebase da sua branch feature sobre a branch main atualizada para incorporar as últimas mudanças.",
     "advanced.name": "Técnicas avançadas de Git",
@@ -640,7 +639,7 @@ const levels = {
     "advanced.level1.requirement3.success": "Excelente! Suas tags já estão disponíveis para o time.",
     "advanced.level1.story.title": "Marcando momentos importantes",
     "advanced.level1.story.narrative":
-        '"Estamos prestes a fazer deploy da versão 1.0 em produção", anuncia sua líder de equipe. "Antes disso, precisamos criar uma tag neste commit. Tags são como marcadores no seu histórico do Git — elas marcam pontos importantes, como releases."\n\nEla continua: "Diferente das branches, que avançam com novos commits, as tags ficam fixas. Isso significa que sempre podemos voltar exatamente ao que entregamos na v1.0, mesmo anos depois."\n\n"Em times profissionais, todo release de produção recebe uma tag. Isso é essencial para depuração, rollbacks e changelogs."',
+        '"As correções de bugs estão prontas, e a versão 1.0.1 vai para produção hoje", anuncia a Sarah. "Antes do deploy, vamos marcar este commit com uma tag. Tags são como marcadores no histórico do Git: assinalam pontos importantes, como releases."\n\nEla continua: "Diferente de uma branch, que avança a cada novo commit, uma tag fica parada. Assim, mesmo daqui a anos, a gente consegue fazer checkout exatamente do que entregou como v1.0.1. Use uma tag anotada com `-a`: ela também guarda quem criou a tag, quando e uma mensagem."\n\n"Mais uma coisa: um `git push` normal não envia tags. Envie-as com `git push --tags`, para que o time e o servidor de build possam vê-las."',
     "advanced.level1.story.realWorldContext":
         "Tags são padrão de mercado para marcar releases. Elas viabilizam versionamento semântico (v1.0.0), tornam rollbacks seguros e ajudam o time a se comunicar sobre versões específicas.",
     "advanced.level1.story.taskIntroduction":
@@ -679,7 +678,8 @@ const levels = {
         '"Este commit quebrou alguma coisa, mas não consigo ver o que mudou", diz seu colega.\n\n"Use git show!" você responde com confiança. "Ele mostra tudo sobre um commit: a mensagem, quem fez, quando e, o mais importante, as mudanças reais no código."\n\n"É como uma lupa para commits. Essencial para code reviews, depuração e para entender o que os colegas mudaram."',
     "advanced.level3.story.realWorldContext":
         "git show é uma ferramenta fundamental para code review e depuração. É usado o tempo todo em pull requests e ao investigar problemas.",
-    "advanced.level3.story.taskIntroduction": "Inspecione o commit mais recente usando: git show",
+    "advanced.level3.story.taskIntroduction":
+        "Encontre o hash de um commit com `git log --oneline` e depois inspecione esse commit com `git show <hash>`.",
     "workflow.name": "Workflows Git",
     "workflow.description": "Domine workflows Git profissionais e padrões de colaboração",
     "workflow.level1.name": "Workflow de feature branch",
@@ -903,30 +903,31 @@ const levels = {
         "Merges complexos entre várias branches são comuns em projetos grandes com vários fluxos de desenvolvimento em paralelo. Dominar essa habilidade é essencial para devs sêniores e líderes técnicos.",
     "mastery.level1.story.taskIntroduction":
         "Faça merge de três branches de feature com mudanças sobrepostas e resolva todos os conflitos para criar uma base de código unificada.",
-    "mastery.level2.name": "Git hooks e automação",
-    "mastery.level2.description":
-        "Implemente git hooks para automatizar fluxos de trabalho e garantir padrões de qualidade",
-    "mastery.level2.objective1": "Crie hooks de pre-commit para qualidade de código",
-    "mastery.level2.objective2": "Configure hooks de post-commit para notificações",
-    "mastery.level2.objective3": "Implemente hooks do lado do servidor",
-    "mastery.level2.objective4": "Monte pipelines de fluxo de trabalho automatizados",
-    "mastery.level2.hint1": "Hooks de pre-commit rodam antes de o commit ser criado",
-    "mastery.level2.hint2": "Hooks de post-commit rodam depois de commits bem-sucedidos",
-    "mastery.level2.hint3": "Use exit codes para impedir commits nos hooks de pre-commit",
-    "mastery.level2.hint4": "Hooks do lado do servidor controlam o que pode entrar com push",
-    "mastery.level2.requirement1.description": "Torne o hook de pre-commit executável",
-    "mastery.level2.requirement1.success": "Hook de pre-commit ativado!",
-    "mastery.level2.requirement2.description": "Prepare arquivos para testar o hook de pre-commit",
-    "mastery.level2.requirement2.success": "Arquivos preparados!",
-    "mastery.level2.requirement3.description": "Tente fazer um commit para disparar as verificações de qualidade",
-    "mastery.level2.requirement3.success": "Verificações de qualidade passaram!",
+    "mastery.level2.name": "Trabalhando com hooks do Git",
+    "mastery.level2.description": "Veja o que um hook de pre-commit verifica e faça um commit que passe nele",
+    "mastery.level2.objective1": "Revise sua alteração com git diff, do jeito que o hook vai enxergá-la",
+    "mastery.level2.objective2": "Remova a chave de API escrita direto no código e prepare sua alteração",
+    "mastery.level2.objective3": "Faça o commit de uma alteração que passe no hook de pre-commit",
+    "mastery.level2.hint1": "`cat .git/hooks/pre-commit` mostra o script que o Git roda antes de cada commit",
+    "mastery.level2.hint2": "`git diff` mostra a linha com `sk-test-`: exatamente o que o hook bloquearia",
+    "mastery.level2.hint3":
+        "Edite o `src/main.js` e leia a chave de uma variável de ambiente, por exemplo `const apiKey = process.env.PRICE_API_KEY;`",
+    "mastery.level2.hint4": 'Depois `git add src/main.js` e `git commit -m "Load price API key from environment"`',
+    "mastery.level2.requirement1.description": "Revise sua alteração com git diff",
+    "mastery.level2.requirement1.success":
+        "Achou: uma chave de API escrita direto no código. O hook impediria este commit.",
+    "mastery.level2.requirement2.description": "Prepare o src/main.js sem a chave de API",
+    "mastery.level2.requirement2.success":
+        "Preparado, e sem nenhuma chave à vista. A busca do hook não encontraria nada.",
+    "mastery.level2.requirement3.description": "Faça o commit da alteração já limpa",
+    "mastery.level2.requirement3.success": "Commit feito! Lint, testes e a verificação de segredos passariam.",
     "mastery.level2.story.title": "O guardião da qualidade",
     "mastery.level2.story.narrative":
-        '⚡ Você foi promovido a DevOps Engineer, e sua primeira missão é implementar o "Guardião da Qualidade" - um sistema automatizado que impede que código ruim entre no repositório.\n\nA equipe de desenvolvimento cresceu rápido, e com o crescimento vem a inconsistência:\n- Commits sem os testes devidos\n- Violações de estilo de código\n- Segredos commitados por acidente\n- Builds quebrados enviados para a main\n\nSua líder de equipe, Sarah, explica a visão:\n\n"Precisamos de automação para garantir nossos padrões de qualidade. Todo commit deve ser verificado automaticamente para:\n- Lint e estilo de código\n- Testes unitários passando\n- Vulnerabilidades de segurança\n- Padrões de mensagem de commit"\n\n"Git hooks são perfeitos para isso. São scripts que rodam em pontos específicos do fluxo do Git. Pense neles como portões de qualidade pelos quais o código precisa passar."\n\nO ecossistema de hooks:\n- pre-commit: roda verificações antes de os commits serem criados\n- pre-push: valida antes de fazer push para o remote\n- post-commit: envia notificações ou dispara builds\n- Hooks do lado do servidor: controlam o que pode entrar com push\n\nSua missão:\n1. Implementar um hook de pre-commit para verificações de qualidade\n2. Configurar testes e lint automatizados\n3. Criar sistemas de notificação\n4. Montar um pipeline de qualidade completo\n\nEste é um trabalho de infraestrutura que vai beneficiar todo dev do seu time. Você não está só escrevendo código - está construindo a base da qualidade de código.',
+        'No mês passado alguém enviou uma chave de API de teste para o repositório, e o time passou uma tarde trocando chaves por toda parte. Desde então, o repositório de cada desenvolvedor tem um **hook de pre-commit**.\n\n"Um hook é um script em `.git/hooks/`", explica o Alex. "O Git roda o `pre-commit` logo antes de criar um commit. Se o script terminar com erro, o commit é cancelado. O nosso roda o linter e os testes, e procura chaves de API nas alterações preparadas. Dê uma olhada: `cat .git/hooks/pre-commit`."\n\nSua nova funcionalidade de preços funciona, mas o `src/main.js` contém `const apiKey = \'sk-test-51Hx9f2\';`. O hook bloquearia esse commit.\n\n"Confira sua alteração com `git diff` e depois leia a chave de uma variável de ambiente em vez de colá-la no código. Prepare o arquivo e faça o commit."\n\n*Observação: este simulador não executa scripts de hook. O Git de verdade rodaria este antes de cada commit; aqui o nível confere a mesma regra para você.*',
     "mastery.level2.story.realWorldContext":
-        "Git hooks são essenciais para implementar garantia de qualidade automatizada e automação de fluxos de trabalho em ambientes de desenvolvimento profissional.",
+        "Hooks ficam em .git/hooks, que o Git nunca commita, então os times os compartilham com ferramentas como Husky, pre-commit ou lefthook, que os instalam para todo mundo. Um hook é uma rede de segurança, não uma garantia: `git commit --no-verify` o ignora. E se um segredo for enviado por push, apagá-lo não basta. Troque a chave.",
     "mastery.level2.story.taskIntroduction":
-        "Domine git hooks para construir sistemas de qualidade automatizados que garantem padrões e melhoram a produtividade do time.",
+        "Revise sua alteração com `git diff`, remova do `src/main.js` a chave escrita no código e depois prepare e faça o commit.",
     "mastery.level3.name": "Maestria em Git: o desafio final",
     "mastery.level3.description":
         "Combine todas as técnicas avançadas de Git para resolver um cenário complexo do mundo real",
@@ -1035,7 +1036,7 @@ const levels = {
     "archaeology.level3.requirement3.success": "Branch de recuperação criada!",
     "archaeology.level3.story.title": "O grande resgate de desastre com Git",
     "archaeology.level3.story.narrative":
-        "É sexta-feira, 16h30. Seu colega Jake entra em pânico: 'Rodei git reset --hard sem querer e perdi duas semanas de trabalho! O sistema de autenticação, os componentes de UI, os testes... tudo foi embora!' Mas você lembra: o Git nunca esquece. O git reflog rastreia cada commit, troca de branch, merge e reset. Até commits 'apagados' ficam no reflog por 90 dias. Sua missão: rodar `git reflog`, encontrar os commits perdidos e recuperar o trabalho do Jake com `git reset --hard` e uma branch de recuperação. Hora de ser o herói!",
+        "É sexta-feira, 16h30. Seu colega Jake entra em pânico: 'Eu rodei git reset --hard sem querer e perdi duas semanas de trabalho! O sistema de autenticação, os componentes de UI, os testes - tudo sumiu!' Mas você lembra: o Git nunca esquece. O git reflog registra cada commit, troca de branch, merge e reset. Até commits 'apagados' continuam no reflog por um tempo: por padrão, 30 dias depois que nenhuma branch aponta mais para eles. Sua missão: rode `git reflog`, encontre os commits perdidos e recupere o trabalho do Jake com `git reset --hard` e uma branch de recuperação. Hora de ser o herói!",
     "archaeology.level3.story.realWorldContext":
         "O git reflog é uma ferramenta de recuperação poderosa que pode salvar devs de cenários catastróficos de perda de dados.",
     "archaeology.level3.story.taskIntroduction":
@@ -1054,7 +1055,7 @@ const levels = {
         "Excelente! Agora você vê exatamente quais linhas mudaram antes de qualquer coisa ir para o commit.",
     "intro.level4.story.title": "A alteração misteriosa",
     "intro.level4.story.narrative":
-        'Segunda-feira de manhã na TechStart. O Alex corre até a sua mesa com cara de preocupação.\n\n"Antes de sair na sexta-feira, a Sarah mudou alguma coisa na config do site — mas ela está de férias agora e o release é hoje. Preciso saber exatamente o que ela mudou."\n\nEle explica: "`git status` só diz QUAIS arquivos mudaram. Para ver O QUE mudou dentro deles, usamos `git diff`. Ele compara seus arquivos de trabalho com o último commit e mostra cada linha adicionada e removida."\n\n"Primeiro confira o status do repositório, depois inspecione a alteração com `git diff`. Linhas que começam com + foram adicionadas, linhas que começam com - foram removidas."',
+        'Segunda-feira de manhã na TechStart. O Alex vem correndo até a sua mesa com um ar preocupado.\n\n"Na sexta, a Sarah trabalhou neste notebook e mudou alguma coisa na config do site, mas nunca fez o commit. Agora ela está de férias e a gente lança hoje. Preciso saber exatamente o que ela mudou."\n\nEle explica: "O `git status` só diz QUAIS arquivos mudaram. Para ver O QUE mudou dentro deles, usamos o `git diff`. Ele compara seus arquivos de trabalho com o último commit e mostra cada linha adicionada e removida."\n\n"Primeiro confira o status do repositório e depois inspecione a alteração com o `git diff`. Linhas que começam com + foram adicionadas, linhas que começam com - foram removidas."',
     "intro.level4.story.realWorldContext":
         "Devs rodam `git diff` várias vezes por dia — principalmente logo antes de fazer commit. Revisar as suas próprias alterações primeiro é assim que você pega flags de debug, código de teste esquecido e segredos antes que eles entrem no histórico do projeto.",
     "intro.level4.story.taskIntroduction":
@@ -1332,6 +1333,200 @@ const levels = {
         "Fazer amend de commits sem push mantém o histórico limpo e intencional. Combinado com tags anotadas, é assim que profissionais lançam releases organizados e bem documentados.",
     "mastery.level4.story.taskIntroduction":
         "Prepare as notas com `git add .`, incorpore com `git commit --amend` e crie a tag com `git tag -a`.",
+    "visual.card.config-name": "Diga seu nome ao Git",
+    "visual.card.config-email": "Diga seu e-mail ao Git",
+    "visual.card.config-alias": "Crie um atalho para um comando",
+    "visual.card.config-list": "Mostre todas as suas configurações",
+    "visual.card.clean-dry": "Veja antes quais arquivos não rastreados seriam removidos",
+    "visual.card.clean-force": "Apague arquivos e pastas não rastreados",
+    "visual.card.log-branch": "Histórico de outra branch",
+    "visual.card.fetch": "Baixe os novos commits sem alterar nada",
+    "visual.card.pull-rebase": "Faça pull e reaplique seus commits por cima",
+    "visual.slot.value": "Digite o valor",
+    "visual.slot.alias": "Dê um nome ao atalho",
+    "intro.level5.name": "Apresente-se ao Git",
+    "intro.level5.description": "Defina o nome e o e-mail que o Git grava em cada commit",
+    "intro.level5.objective1": "Defina seu nome com git config --global user.name",
+    "intro.level5.objective2": "Defina seu e-mail com git config --global user.email",
+    "intro.level5.objective3": "Confira suas configurações com git config --list",
+    "intro.level5.hint1": 'Rode `git config --global user.name "Seu Nome"`. As aspas mantêm nome e sobrenome juntos',
+    "intro.level5.hint2": "Depois rode `git config --global user.email voce@exemplo.com`",
+    "intro.level5.hint3":
+        "`--global` salva a configuração para todos os repositórios do seu computador, não só para este",
+    "intro.level5.hint4":
+        "`git config --list` mostra tudo o que o Git sabe sobre você; `git config user.name` mostra um único valor",
+    "intro.level5.requirement1.description": "Defina seu nome com git config --global user.name",
+    "intro.level5.requirement1.success":
+        "Prazer em conhecer! Todo commit que você fizer daqui para a frente leva este nome.",
+    "intro.level5.requirement2.description": "Defina seu e-mail com git config --global user.email",
+    "intro.level5.requirement2.success":
+        "Entendido. Serviços como o GitHub usam esse e-mail para ligar seus commits à sua conta.",
+    "intro.level5.requirement3.description": "Liste suas configurações com git config --list",
+    "intro.level5.requirement3.success": "Tudo pronto. O Git sabe quem você é. Hora de fazer alguns commits!",
+    "intro.level5.story.title": "Quem é você? O Git quer saber",
+    "intro.level5.story.narrative":
+        'Antes do seu primeiro commit, o Alex passa de novo pela sua mesa. "Mais uma coisa, e é fácil de esquecer: o Git ainda não sabe quem você é."\n\n"Todo commit guarda um autor, com nome e e-mail. Rode `git log` e você vai ver os meus no primeiro commit. O Git pega esses dois valores da configuração dele, e num computador novinho eles simplesmente não estão definidos. Aí o Git de verdade se recusa a fazer o commit, ou chuta algo constrangedor a partir do nome de usuário do seu computador."\n\n"Então a gente avisa uma vez só: `git config --global user.name` e `git config --global user.email`. O `--global` quer dizer: para mim, neste computador, em todos os repositórios. Sem ele, a configuração vale só para o repositório atual, o que é útil se você quiser usar outro e-mail em um projeto específico."',
+    "intro.level5.story.realWorldContext":
+        "Definir user.name e user.email é a primeira coisa que devs fazem numa máquina nova. O e-mail importa mais do que parece: GitHub e GitLab usam esse endereço para ligar seus commits ao seu perfil, então um erro de digitação ali deixa commits que parecem não pertencer a ninguém.",
+    "intro.level5.story.taskIntroduction":
+        "Defina seu nome e e-mail com `git config --global` e depois confira com `git config --list`.",
+    "files.level5.name": "Ignorando arquivos com .gitignore",
+    "files.level5.description": "Mantenha dependências, segredos e logs fora do seu repositório",
+    "files.level5.objective1": "Adicione ao .gitignore padrões para node_modules/, .env e arquivos de log",
+    "files.level5.objective2": "Prepare o que sobrou com git add .",
+    "files.level5.objective3": "Faça o commit do .gitignore para que o time inteiro use o mesmo",
+    "files.level5.hint1": "Abra o `.gitignore` no editor (ou rode `nano .gitignore`) e adicione um padrão por linha",
+    "files.level5.hint2":
+        "`node_modules/` ignora a pasta inteira, `.env` um único arquivo e `*.log` todo arquivo terminado em .log",
+    "files.level5.hint3": "Rode `git status` depois: os arquivos ignorados somem da lista",
+    "files.level5.hint4": 'Depois `git add .` e `git commit -m "Add .gitignore"`',
+    "files.level5.requirement1.description": "Faça o .gitignore cobrir node_modules/, .env e debug.log",
+    "files.level5.requirement1.success": "Agora o Git passa direto por dependências, segredos e logs.",
+    "files.level5.requirement2.description": "Prepare as alterações restantes com git add",
+    "files.level5.requirement2.success": "Só o .gitignore foi preparado. A bagunça ficou de fora.",
+    "files.level5.requirement3.description": "Faça o commit do seu .gitignore",
+    "files.level5.requirement3.success":
+        "Commit feito! Todo mundo que clonar o repositório agora recebe as mesmas regras de ignorar.",
+    "files.level5.story.title": "6.000 arquivos que ninguém quer",
+    "files.level5.story.narrative":
+        'Você está prestes a digitar `git add .` quando o Alex põe a mão no seu teclado. "Espere. Rode `git status` primeiro."\n\nA lista é longa: `node_modules/` com milhares de arquivos de outras pessoas, `debug.log` da sua última rodada de testes e `.env`, que guarda a chave de produção do Stripe.\n\n"Nada disso pertence ao Git", diz o Alex. "O `node_modules` volta com `npm install`. Logs são descartáveis. E o `.env` é o perigoso: depois que um segredo é commitado e enviado por push, ele fica no histórico para sempre. Apagar depois não resolve, você teria que trocar a chave."\n\n"A solução é um arquivo chamado `.gitignore`. Cada linha é um padrão, e tudo o que combina com ele simplesmente some da visão do Git. Adicione `node_modules/`, `.env` e `*.log`, confira o `git status` de novo e depois faça o commit do próprio `.gitignore`, para o time inteiro ter as mesmas regras."',
+    "files.level5.story.realWorldContext":
+        "Quase todo repositório tem um .gitignore na raiz, e o GitHub mantém modelos prontos para a maioria das linguagens. Uma pegadinha: o .gitignore só afeta arquivos não rastreados. Um arquivo que já foi commitado continua rastreado até você tirá-lo do índice com `git rm --cached`.",
+    "files.level5.story.taskIntroduction":
+        "Adicione `node_modules/`, `.env` e `*.log` ao `.gitignore`, depois prepare e faça o commit.",
+    "remote.level5.name": "Primeiro fetch, depois pull",
+    "remote.level5.description": "Veja o que o seu time enviou antes de trazer para a sua branch",
+    "remote.level5.objective1": "Baixe os novos commits do time com git fetch",
+    "remote.level5.objective2": "Veja com git status o quanto você está atrás",
+    "remote.level5.objective3": "Traga as alterações para a main com git pull",
+    "remote.level5.hint1":
+        "`git fetch` baixa os novos commits para `origin/main`, mas não mexe nos seus arquivos nem na sua `main`",
+    "remote.level5.hint2": "Depois do fetch, o `git status` diz: Your branch is behind 'origin/main' by 1 commit",
+    "remote.level5.hint3":
+        "Quer saber o que mudou? `git log origin/main` mostra o novo commit antes de você fazer o pull",
+    "remote.level5.hint4": "`git pull` então traz o commit para a sua `main`. É um fetch mais um merge em um passo só",
+    "remote.level5.requirement1.description": "Baixe os commits mais recentes com git fetch",
+    "remote.level5.requirement1.success":
+        "Fetch feito. Seus arquivos não mudaram nada, mas agora o Git sabe o que está no servidor.",
+    "remote.level5.requirement2.description": "Veja com git status o quanto você está atrás",
+    "remote.level5.requirement2.success":
+        "Um commit atrás, e dá para avançar direto (fast-forward). Nenhuma surpresa à espera.",
+    "remote.level5.requirement3.description": "Traga o novo commit para a main com git pull",
+    "remote.level5.requirement3.success": "Atualizado! A correção do arredondamento agora também está na sua main.",
+    "remote.level5.story.title": "Olhe antes de fazer pull",
+    "remote.level5.story.narrative":
+        'Segunda-feira de manhã na TechStart. Durante o fim de semana, um colega enviou uma correção para o total do carrinho, e você quer ela antes de começar a trabalhar.\n\n"A maioria das pessoas só digita `git pull`", diz o Alex. "Funciona, mas na verdade são dois passos colados: o `git fetch` baixa os novos commits e, em seguida, o Git faz o merge deles na sua branch na hora."\n\n"Eu prefiro separar. O `git fetch` é totalmente seguro: ele atualiza `origin/main`, a cópia que o Git tem da branch do servidor, e não toca em nenhum dos seus arquivos. Depois o `git status` diz o quanto você está atrás, e você pode olhar os novos commits com `git log origin/main`. Quando souber o que está chegando, o `git pull` traz tudo."',
+    "remote.level5.story.realWorldContext":
+        "Muita gente roda `git fetch` com frequência, e editores como o VS Code fazem isso em segundo plano, para que o `git status` sempre saiba onde você está. O fetch nunca altera o seu trabalho, o que o torna o primeiro passo seguro sempre que você não tem certeza do que um pull traria.",
+    "remote.level5.story.taskIntroduction":
+        "Rode `git fetch`, confira o `git status` e depois traga a correção com `git pull`.",
+    "reset.level5.name": "Faxina com git clean",
+    "reset.level5.description": "Remova a bagunça não rastreada com segurança: primeiro veja, depois apague",
+    "reset.level5.objective1": "Veja o que seria apagado com git clean -n",
+    "reset.level5.objective2": "Apague arquivos e pastas não rastreados com git clean -fd",
+    "reset.level5.objective3": "Confirme com git status que só o seu trabalho de verdade sobrou",
+    "reset.level5.hint1": "`git clean -n` (simulação) só lista os arquivos, não apaga nada",
+    "reset.level5.hint2":
+        "Sem `-d`, o git clean ignora pastas não rastreadas como `coverage/`. Experimente `git clean -n -d`",
+    "reset.level5.hint3": "Quando a lista estiver certa, `git clean -fd` apaga de verdade. `-f` vem de force (forçar)",
+    "reset.level5.hint4":
+        "Arquivos ignorados, como o `.env`, ficam onde estão a menos que você use `-x`, então suas configurações locais estão seguras",
+    "reset.level5.hint5": "Arquivos rastreados nunca são tocados: sua alteração em `src/server.js` sobrevive",
+    "reset.level5.requirement1.description": "Veja a limpeza antes com git clean -n",
+    "reset.level5.requirement1.success": "Bom hábito! Primeiro uma simulação, porque o git clean não tem desfazer.",
+    "reset.level5.requirement2.description": "Apague arquivos e pastas não rastreados com git clean -fd",
+    "reset.level5.requirement2.success": "Varrido: o log, o arquivo de rascunho e o relatório de cobertura se foram.",
+    "reset.level5.requirement3.description": "Confira o resultado com git status",
+    "reset.level5.requirement3.success": "Limpo! Só sobrou a sua alteração em src/server.js, e o .env continua lá.",
+    "reset.level5.story.title": "O dia seguinte à depuração",
+    "reset.level5.story.narrative":
+        'A sessão de depuração de ontem deixou uma bagunça. O `git status` lista o `npm-debug.log`, um `scratch.js` cheio de experimentos e uma pasta `coverage/` inteira. No meio disso está a única alteração que você realmente quer manter: o novo endpoint `/version` em `src/server.js`.\n\n"Arquivos não rastreados são invisíveis para o `git restore` e para o `git reset`", explica a Sarah. "O Git nunca guardou esses arquivos, então também não consegue trazê-los de volta. É para isso que serve o `git clean`."\n\n"Mas cuidado: o que o `git clean` apaga some de vez. Sem reflog, sem stash. Por isso o Git se recusa a rodar sem `-n` ou `-f`. Faça sempre uma simulação com `-n` primeiro e leia a lista. Acrescente `-d` para incluir pastas. Só então use `-f`."\n\n"E não se preocupe com o `.env`. Arquivos ignorados ficam onde estão, a menos que você acrescente `-x` de propósito."',
+    "reset.level5.story.realWorldContext":
+        "`git clean -n` seguido de `git clean -fd` é o jeito padrão de voltar a uma árvore de trabalho impecável, por exemplo antes de um build de release. Muitos times criam um alias para a simulação, e alguns nunca usam o `-x`, porque ele também apaga arquivos ignorados, como configurações locais e dependências instaladas.",
+    "reset.level5.story.taskIntroduction":
+        "Veja antes com `git clean -n -d`, apague com `git clean -fd` e depois confira o `git status`.",
+    "advanced.level5.name": "Cherry-pick de uma correção",
+    "advanced.level5.description": "Copie um commit de outra branch sem levar o resto",
+    "advanced.level5.objective1": "Encontre a correção na branch feature/redesign com git log",
+    "advanced.level5.objective2": "Copie só esse commit para a main com git cherry-pick",
+    "advanced.level5.objective3": "Entregue a correção com git push origin main",
+    "advanced.level5.hint1": "`git log --oneline feature/redesign` mostra os commits dessa branch sem sair da main",
+    "advanced.level5.hint2": 'Copie o hash que aparece antes de "Fix rounding in order total"',
+    "advanced.level5.hint3": "Fique na main e rode `git cherry-pick <hash>`",
+    "advanced.level5.hint4": "Por fim, `git push origin main`. Os commits inacabados ficam na branch deles",
+    "advanced.level5.requirement1.description": "Veja o histórico da feature/redesign com git log --oneline",
+    "advanced.level5.requirement1.success": "Aí está ela, espremida entre trabalho inacabado do redesign.",
+    "advanced.level5.requirement2.description": "Faça cherry-pick da correção de arredondamento para a main",
+    "advanced.level5.requirement2.success":
+        "Copiado! A main tem a correção como um novo commit, e mais nada do redesign.",
+    "advanced.level5.requirement3.description": "Envie a correção com git push origin main",
+    "advanced.level5.requirement3.success":
+        "Entregue! Os clientes recebem totais corretos hoje, e o redesign continua no forno.",
+    "advanced.level5.story.title": "Só aquele commit",
+    "advanced.level5.story.narrative":
+        'O suporte está ao telefone: alguns totais de pedido na loja mostram preços como 59.900000000000006. O Alex conhece o problema. "Eu corrigi isso semana passada, mas na minha branch `feature/redesign`. E aquela branch está longe de ficar pronta, tem layouts pela metade e botões que balançam."\n\nFazer o merge da branch entregaria tudo isso. "Você quer só um commit", diz o Alex. "É exatamente isso que o `git cherry-pick` faz: pega as alterações de um único commit e as aplica como um novo commit na branch em que você está."\n\n"Fique na `main`. Use `git log --oneline feature/redesign` para achar o hash de \'Fix rounding in order total\', faça o cherry-pick e envie por push. A minha branch continua como está."',
+    "advanced.level5.story.realWorldContext":
+        "O cherry-pick é como os times fazem backport de correções: um bug corrigido numa branch de desenvolvimento é copiado para uma branch de release sem arrastar funcionalidades inacabadas junto. A cópia é um novo commit, com um novo hash. Use `git cherry-pick -x` se quiser que a mensagem registre de onde o commit veio.",
+    "advanced.level5.story.taskIntroduction":
+        "Encontre a correção com `git log --oneline feature/redesign`, faça o cherry-pick para a main e envie por push.",
+    "teamwork.level5.name": "Pull com rebase",
+    "teamwork.level5.description": "Traga o trabalho do seu time sem um commit de merge a mais",
+    "teamwork.level5.objective1": "Faça o commit da sua correção da busca",
+    "teamwork.level5.objective2": "Pegue o commit do Alex com git pull --rebase",
+    "teamwork.level5.objective3": "Confira o histórico em linha reta com git log --oneline",
+    "teamwork.level5.objective4": "Envie seu commit por push",
+    "teamwork.level5.hint1":
+        'Sua alteração já está preparada. Faça o commit com `git commit -m "Make search case-insensitive"`',
+    "teamwork.level5.hint2":
+        "`git pull --rebase` põe seu commit de lado, traz os novos commits e depois reaplica o seu por cima",
+    "teamwork.level5.hint3":
+        "`git log --oneline` deve mostrar seu commit em cima do commit do Alex, sem commit de merge",
+    "teamwork.level5.hint4": "Depois, um `git push` simples basta, porque você não está mais atrás",
+    "teamwork.level5.requirement1.description": "Faça o commit da sua correção da busca já preparada",
+    "teamwork.level5.requirement1.success":
+        "Commit feito localmente. Agora vamos ver o que o time fez nesse meio tempo.",
+    "teamwork.level5.requirement2.description": "Faça o pull com git pull --rebase",
+    "teamwork.level5.requirement2.success":
+        "Rebase feito! O changelog do Alex chegou, e seu commit agora está por cima dele.",
+    "teamwork.level5.requirement3.description": "Veja o histórico com git log --oneline",
+    "teamwork.level5.requirement3.success": "Uma linha reta, sem bolha de merge. Fácil de ler para todo mundo.",
+    "teamwork.level5.requirement4.description": "Envie seu commit por push",
+    "teamwork.level5.requirement4.success":
+        "Enviado! A busca finalmente encontra 'Laptop' quando você digita 'laptop'.",
+    "teamwork.level5.story.title": "Chega de bolhas de merge",
+    "teamwork.level5.story.narrative":
+        'Sua correção está pronta: a busca de produtos agora ignora maiúsculas e minúsculas. Enquanto você trabalhava nisso, o Alex enviou para a `main` o changelog da versão 2.3.\n\n"Um `git pull` normal funcionaria", diz a Sarah, "mas criaria um commit de merge que só diz \'Merge branch main of origin\'. Faça isso algumas vezes por dia e o histórico vira um nó de pequenas bolhas de merge."\n\n"O `git pull --rebase` é mais organizado. O Git põe seu commit de lado, traz o commit do Alex e depois reaplica o seu por cima, como se você tivesse começado depois do Alex. O resultado é uma linha reta."\n\n"Faça o commit da sua correção, faça o pull com `--rebase`, confira o `git log --oneline` e envie por push. E lembre-se: fazer rebase dos seus próprios commits que ainda não foram enviados é tranquilo. Nunca faça rebase de commits que outras pessoas já têm."',
+    "teamwork.level5.story.realWorldContext":
+        "Muitos times tornam o rebase o padrão com `git config --global pull.rebase true`, de modo que todo `git pull` se comporta como um `git pull --rebase`. Se o commit reaplicado entrar em conflito, o Git para como num rebase normal: corrija o arquivo, faça `git add` nele e rode `git rebase --continue`.",
+    "teamwork.level5.story.taskIntroduction":
+        "Faça o commit da sua correção, rode `git pull --rebase`, confira `git log --oneline` e depois faça o push.",
+    "workflow.level5.name": "Atalhos com aliases do Git",
+    "workflow.level5.description": "Transforme comandos longos que você digita todo dia em comandos curtos",
+    "workflow.level5.objective1": "Crie o alias st para status",
+    "workflow.level5.objective2": "Experimente com git st",
+    "workflow.level5.objective3": "Crie o alias lg para um log compacto",
+    "workflow.level5.objective4": "Experimente com git lg",
+    "workflow.level5.hint1": "`git config --global alias.st status` faz `git st` significar `git status`",
+    "workflow.level5.hint2":
+        'Um alias pode incluir opções. Coloque-as entre aspas: `git config --global alias.lg "log --oneline --graph --all"`',
+    "workflow.level5.hint3": "Tudo o que você digitar depois do alias é repassado: `git st -s` roda `git status -s`",
+    "workflow.level5.hint4":
+        "`git config --list` mostra seus aliases. Os comandos nativos sempre têm prioridade, então um alias chamado status não faz nada",
+    "workflow.level5.requirement1.description": "Crie o alias st para status",
+    "workflow.level5.requirement1.success": "Alias salvo. Quatro letras a menos, dezenas de vezes por dia.",
+    "workflow.level5.requirement2.description": "Rode git st",
+    "workflow.level5.requirement2.success": "Funciona exatamente como git status.",
+    "workflow.level5.requirement3.description": "Crie o alias lg para um log compacto",
+    "workflow.level5.requirement3.success": "Salvo. Esse aí substitui uma linha inteira de opções.",
+    "workflow.level5.requirement4.description": "Rode git lg",
+    "workflow.level5.requirement4.success": "Todo o seu histórico num relance, em duas letras.",
+    "workflow.level5.story.title": "Menos toques no teclado, o mesmo Git",
+    "workflow.level5.story.narrative":
+        'Você observa o Alex trabalhar por um minuto. `git st`. `git lg`. Cada comando tem duas letras, e um grafo colorido de branches ocupa a tela.\n\n"Aliases", diz o Alex. "O Git deixa você dar nome aos seus próprios atalhos. Eles ficam na configuração do Git, assim como o seu nome e o seu e-mail."\n\n"`git config --global alias.st status` quer dizer: sempre que eu digitar `git st`, rode `git status`. Tudo o que vem depois é repassado. Para o log eu uso `log --oneline --graph --all`, que mostra todas as branches como um grafo pequeno. Ninguém quer digitar isso dez vezes por dia."\n\n"Crie o `st` e o `lg` e experimente. A partir daí eles funcionam em todos os repositórios da sua máquina."',
+    "workflow.level5.story.realWorldContext":
+        "Quase todo desenvolvedor experiente tem um punhado de aliases: `st`, `co` para checkout, `br` para branch, `lg` para um log bonito, às vezes `undo` para `reset --soft HEAD~1`. Eles ficam guardados em ~/.gitconfig, então acompanham você em todos os repositórios, e muita gente guarda esse arquivo nos seus dotfiles.",
+    "workflow.level5.story.taskIntroduction":
+        "Crie os aliases `st` e `lg` com `git config --global alias.<nome>` e experimente.",
 };
 
 export default levels;

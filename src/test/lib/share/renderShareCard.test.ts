@@ -131,7 +131,7 @@ const cards: ShareCard[] = [
 ];
 
 describe("renderShareCard", () => {
-    for (const language of ["en", "de", "fa", "hi"] as const) {
+    for (const language of ["en", "de", "fa", "hi", "pt-BR"] as const) {
         const t = (key: string) => (translations[language] as Record<string, string>)[key] ?? key;
 
         for (const format of ["landscape", "square", "story"] as const) {

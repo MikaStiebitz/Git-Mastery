@@ -1,4 +1,4 @@
-const common = {
+const common: Record<string, string> = {
     "nav.home": "Início",
     "nav.terminal": "Terminal",
     "nav.playground": "Playground",
@@ -58,6 +58,7 @@ const common = {
     "minigame.play": "Jogar",
     "minigame.completed": "Concluído",
     "minigame.playAgain": "Jogar de novo",
+    "minigame.rewardClaimed": "Recompensa resgatada",
     "minigame.close": "Fechar",
     "minigame.branchMaster.name": "Branch Master",
     "minigame.branchMaster.description": "Crie e alterne entre branches o mais rápido possível",
@@ -80,6 +81,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "Quase — confira a ordem e tente de novo.",
     "minigame.finalScore": "Pontuação final",
     "minigame.claimReward": "Resgatar recompensa",
+    "minigame.claimCoins": "Resgatar +{coins} moedas",
+    "minigame.done": "Concluído",
     "nav.arcade": "Arcade",
     "arcade.title": "Git Arcade",
     "arcade.subtitle": "Minijogos rápidos para afiar seus reflexos de Git. Ganhe moedas para a loja.",
@@ -270,7 +273,7 @@ const common = {
     "achievement.star-collector.name": "Colecionador de estrelas",
     "achievement.star-collector.desc": "Colete 75 estrelas.",
     "achievement.arcade-regular.name": "Frequentador do Arcade",
-    "achievement.arcade-regular.desc": "Vença todos os minijogos do Arcade.",
+    "achievement.arcade-regular.desc": "Vença quatro minijogos diferentes no Arcade.",
     "achievement.maintainer.name": "Maintainer",
     "achievement.maintainer.desc": "Alcance o rank Maintainer.",
     "achievement.git-legend.name": "Lenda do Git",
