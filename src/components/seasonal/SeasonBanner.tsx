@@ -14,6 +14,7 @@ import {
 } from "~/components/seasonal/seasonMeta";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSeasonalEvent } from "~/hooks/useSeasonalEvent";
+import { textDirection } from "~/lib/languages";
 import {
     SEASONAL_COIN_MULTIPLIER,
     formatEventDate,
@@ -52,10 +53,17 @@ export function SeasonBanner() {
         .replace("{end}", end)
         .replace("{time}", formatTimeLeft(window.end - now, language));
 
+    // A supporting band, not a second hero: its heading stays below the learning path's, and it is
+    // kept short (no large preview on a phone, tight padding) so the stage map is not pushed a
+    // screen further down for the weeks an event runs. In Persian it reads right to left, the rail
+    // included: the season runs from the first day on the right to the last day on the left.
     return (
-        <section aria-labelledby="season-banner-title" className="border-gm-line bg-gm-night mb-20 border-y-2 sm:mb-24">
-            <div className="container mx-auto px-4 py-12 sm:py-16">
-                <div className="grid items-center gap-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
+        <section
+            aria-labelledby="season-banner-title"
+            dir={textDirection(language)}
+            className="border-gm-line bg-gm-night mb-16 border-y-2 sm:mb-20">
+            <div className="container mx-auto px-4 py-10 sm:py-12">
+                <div className="grid items-center gap-7 lg:grid-cols-[1.1fr_0.9fr] lg:gap-14">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <SeasonBranchPill id={event.id} />
@@ -67,16 +75,16 @@ export function SeasonBanner() {
 
                         <h2
                             id="season-banner-title"
-                            className="font-display text-gm-ink mt-5 flex items-center gap-3 text-[clamp(2rem,4.5vw,3.25rem)] leading-[1.02] [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
+                            className="font-display text-gm-ink mt-5 flex items-center gap-3 text-[clamp(1.5rem,3.2vw,2.5rem)] leading-[1.05] [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
                             <Icon className="text-gm-cyan h-[0.8em] w-[0.8em] shrink-0" aria-hidden="true" />
                             <span className="min-w-0 [text-wrap:balance]">{name}</span>
                         </h2>
 
-                        <p className="text-gm-ink-soft mt-4 max-w-[36rem] text-lg leading-relaxed text-pretty">
+                        <p className="text-gm-ink-soft mt-3 max-w-[36rem] leading-relaxed text-pretty sm:text-lg">
                             <Prose text={eventPitch(t, live, language)} language={language} />
                         </p>
 
-                        <div className="mt-6 flex max-w-[36rem] items-start gap-4">
+                        <div className="mt-5 flex max-w-[36rem] items-start gap-4">
                             {/* The one loud thing in the band, and it is gold because it is coins. */}
                             <span
                                 className="bg-gm-gold text-gm-void flex h-12 min-w-14 shrink-0 items-center justify-center rounded-xl px-2 text-2xl font-extrabold tabular-nums shadow-[0_4px_0_var(--color-gm-gold-edge)]"
@@ -93,23 +101,29 @@ export function SeasonBanner() {
                                 </p>
                             </div>
                         </div>
+                    </div>
 
+                    {/* The theme on sale, and under it the way to buy it. Git prints left to right
+                        in every language, so the preview keeps that direction. A phone skips the
+                        preview (the shop shows it), which keeps the band short before the map. */}
+                    <div className="flex w-full min-w-0 flex-col items-center gap-7 lg:ms-auto lg:max-w-[30rem]">
+                        <div dir="ltr" className="hidden w-full max-w-[30rem] sm:block">
+                            <SeasonTerminalPreview event={event} className="rotate-2" />
+                        </div>
                         {/* Wraps rather than truncates: a theme name in German is long, and a cut-off
-                            label on the one button in the band is worse than a two-line one. */}
+                            label on the one button in the band is worse than a two-line one. On a
+                            phone it is full width and set in the reading face, as the small arcade
+                            buttons are, so the label fits one line instead of a two-line marquee. */}
                         <button
                             type="button"
                             onClick={openShop}
-                            className="btn-arcade btn-arcade-grape mt-8 h-auto max-w-full py-3 leading-tight">
+                            className="btn-arcade btn-arcade-grape h-auto max-w-full py-3 leading-tight max-sm:w-full max-sm:[font-family:var(--font-sans)] max-sm:text-[0.9375rem] max-sm:font-semibold max-sm:tracking-normal">
                             <ShoppingCart className="text-gm-gold h-5 w-5 shrink-0" aria-hidden="true" />
                             <span className="min-w-0 text-start [text-wrap:balance]">
                                 {t("season.shopCta").replace("{theme}", themeName(t, event.themeId))}
                             </span>
                             <ArrowRight className="h-5 w-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
                         </button>
-                    </div>
-
-                    <div className="mx-auto w-full max-w-[30rem] min-w-0 lg:ms-auto lg:me-0">
-                        <SeasonTerminalPreview event={event} className="rotate-2" />
                     </div>
                 </div>
 
@@ -152,7 +166,7 @@ function SeasonRail({
     const head = `calc(${laneStart}px + (100% - ${2 * laneStart}px) * ${progress})`;
 
     return (
-        <div role="img" aria-label={label} className="mt-12 sm:mt-14">
+        <div role="img" aria-label={label} className="mt-8 sm:mt-12">
             <div className="relative h-[4.5rem]">
                 {/* main, past both ends: it was there before the season and carries on after. */}
                 <span

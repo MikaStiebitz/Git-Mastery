@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "खेलें",
     "minigame.completed": "पूर्ण",
     "minigame.playAgain": "फिर से खेलें",
+    "minigame.rewardClaimed": "इनाम मिल गया",
     "minigame.close": "बंद करें",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "लगभग — क्रम जांचें और फिर से प्रयास करें।",
     "minigame.finalScore": "अंतिम स्कोर",
     "minigame.claimReward": "इनाम पाएं",
+    "minigame.claimCoins": "+{coins} सिक्के पाएं",
+    "minigame.done": "हो गया",
 
     // Arcade
     "nav.arcade": "आर्केड",

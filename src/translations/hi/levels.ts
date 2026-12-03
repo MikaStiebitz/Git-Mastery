@@ -182,7 +182,7 @@ const levels = {
     "intro.level1.objective1": "एक नई रिपॉजिटरी शुरू (initialize) करें",
     "intro.level1.hint1": "`git init` कमांड का उपयोग करें",
     "intro.level1.hint2":
-        "यह एक छिपा हुआ .git फ़ोल्डर बनाता है — वही फ़ोल्डर *ही* रिपॉजिटरी है, जहाँ Git हर वर्ज़न रखता है",
+        "यह एक छिपा हुआ .git फ़ोल्डर बनाता है — वही फ़ोल्डर ही रिपॉजिटरी है, जहाँ Git हर वर्ज़न रखता है",
     "intro.level1.requirement1.description": "एक Git रिपॉजिटरी शुरू करें",
     "intro.level1.requirement1.success": "बहुत बढ़िया! आपने एक Git रिपॉजिटरी बना ली है।",
     "intro.level1.story.title": "टीम में आपका स्वागत है",

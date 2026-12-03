@@ -535,7 +535,7 @@ function LevelPageContent() {
                             variant="outline"
                             onClick={() => setShowHints(!showHints)}
                             aria-expanded={showHints}
-                            className="flex-1 sm:min-w-[10rem]">
+                            className="sm:min-w-[10rem] sm:flex-1">
                             <HelpCircleIcon className="h-4 w-4" aria-hidden="true" />
                             <span className="truncate">{showHints ? t("level.hideHints") : t("level.showHints")}</span>
                         </Button>
@@ -544,14 +544,14 @@ function LevelPageContent() {
                             <Button
                                 variant="outline"
                                 onClick={() => setShowStoryDialog(true)}
-                                className="flex-1 sm:min-w-[10rem]">
+                                className="sm:min-w-[10rem] sm:flex-1">
                                 <BookOpen className="h-4 w-4" aria-hidden="true" />
                                 <span className="truncate">{t("level.storyButton")}</span>
                             </Button>
                         )}
 
                         {isLevelCompleted && (
-                            <Button onClick={handleNextLevelWithStory} className="flex-1 sm:min-w-[10rem]">
+                            <Button onClick={handleNextLevelWithStory} className="sm:min-w-[10rem] sm:flex-1">
                                 <ArrowRightIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                                 <span className="truncate">{t("level.nextLevel")}</span>
                             </Button>

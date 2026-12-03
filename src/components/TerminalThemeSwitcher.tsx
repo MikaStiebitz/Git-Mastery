@@ -54,7 +54,7 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                 </DialogHeader>
 
                 <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {themes.map(theme => {
+                    {themes.map((theme, index) => {
                         const isUnlocked = isThemeUnlocked(theme.id);
                         const isActive = currentTheme.id === theme.id;
                         const event = eventForTheme(theme.id);
@@ -67,6 +67,9 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                         // Locked tiles dim their title and preview, never the hint: the hint is the
                         // one thing on the tile worth reading, and at 55% it fell below AA.
                         const dim = isUnlocked ? "" : "opacity-55";
+                        // An odd last tile (the four base themes plus a limited one) takes the whole
+                        // row, preview beside its name, so the grid never ends in an empty slot.
+                        const wide = themes.length % 2 === 1 && index === themes.length - 1;
 
                         return (
                             <button
@@ -79,13 +82,24 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                                 aria-describedby={isUnlocked ? undefined : hintId}
                                 onClick={() => handleThemeSelect(theme.id)}
                                 className={`gm-inset focus-visible:outline-gm-cyan cursor-pointer p-4 text-start transition-[transform,box-shadow,border-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed motion-reduce:transition-[border-color] ${
+                                    wide
+                                        ? "sm:col-span-2 sm:grid sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:content-center sm:gap-x-4"
+                                        : ""
+                                } ${
                                     isActive
                                         ? "border-gm-lime shadow-[0_4px_0_var(--color-gm-lime-edge)]"
                                         : isUnlocked
                                           ? "hover:border-gm-grape-hi shadow-[0_4px_0_var(--color-gm-line)] hover:-translate-y-0.5 active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-line)] motion-reduce:hover:translate-y-0"
                                           : "shadow-none"
                                 }`}>
-                                <div className={`mb-3 flex items-center justify-between gap-2 ${dim}`}>
+                                <div
+                                    className={`mb-3 flex items-center justify-between gap-2 ${dim} ${
+                                        wide
+                                            ? isUnlocked
+                                                ? "sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:mb-0 sm:self-center"
+                                                : "sm:col-start-1 sm:row-start-1 sm:mb-0 sm:self-end"
+                                            : ""
+                                    }`}>
                                     <h3 className="text-gm-ink flex min-w-0 items-center gap-2 font-semibold">
                                         {SeasonIcon && (
                                             <SeasonIcon className="text-gm-cyan h-4 w-4 shrink-0" aria-hidden="true" />
@@ -104,7 +118,9 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                                     bloom is dropped via gm-term-preview, because three tiles glowing
                                     into a 16px gutter turns the dialog into a haze. */}
                                 <div
-                                    className={`gm-term-frame gm-term-preview relative overflow-hidden rounded-[0.7rem] border-2 p-2 [font-family:var(--font-code)] text-xs ${theme.frameClass ?? ""} ${dim}`}
+                                    className={`gm-term-frame gm-term-preview relative overflow-hidden rounded-[0.7rem] border-2 p-2 [font-family:var(--font-code)] text-xs ${theme.frameClass ?? ""} ${dim} ${
+                                        wide ? "sm:col-start-2 sm:row-span-2 sm:row-start-1" : ""
+                                    }`}
                                     style={{
                                         backgroundColor: theme.colors.background,
                                         borderColor: theme.colors.border,
@@ -133,7 +149,11 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                                 </div>
 
                                 {!isUnlocked && (
-                                    <p id={hintId} className="text-gm-ink-dim mt-2 text-xs">
+                                    <p
+                                        id={hintId}
+                                        className={`text-gm-ink-dim mt-2 text-xs ${
+                                            wide ? "sm:col-start-1 sm:row-start-2 sm:self-start" : ""
+                                        }`}>
                                         {event && live?.event.id === event.id
                                             ? t("season.switcherHint").replace(
                                                   "{date}",

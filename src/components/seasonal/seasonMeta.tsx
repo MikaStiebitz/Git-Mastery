@@ -1,4 +1,5 @@
 import { Cake, GitBranch, GitPullRequestArrow, Snowflake, type LucideIcon } from "lucide-react";
+import { isRightToLeft } from "~/lib/languages";
 import {
     GIT_FIRST_COMMIT,
     formatCount,
@@ -21,9 +22,6 @@ export const SEASON_ICONS: Record<SeasonalEventId, LucideIcon> = {
     "open-source-october": GitPullRequestArrow,
 };
 
-/** Languages written right to left. The app's layout itself stays left to right in every language. */
-const RTL_LANGUAGES: ReadonlySet<string> = new Set(["fa"]);
-
 /**
  * A sentence in the player's language, kept in its own reading order.
  *
@@ -36,7 +34,7 @@ const RTL_LANGUAGES: ReadonlySet<string> = new Set(["fa"]);
  * it is.
  */
 export function Prose({ text, language }: { text: string; language: string }) {
-    return RTL_LANGUAGES.has(language) ? <bdi dir="rtl">{text}</bdi> : <>{text}</>;
+    return isRightToLeft(language) ? <bdi dir="rtl">{text}</bdi> : <>{text}</>;
 }
 
 /** The event's branch name. Every season is drawn as a short-lived branch off main. */
@@ -52,7 +50,9 @@ export function SeasonBranchPill({ id }: { id: SeasonalEventId }) {
     return (
         <span className="gm-chip border-gm-cyan-edge bg-gm-cyan text-gm-void max-w-full min-w-0 gap-1 [font-family:var(--font-code)] text-[11px] leading-[18px] font-bold">
             <GitBranch className="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span className="truncate">{seasonBranch(id)}</span>
+            <span dir="ltr" className="truncate">
+                {seasonBranch(id)}
+            </span>
         </span>
     );
 }
@@ -80,11 +80,12 @@ export const SEASON_PREVIEW_LINES: Record<SeasonalEventId, PreviewLine[]> = {
         { kind: "command", text: "git log -1 --format=%ad e83c516" },
         { kind: "output", text: "Thu Apr 7 15:13:13 2005 -0700", tone: "accent" },
     ],
+    // A short branch name, so no line at the banner's 30rem breaks inside a ref.
     "open-source-october": [
-        { kind: "command", text: "git switch -c fix/typo-in-readme" },
+        { kind: "command", text: "git switch -c fix/typo" },
         { kind: "command", text: 'git commit -am "docs: fix typo"' },
-        { kind: "command", text: "git push -u origin fix/typo-in-readme" },
-        { kind: "output", text: "remote: Create a pull request for 'fix/typo-in-readme'", tone: "success" },
+        { kind: "command", text: "git push -u origin fix/typo" },
+        { kind: "output", text: "remote: Create a pull request for 'fix/typo'", tone: "success" },
     ],
 };
 

@@ -5,15 +5,17 @@ import { PageLayout } from "~/components/layout/PageLayout";
 import { ClientOnly } from "~/components/ClientOnly";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useGameContext } from "~/contexts/GameContext";
-import { MinigameGrid } from "~/components/minigames/MinigameGrid";
+import { MINIGAME_GRID_COLUMNS, MinigameGrid, minigameTileSpan } from "~/components/minigames/MinigameGrid";
 import { MINIGAMES } from "~/components/minigames/registry";
 import { Button } from "~/components/ui/button";
 import { Skeleton } from "~/components/ui/skeleton";
+import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 import { Gamepad2, Coins, ArrowLeft } from "lucide-react";
 
 export default function ArcadePage() {
     const { t } = useLanguage();
     const { progressManager, currentDifficulty } = useGameContext();
+    const coinMultiplier = useCoinMultiplier();
     const [activeMinigame, setActiveMinigame] = useState<string | null>(null);
 
     const activeDef = MINIGAMES.find(game => game.id === activeMinigame) ?? null;
@@ -38,6 +40,11 @@ export default function ArcadePage() {
                         </Button>
                         <activeDef.Component
                             onComplete={score => handleComplete(activeDef.id, score)}
+                            reward={{
+                                coins: activeDef.coins * coinMultiplier,
+                                base: activeDef.coins,
+                                claimed: progressManager.isMinigameCompleted(activeDef.id),
+                            }}
                             onClose={() => setActiveMinigame(null)}
                             difficulty={currentDifficulty}
                         />
@@ -70,9 +77,12 @@ export default function ArcadePage() {
 
                         <ClientOnly
                             fallback={
-                                <div className="grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
-                                    {MINIGAMES.map(game => (
-                                        <Skeleton key={game.id} className="h-52 rounded-2xl" />
+                                <div className={`grid gap-4 sm:gap-5 ${MINIGAME_GRID_COLUMNS.page}`}>
+                                    {MINIGAMES.map((game, index) => (
+                                        <Skeleton
+                                            key={game.id}
+                                            className={`h-52 rounded-2xl ${minigameTileSpan(index, MINIGAMES.length, "page")}`}
+                                        />
                                     ))}
                                 </div>
                             }>

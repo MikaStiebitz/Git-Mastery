@@ -1,5 +1,5 @@
 import type { ReactNode, ComponentType } from "react";
-import { GitBranch, GitCommit, GitMerge, GitGraph, LifeBuoy } from "lucide-react";
+import { GitBranch, GitCommit, GitMerge, GitGraph, HistoryIcon } from "lucide-react";
 import { BranchMaster } from "./BranchMaster";
 import { CommitChampion } from "./CommitChampion";
 import { MergeMaster } from "./MergeMaster";
@@ -12,6 +12,17 @@ export interface MinigameComponentProps {
     onComplete: (score: number) => void;
     onClose: () => void;
     difficulty?: "beginner" | "advanced" | "pro";
+    /** What finishing pays, as the arcade tile promised it. A game may name it on its claim button. */
+    reward?: MinigameReward;
+}
+
+export interface MinigameReward {
+    /** The coins a claim pays right now, Double XP or a seasonal event included. */
+    coins: number;
+    /** The registry's base amount, so a doubled number can say what it was doubled from. */
+    base: number;
+    /** Paid on an earlier play: a game pays once, so this run only records its score. */
+    claimed: boolean;
 }
 
 export interface MinigameDef {
@@ -77,7 +88,7 @@ export const MINIGAMES: MinigameDef[] = [
         categoryKey: "minigame.reflogRescue.category",
         difficulty: "hard",
         coins: 30,
-        icon: <LifeBuoy className="h-6 w-6" />,
+        icon: <HistoryIcon className="h-6 w-6" />,
         Component: ReflogRescue,
     },
 ];

@@ -6,9 +6,10 @@ import {
     Check,
     CheckCircle,
     ChevronRight,
+    Coins,
     Eye,
     Footprints,
-    LifeBuoy,
+    HistoryIcon,
     Play,
     ScrollText,
     Search,
@@ -22,6 +23,8 @@ import {
 import { Button } from "~/components/ui/button";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { textDirection } from "~/lib/languages";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import type { MinigameReward } from "./registry";
 import { getSoundManager } from "~/lib/SoundManager";
 import {
     KEY_PREFIX,
@@ -57,6 +60,8 @@ interface ReflogRescueProps {
     onComplete: (score: number) => void;
     onClose: () => void;
     difficulty?: Difficulty;
+    /** What claiming pays, from the arcade's registry; without it the button just says "Claim". */
+    reward?: MinigameReward;
 }
 
 type Phase = "intro" | "hunt" | "rescue" | "results";
@@ -300,7 +305,7 @@ function Callout({ tone, children }: { tone: "lime" | "coral"; children: ReactNo
     );
 }
 
-export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: ReflogRescueProps) {
+export function ReflogRescue({ onComplete, onClose, difficulty = "beginner", reward }: ReflogRescueProps) {
     const { t, language } = useLanguage();
     // The game sets its own direction and language: Persian prose mixed with Git commands only
     // reads in the right order inside an RTL block, and a screen reader only pronounces it as
@@ -502,7 +507,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
         return (
             <div
                 ref={rootRef}
-                className="mx-auto flex w-full max-w-2xl scroll-mt-24 flex-col gap-5"
+                className="scroll-mt-header mx-auto flex w-full max-w-3xl flex-col gap-5"
                 dir={dir}
                 lang={language}>
                 <div className="flex items-start justify-between gap-3">
@@ -510,7 +515,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                         <span
                             className="bg-gm-coral/15 text-gm-coral flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.85rem]"
                             aria-hidden="true">
-                            <LifeBuoy className="h-6 w-6" />
+                            <HistoryIcon className="h-6 w-6" />
                         </span>
                         <span className="[text-wrap:balance]">{t(k("name"))}</span>
                     </h2>
@@ -520,7 +525,9 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                 </div>
 
                 <div className="grid items-center gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
-                    <p className="text-gm-ink-soft leading-relaxed [text-wrap:pretty]">{t(k("intro.pitch"))}</p>
+                    <p className="text-gm-ink-soft max-w-[34rem] leading-relaxed [text-wrap:pretty]">
+                        {t(k("intro.pitch"))}
+                    </p>
                     {preview && (
                         <ReflogRescueGraph
                             graph={preview.graph}
@@ -537,7 +544,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                         [
                             [ScrollText, "intro.read"],
                             [Search, "intro.inspect"],
-                            [LifeBuoy, "intro.rescue"],
+                            [HistoryIcon, "intro.rescue"],
                         ] as const
                     ).map(([Icon, key]) => (
                         <li
@@ -576,7 +583,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
         return (
             <div
                 ref={rootRef}
-                className="mx-auto flex w-full max-w-2xl scroll-mt-24 flex-col gap-5"
+                className="scroll-mt-header mx-auto flex w-full max-w-3xl flex-col gap-5"
                 dir={dir}
                 lang={language}>
                 <h2
@@ -635,13 +642,40 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                     })}
                 </ol>
 
-                <div className="flex justify-center">
-                    {/* Gold is currency: claiming the reward is the one gold control here. */}
-                    <button type="button" onClick={() => onComplete(score)} className="btn-arcade btn-arcade-gold">
-                        <Trophy className="h-4 w-4" aria-hidden="true" />
-                        {t("minigame.claimReward")}
-                    </button>
-                </div>
+                {reward?.claimed ? (
+                    // A replay: the coins were paid the first time, so there is nothing to claim and
+                    // nothing gold. The button only records the score and leaves.
+                    <div className="flex flex-col items-center gap-2.5">
+                        <button type="button" onClick={() => onComplete(score)} className="btn-arcade btn-arcade-lime">
+                            <Check className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                            {t("minigame.done")}
+                        </button>
+                        <p className="text-gm-ink-dim text-sm">{t("minigame.rewardClaimed")}</p>
+                    </div>
+                ) : (
+                    <div className="flex justify-center">
+                        {/* Gold is currency: claiming the reward is the one gold control here, and it
+                            names the coins it pays, so the 0–200 score above is never mistaken for
+                            them. A doubled amount wears the 2× sticker the arcade tile showed. */}
+                        <button
+                            type="button"
+                            onClick={() => onComplete(score)}
+                            className="btn-arcade btn-arcade-gold relative">
+                            <Coins className="h-4 w-4" aria-hidden="true" />
+                            {reward
+                                ? fill(t("minigame.claimCoins"), { coins: reward.coins })
+                                : t("minigame.claimReward")}
+                            {reward && reward.coins > reward.base && (
+                                <CoinMultiplierMark
+                                    variant="corner"
+                                    multiplier={reward.coins / reward.base}
+                                    label={t("season.doubledFrom").replace("{base}", String(reward.base))}
+                                    className="absolute -end-2.5 -top-2.5"
+                                />
+                            )}
+                        </button>
+                    </div>
+                )}
             </div>
         );
     }
@@ -707,16 +741,18 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
     return (
         <div
             ref={rootRef}
-            className="mx-auto flex w-full max-w-3xl scroll-mt-24 flex-col gap-5"
+            className="scroll-mt-header mx-auto flex w-full max-w-3xl flex-col gap-5"
             dir={dir}
             lang={language}>
             {/* HUD: name, round, moves, bonus clock, score — inset so it never reads as a card in a card */}
-            <div className="gm-inset flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2">
-                <h2 className="text-gm-ink flex min-w-0 items-center gap-2 font-bold">
-                    <LifeBuoy className="text-gm-coral h-5 w-5 shrink-0" aria-hidden="true" />
+            {/* On a phone two rows: the name with the close button at the end, then the counters.
+                From sm one row, close last. The way out always sits in the same corner. */}
+            <div className="gm-inset grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-3 py-2 sm:flex sm:justify-between">
+                <h2 className="text-gm-ink col-start-1 row-start-1 flex min-w-0 items-center gap-2 font-bold">
+                    <HistoryIcon className="text-gm-coral h-5 w-5 shrink-0" aria-hidden="true" />
                     <span className="truncate">{t(k("name"))}</span>
                 </h2>
-                <div className="flex items-center gap-3 text-sm sm:gap-4">
+                <div className="col-span-2 row-start-2 flex items-center gap-3 text-sm sm:ms-auto sm:gap-4">
                     <span className="text-gm-ink-dim tabular-nums">
                         <span aria-hidden="true">
                             {roundIndex + 1}/{deck.length}
@@ -747,15 +783,15 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                         <span aria-hidden="true">{score}</span>
                         <span className="sr-only">{fill(t(k("hud.score")), { score })}</span>
                     </span>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={onClose}
-                        aria-label={t("minigame.close")}
-                        className="-my-1 -me-1.5">
-                        <X className="h-4 w-4" aria-hidden="true" />
-                    </Button>
                 </div>
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={onClose}
+                    aria-label={t("minigame.close")}
+                    className="col-start-2 row-start-1 -my-1 -me-1.5 justify-self-end">
+                    <X className="h-4 w-4" aria-hidden="true" />
+                </Button>
             </div>
 
             {/* The accident, and (while hunting) the graph it left behind */}
@@ -880,7 +916,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                 {(phase === "hunt" || consoleCommit) && (
                     <div
                         ref={consoleRef}
-                        className="border-gm-line min-h-[3.25rem] scroll-mt-24 border-t-2 border-dashed px-3.5 py-3"
+                        className="border-gm-line scroll-mt-header min-h-[3.25rem] border-t-2 border-dashed px-3.5 py-3"
                         data-testid="console">
                         {consoleShows && consoleCommit && consoleIndex !== null ? (
                             <ShowOutput index={consoleIndex} hash={consoleShows.hash} commit={consoleCommit} />
@@ -941,7 +977,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
 
                 {/* The round's one live region, mounted for the whole round so every change in it is
                     announced: what `git show` printed, why a guess was wrong, and the find. */}
-                <div ref={statusRef} role="status" aria-live="polite" className="scroll-mt-24">
+                <div ref={statusRef} role="status" aria-live="polite" className="scroll-mt-header">
                     {phase === "hunt" && wrongReason && lastWrong !== null && (
                         <Callout tone="coral">
                             <p className="text-gm-ink-soft flex items-start gap-2.5 text-sm leading-relaxed">
@@ -1037,7 +1073,7 @@ export function ReflogRescue({ onComplete, onClose, difficulty = "beginner" }: R
                                     })}
                                 </div>
                             </div>
-                            <div ref={graphRef} className="scroll-mt-24">
+                            <div ref={graphRef} className="scroll-mt-header">
                                 {graph}
                             </div>
                         </div>

@@ -318,11 +318,14 @@ or a single `clean` when there is nothing to report. It is 11px mono, it never w
 phone, and every counter carries a screen-reader label. The input row below it is only the
 prompt character, the field and send.
 
-**The Theme Exception.** The terminal's purchasable themes (Dark Blue, Matrix, Golden) are the
-one place literal hex colours are allowed. They are sold goods with their own identity — a
-player buys "Matrix green on black", not a tokenised approximation — so they live in
-`TerminalThemeContext` and override the panel's own colours at runtime. The *default* theme is
-tokens only, and no other surface may follow their example.
+**The Theme Exception.** The terminal's purchasable themes (Dark Blue, Matrix, Golden, and the
+limited Frost, Confetti and Lantern sold during seasonal events) are the one place literal hex
+colours are allowed. They are sold goods with their own identity — a player buys "Matrix green on
+black", not a tokenised approximation — so they live in `TerminalThemeContext` and override the
+panel's own colours at runtime. Golden and the three limited themes may also throw a soft bloom,
+the one blurred shadow in the system, and only on the terminal itself and on a full-size preview
+of the theme (the home page's event band); every small preview in the shop and the theme switcher
+drops it. The *default* theme is tokens only, and no other surface may follow their example.
 
 Inside the terminal the theme owns the palette all the way down: the frame publishes it as
 `--term-bg / --term-text / --term-accent / --term-prompt / --term-success / --term-error /

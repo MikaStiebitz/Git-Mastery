@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "Oyna",
     "minigame.completed": "Tamamlandı",
     "minigame.playAgain": "Tekrar Oyna",
+    "minigame.rewardClaimed": "Ödül alındı",
     "minigame.close": "Kapat",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "Tam değil — sıralamayı kontrol edip tekrar dene.",
     "minigame.finalScore": "Final Skoru",
     "minigame.claimReward": "Ödülü Al",
+    "minigame.claimCoins": "+{coins} coin al",
+    "minigame.done": "Tamam",
 
     // Arcade
     "nav.arcade": "Arcade",

@@ -158,3 +158,43 @@ describe("the arcade tiles promise what a game will pay", () => {
         expect(tile.getByText("+20")).toBeInTheDocument();
     });
 });
+
+describe("a game whose reward is already claimed", () => {
+    it("says so instead of promising a doubled payout a replay will not make", () => {
+        playerAt(CODE_FREEZE);
+        render(<MinigameGrid completedMinigames={["branch-master"]} onPlay={() => undefined} />);
+        act(() => undefined);
+
+        const claimed = within(screen.getByRole("button", { name: /Branch Master/ }));
+        expect(claimed.getByText("Reward claimed")).toBeInTheDocument();
+        expect(claimed.queryByText("+20")).toBeNull();
+        expect(claimed.queryByText("2×")).toBeNull();
+        expect(claimed.getByText("Play Again")).toBeInTheDocument();
+
+        // An unplayed game still advertises what it pays.
+        const open = within(screen.getByRole("button", { name: /Commit Champion/ }));
+        expect(open.getByText("2×")).toBeInTheDocument();
+    });
+});
+
+describe("the arcade grid's last row", () => {
+    it("is always full: five games are 2 + 2 + 1 with two columns and 3 + 2 with three", async () => {
+        const { minigameTileSpan } = await import("~/components/minigames/MinigameGrid");
+        const page = [0, 1, 2, 3, 4].map(index => minigameTileSpan(index, 5, "page"));
+        expect(page.slice(0, 3)).toEqual(["lg:col-span-2", "lg:col-span-2", "lg:col-span-2"]);
+        expect(page[3]).toBe("lg:col-span-3");
+        expect(page[4]).toBe("md:col-span-2 lg:col-span-3");
+
+        // Whatever the count, every row of six tracks (lg) and two columns (md) adds up exactly.
+        for (let total = 1; total <= 9; total++) {
+            const spans = Array.from({ length: total }, (_, index) => minigameTileSpan(index, total, "page"));
+            const lg = spans.map(span => Number(/lg:col-span-(\d)/.exec(span)![1]));
+            expect(lg.reduce((sum, width) => sum + width, 0) % 6).toBe(0);
+            const md = spans.map(span => (span.includes("md:col-span-2") ? 2 : 1));
+            expect(md.reduce((sum, width) => sum + width, 0) % 2).toBe(0);
+        }
+
+        const dialog = [0, 1, 2, 3, 4].map(index => minigameTileSpan(index, 5, "dialog"));
+        expect(dialog).toEqual(["", "", "", "", "sm:col-span-2"]);
+    });
+});

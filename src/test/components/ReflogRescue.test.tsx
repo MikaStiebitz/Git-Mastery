@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ReflogRescue } from "~/components/minigames/ReflogRescue";
+import type { MinigameReward } from "~/components/minigames/registry";
 import { LanguageProvider } from "~/contexts/LanguageContext";
 import { ReflogRescueGraph } from "~/components/minigames/ReflogRescueGraph";
 import {
@@ -59,15 +60,28 @@ const rightOption = (scenario: Scenario) => {
     return option;
 };
 
-function setup(difficulty?: Difficulty) {
+function setup(difficulty?: Difficulty, reward?: MinigameReward) {
     const onComplete = vi.fn();
     const onClose = vi.fn();
     render(
         <LanguageProvider>
-            <ReflogRescue onComplete={onComplete} onClose={onClose} difficulty={difficulty} />
+            <ReflogRescue onComplete={onComplete} onClose={onClose} difficulty={difficulty} reward={reward} />
         </LanguageProvider>,
     );
     return { onComplete, onClose };
+}
+
+/** Every round solved straight away with clicks, up to the results screen. */
+function playToResults() {
+    fireEvent.click(screen.getByRole("button", { name: "Start the rescue" }));
+    for (let round = 1; round <= ROUNDS; round++) {
+        const scenario = currentScenario();
+        fireEvent.click(rows()[lostRow(scenario)]!);
+        fireEvent.click(screen.getByRole("button", { name: "That's the lost commit" }));
+        fireEvent.click(screen.getByTestId(`option-${rightOption(scenario).id}`));
+        fireEvent.click(screen.getByRole("button", { name: round < ROUNDS ? "Next accident" : "See the results" }));
+    }
+    expect(screen.getByRole("heading", { name: "Rescue report" })).toBeInTheDocument();
 }
 
 // The speed bonus reads Date.now(); a clock the test moves keeps every score exact.
@@ -284,6 +298,28 @@ describe("where the view goes after a move", () => {
         expect(scrollBy).toHaveBeenLastCalledWith({ top: 80, behavior: "smooth" });
         expect(document.activeElement).toBe(rows()[0]);
         expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+    });
+});
+
+describe("the payout on the results screen", () => {
+    it("names the coins the claim pays, with the 2× sticker while they are doubled", () => {
+        const { onComplete } = setup(undefined, { coins: 60, base: 30, claimed: false });
+        playToResults();
+
+        const claim = screen.getByRole("button", { name: /Claim \+60 coins/ });
+        expect(within(claim).getByText("2×")).toBeInTheDocument();
+        fireEvent.click(claim);
+        expect(onComplete).toHaveBeenCalledWith(maxScore());
+    });
+
+    it("promises nothing on a replay, whose coins were paid the first time", () => {
+        const { onComplete } = setup(undefined, { coins: 60, base: 30, claimed: true });
+        playToResults();
+
+        expect(screen.queryByRole("button", { name: /Claim/ })).toBeNull();
+        expect(screen.getByText("Reward claimed")).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Done" }));
+        expect(onComplete).toHaveBeenCalledWith(maxScore());
     });
 });
 

@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "بازی",
     "minigame.completed": "تکمیل شده",
     "minigame.playAgain": "دوباره بازی",
+    "minigame.rewardClaimed": "پاداش دریافت شد",
     "minigame.close": "بستن",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "تقریباً — ترتیب را بررسی کنید و دوباره تلاش کنید.",
     "minigame.finalScore": "امتیاز نهایی",
     "minigame.claimReward": "دریافت پاداش",
+    "minigame.claimCoins": "دریافت +{coins} سکه",
+    "minigame.done": "تمام",
 
     // Arcade
     "nav.arcade": "آرکید",

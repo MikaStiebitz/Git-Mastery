@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "Play",
     "minigame.completed": "Completed",
     "minigame.playAgain": "Play Again",
+    "minigame.rewardClaimed": "Reward claimed",
     "minigame.close": "Close",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "Not quite — check the order and try again.",
     "minigame.finalScore": "Final Score",
     "minigame.claimReward": "Claim Reward",
+    "minigame.claimCoins": "Claim +{coins} coins",
+    "minigame.done": "Done",
 
     // Arcade
     "nav.arcade": "Arcade",

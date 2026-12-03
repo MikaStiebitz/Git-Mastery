@@ -41,11 +41,20 @@ import { FeaturedReels } from "~/components/home/FeaturedReels";
 import { useSponsor } from "~/components/SponsorDialog";
 import { InstallCard } from "~/components/pwa/InstallCard";
 import { MINIGAMES } from "~/components/minigames/registry";
+import { gameAccent, type MinigameAccent } from "~/components/minigames/MinigameGrid";
 import { getAvailableStagesForDifficulty } from "~/config/difficulties";
 import { SeasonBanner } from "~/components/seasonal/SeasonBanner";
 import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
 import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 import type { DifficultyLevel } from "~/types";
+
+/** The feature cartridge's game tiles: an outline in the game's arcade accent, never a cycle. */
+const CARTRIDGE_ACCENTS: Record<MinigameAccent, string> = {
+    grape: "border-gm-grape-hi/50 text-gm-grape-hi",
+    cyan: "border-gm-cyan/50 text-gm-cyan",
+    lime: "border-gm-lime/50 text-gm-lime",
+    coral: "border-gm-coral/50 text-gm-coral",
+};
 
 const TICKER = [
     "git init",
@@ -518,31 +527,35 @@ export default function Home() {
                 </button>
             ),
             visual: (
+                // Each game in the arcade's own colour (the Git legend, not a cycle), and an odd last
+                // game as one wide row, so the cartridge never ends in an empty slot.
                 <ul className="grid grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-6">
-                    {MINIGAMES.map((game, i) => (
-                        <li
-                            key={game.id}
-                            className={`flex flex-col gap-3 rounded-2xl border-2 p-4 ${
-                                [
-                                    "border-gm-cyan/50 text-gm-cyan",
-                                    "border-gm-coral/50 text-gm-coral",
-                                    "border-gm-lime/50 text-gm-lime",
-                                    "border-gm-gold/50 text-gm-gold",
-                                ][i % 4]
-                            }`}>
-                            <span aria-hidden="true">{game.icon}</span>
-                            <span className="text-gm-ink text-sm leading-snug font-semibold">{t(game.nameKey)}</span>
-                            <span className="text-gm-gold mt-auto flex items-center gap-1 text-xs font-semibold">
-                                <Coins className="h-3.5 w-3.5" aria-hidden="true" />+{game.coins * coinMultiplier}
-                                {coinMultiplier > 1 && (
-                                    <CoinMultiplierMark
-                                        multiplier={coinMultiplier}
-                                        label={t("season.doubledFrom").replace("{base}", String(game.coins))}
-                                    />
-                                )}
-                            </span>
-                        </li>
-                    ))}
+                    {MINIGAMES.map((game, i) => {
+                        const wide = MINIGAMES.length % 2 === 1 && i === MINIGAMES.length - 1;
+                        return (
+                            <li
+                                key={game.id}
+                                className={`flex gap-3 rounded-2xl border-2 p-4 ${CARTRIDGE_ACCENTS[gameAccent(game.id)]} ${
+                                    wide ? "col-span-2 flex-row flex-wrap items-center" : "flex-col"
+                                }`}>
+                                <span aria-hidden="true">{game.icon}</span>
+                                <span
+                                    className={`text-gm-ink text-sm leading-snug font-semibold ${wide ? "min-w-0 flex-1" : ""}`}>
+                                    {t(game.nameKey)}
+                                </span>
+                                <span
+                                    className={`text-gm-gold flex items-center gap-1 text-xs font-semibold ${wide ? "" : "mt-auto"}`}>
+                                    <Coins className="h-3.5 w-3.5" aria-hidden="true" />+{game.coins * coinMultiplier}
+                                    {coinMultiplier > 1 && (
+                                        <CoinMultiplierMark
+                                            multiplier={coinMultiplier}
+                                            label={t("season.doubledFrom").replace("{base}", String(game.coins))}
+                                        />
+                                    )}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             ),
         },
