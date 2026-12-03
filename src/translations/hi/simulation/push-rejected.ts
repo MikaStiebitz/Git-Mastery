@@ -61,14 +61,14 @@ const pushRejected: Record<string, string> = {
     "sim.pushRejected.f.aylinLost.explanation":
         "Force push GitHub पर branch को तुम्हारे version से बदल देता है, और जो commits सिर्फ़ GitHub पर थे, वो बस गायब हो जाते हैं। यहाँ वो Aylin के payment वाले changes थे। अब जो भी pull करेगा, उसे उनके बिना main मिलेगा, और जिनके पास वो पहले से थे, उनकी history अब GitHub से मेल नहीं खाती। इसीलिए टीमें shared branches पर force push बैन करती हैं: पहले integrate करो (`git pull --rebase`), फिर नॉर्मल push करो।",
     "sim.pushRejected.f.aylinLost.rescue":
-        "कुछ भी हमेशा के लिए नहीं गया: Aylin के दोनों commits अभी भी उसके लैपटॉप पर हैं। किसी और के pull करने से पहले, उसे और टीम को तुरंत बता दो। फिर Aylin `git pull --rebase` और `git push` चलाएगी: उसके commits नए main के ऊपर वापस आ जाएँगे, बिना एक और force push के।",
+        "कुछ भी हमेशा के लिए नहीं गया: Aylin के दोनों commits अभी भी उसके लैपटॉप पर हैं। किसी और के pull करने से पहले, उसे और टीम को तुरंत बता दो। फिर Aylin `git fetch`, `git rebase origin/main` और `git push` चलाएगी: उसके commits नए main के ऊपर वापस आ जाएँगे, बिना एक और force push के। `git pull --rebase` नहीं: उसे याद रहता है कि ये commits पहले GitHub पर थे, वो इन्हें जान-बूझकर हटाया हुआ मानता है और उसके लैपटॉप से भी हटा देता है।",
     "sim.pushRejected.f.jonasLost.line1":
         "रुको। Jonas ने अभी लिखा था कि उसने hotfix push किया है… और अब वो main से गायब है?! 😱",
     "sim.pushRejected.f.jonasLost.line2": "वो checkout का CORS fix था। checkout फिर से टूट गया।",
     "sim.pushRejected.f.jonasLost.explanation":
         "Force push GitHub पर `main` को तुम्हारे version से बदल देता है, चाहे वहाँ कुछ भी हो। Jonas ने कुछ सेकंड पहले ही अपना hotfix push किया था, तो वो बस गायब हो गया, और checkout फिर से टूट गया। इसीलिए कोई shared branch पर force push नहीं करता: तुम्हें दिखता ही नहीं कि एक सेकंड पहले क्या आया। नॉर्मल push reject हो जाता और hotfix बच जाता: फिर बस एक बार और pull करो और दोबारा push करो।",
     "sim.pushRejected.f.jonasLost.rescue":
-        "Jonas का hotfix अभी भी उसके लैपटॉप पर है, तो वो हमेशा के लिए नहीं गया। किसी के pull करने से पहले उसे तुरंत बता दो। वो `git pull --rebase` और `git push` चलाएगा, और fix फिर से main के ऊपर आ जाएगा, बिना एक और force push के।",
+        "Jonas का hotfix अभी भी उसके लैपटॉप पर है, तो वो हमेशा के लिए नहीं गया। किसी के pull करने से पहले उसे तुरंत बता दो। वो `git fetch`, `git rebase origin/main` और `git push` चलाएगा, और fix फिर से main के ऊपर आ जाएगा, बिना एक और force push के। `git pull --rebase` नहीं: उसे याद रहता है कि hotfix पहले GitHub पर था, वो उसे जान-बूझकर हटाया हुआ मानता है और उसके लैपटॉप से भी हटा देता है।",
 
     "sim.pushRejected.outro1": "हो गया! Rate limiting main पर live है 🎉",
     "sim.pushRejected.outro2": "और Aylin और Jonas का सब कुछ भी वहीं है। थैंक्स, मैं चला घर 👋",

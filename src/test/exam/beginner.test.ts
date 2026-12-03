@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { beginnerExamTasks } from "~/levels/exams/beginner";
-import { metGoals, solve, startTask, transcript } from "./helpers";
+import { metGoals, play, solve, startTask, transcript } from "./helpers";
 
 const task = (id: string) => {
     const found = beginnerExamTasks.find(t => t.id === id);
@@ -568,6 +568,25 @@ describe("beginner-branch-cleanup", () => {
     it("is solved by force-deleting both branches in one command", () => {
         const session = solve(cleanup, ["git branch -D feature/old-header experiment/dark-mode"]);
         expect(session.isSolved(), transcript(session)).toBe(true);
+    });
+
+    // The team's server keeps what was pushed to it, whatever this laptop now calls it or points at.
+    it.each([
+        [
+            "pointing origin at another repository",
+            "git remote set-url origin https://github.com/crumb-and-co/website2.git",
+        ],
+        ["removing origin", "git remote remove origin"],
+        ["renaming origin", "git remote rename origin old"],
+    ])("is not solved when the abandoned work was pushed, by %s", (_, hide) => {
+        const { session } = play(startTask(cleanup), [
+            "git push origin experiment/dark-mode",
+            "git branch -d feature/old-header",
+            "git branch -D experiment/dark-mode",
+            hide,
+        ]);
+        expect(session.isSolved(), transcript(session)).toBe(false);
+        expect(metGoals(session)).not.toContain("experiment-gone");
     });
 
     it("is solved by deleting the abandoned branch first, from another branch", () => {

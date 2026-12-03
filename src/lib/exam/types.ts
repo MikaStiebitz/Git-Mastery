@@ -22,6 +22,12 @@ export interface ExamEnv {
      * specific commit ("the original tip of `main`") looks it up here instead of hard-coding it.
      */
     marks: Readonly<Record<string, string>>;
+    /**
+     * The remotes the task set up (name → URL), as they were when it started. A goal about "origin"
+     * means the team's server, so it is judged by that URL: renaming the remote, removing it or
+     * pointing it at another repository does not swap or hide the server being judged.
+     */
+    servers?: Readonly<Record<string, string>>;
 }
 
 /** A yes/no question about the repository. It must not change anything it looks at. */
