@@ -9,6 +9,10 @@ import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
 import examEn from "~/translations/en/exam";
 import rescueEn from "~/translations/en/rescue";
+import pwaEn from "~/translations/en/pwa";
+import graphTextEn from "~/translations/en/graphText";
+import reflogRescueEn from "~/translations/en/reflogRescue";
+import seasonalEn from "~/translations/en/seasonal";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -19,6 +23,10 @@ import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
 import examDe from "~/translations/de/exam";
 import rescueDe from "~/translations/de/rescue";
+import pwaDe from "~/translations/de/pwa";
+import graphTextDe from "~/translations/de/graphText";
+import reflogRescueDe from "~/translations/de/reflogRescue";
+import seasonalDe from "~/translations/de/seasonal";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -29,6 +37,10 @@ import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
 import examEs from "~/translations/es/exam";
 import rescueEs from "~/translations/es/rescue";
+import pwaEs from "~/translations/es/pwa";
+import graphTextEs from "~/translations/es/graphText";
+import reflogRescueEs from "~/translations/es/reflogRescue";
+import seasonalEs from "~/translations/es/seasonal";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -39,6 +51,10 @@ import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
 import examFa from "~/translations/fa/exam";
 import rescueFa from "~/translations/fa/rescue";
+import pwaFa from "~/translations/fa/pwa";
+import graphTextFa from "~/translations/fa/graphText";
+import reflogRescueFa from "~/translations/fa/reflogRescue";
+import seasonalFa from "~/translations/fa/seasonal";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -49,6 +65,10 @@ import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
 import examHi from "~/translations/hi/exam";
 import rescueHi from "~/translations/hi/rescue";
+import pwaHi from "~/translations/hi/pwa";
+import graphTextHi from "~/translations/hi/graphText";
+import reflogRescueHi from "~/translations/hi/reflogRescue";
+import seasonalHi from "~/translations/hi/seasonal";
 
 import commonTr from "~/translations/tr/common";
 import levelsTr from "~/translations/tr/levels";
@@ -59,6 +79,10 @@ import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
 import examTr from "~/translations/tr/exam";
 import rescueTr from "~/translations/tr/rescue";
+import pwaTr from "~/translations/tr/pwa";
+import graphTextTr from "~/translations/tr/graphText";
+import reflogRescueTr from "~/translations/tr/reflogRescue";
+import seasonalTr from "~/translations/tr/seasonal";
 
 type TranslationMap = Record<string, string>;
 
@@ -86,6 +110,17 @@ const files: Record<string, Record<string, TranslationMap>> = {
     faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
     exam: { en: examEn, de: examDe, es: examEs, fa: examFa, hi: examHi, tr: examTr },
     rescue: { en: rescueEn, de: rescueDe, es: rescueEs, fa: rescueFa, hi: rescueHi, tr: rescueTr },
+    pwa: { en: pwaEn, de: pwaDe, es: pwaEs, fa: pwaFa, hi: pwaHi, tr: pwaTr },
+    graphText: { en: graphTextEn, de: graphTextDe, es: graphTextEs, fa: graphTextFa, hi: graphTextHi, tr: graphTextTr },
+    reflogRescue: {
+        en: reflogRescueEn,
+        de: reflogRescueDe,
+        es: reflogRescueEs,
+        fa: reflogRescueFa,
+        hi: reflogRescueHi,
+        tr: reflogRescueTr,
+    },
+    seasonal: { en: seasonalEn, de: seasonalDe, es: seasonalEs, fa: seasonalFa, hi: seasonalHi, tr: seasonalTr },
 };
 
 // Long strings (multi-sentence prose, story narratives, FAQ answers) that are still byte-identical
