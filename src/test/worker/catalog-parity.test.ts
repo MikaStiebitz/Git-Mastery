@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
 
 import { allStages } from "~/levels";
 import { MINIGAMES } from "~/components/minigames/registry";
-import { coinMultiplier } from "~/lib/seasonalEvents";
+import { SEASONAL_EVENTS, coinMultiplier } from "~/lib/seasonalEvents";
 import { maxScore as reflogRescueMaxScore } from "~/lib/reflogRescue";
 import {
     LEVEL_COINS,
@@ -96,13 +96,26 @@ describe("the economy ceiling", () => {
      * the cap is arithmetic rather than something anyone has to enforce. Pinned here so a pricing
      * change that widens it has to be a deliberate edit to this line.
      */
-    it("is 785 coins, below the 1,020 the whole shop costs", () => {
+    it("is 785 coins, below the 805 the permanent shop costs and the 1,045 of the whole shop", () => {
         const shopTotal = Object.values(SHOP_PRICES).reduce((sum, price) => sum + price, 0);
 
         expect(maxEarnableCoins()).toBe(785);
-        // 780 for the regular shop plus 3 x 80 for the limited seasonal themes.
-        expect(shopTotal).toBe(1020);
+        // 805 for the permanent items plus 3 x 80 for the limited seasonal themes.
+        expect(shopTotal).toBe(1045);
         expect(maxEarnableCoins()).toBeLessThan(shopTotal);
+    });
+
+    it("stays below the permanent items alone, without counting the limited themes", () => {
+        // A limited theme is on sale a few weeks a year, and the Worker charges it no more than the
+        // balance can cover, so it cannot be what keeps a full-price player from owning everything.
+        const limited = new Set<string>(SEASONAL_EVENTS.map(event => event.themeId));
+        const regularTotal = Object.entries(SHOP_PRICES)
+            .filter(([id]) => !limited.has(id))
+            .reduce((sum, [, price]) => sum + price, 0);
+
+        expect(limited.size).toBe(3);
+        expect(regularTotal).toBe(805);
+        expect(maxEarnableCoins()).toBeLessThan(regularTotal);
     });
 
     it("is stated correctly in the Worker README", () => {
@@ -114,6 +127,11 @@ describe("the economy ceiling", () => {
             `the most an account can ever mint at the standard rate is ${maxEarnableCoins()} coins`,
         );
         expect(prose).toContain(`The whole shop costs ${shopTotal.toLocaleString("en-US")},`);
+        const limited = new Set<string>(SEASONAL_EVENTS.map(event => event.themeId));
+        const regularTotal = Object.entries(SHOP_PRICES)
+            .filter(([id]) => !limited.has(id))
+            .reduce((sum, [, price]) => sum + price, 0);
+        expect(prose).toContain(`the permanent items alone cost ${regularTotal.toLocaleString("en-US")}.`);
         // No stale coin total may linger anywhere in it. Numbers are read whole, thousands
         // separators included, so "1,430 coins" is 1430 and not 430; any total it states has to be
         // the ceiling itself or a whole multiple of it (what a doubled window would mint).
@@ -138,5 +156,14 @@ describe("the economy ceiling", () => {
     it("counts 62 levels across 13 stages", () => {
         expect(Object.keys(STAGE_LEVELS)).toHaveLength(13);
         expect(Object.values(STAGE_LEVELS).flat()).toHaveLength(62);
+    });
+});
+
+describe("the reflog easter egg's credits", () => {
+    it("names as many mini games as the arcade has", () => {
+        // The stage and level counts are computed in the component; this one is a literal there so
+        // the layout does not import every game, and is checked here instead.
+        const source = readFileSync(join(process.cwd(), "src/components/ReflogDialog.tsx"), "utf8");
+        expect(source).toContain(`${MINIGAMES.length} mini games`);
     });
 });

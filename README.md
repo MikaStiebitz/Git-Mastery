@@ -80,6 +80,7 @@ and it goes on the list.
 | ⭐ **Stars and ranks**          | Up to three stars per level for clean solves, and a rank that follows XP          |
 | 🏅 **Achievements**             | Sixteen milestones with progress bars, shown on a leaderboard for accounts        |
 | 🎓 **Final exams**              | Four timed tasks per course, no hints, graded on the repository you leave         |
+| 🛟 **Help, I …**                | An emergency finder for real Git mishaps, most with a level to practise the fix   |
 | 🌍 **Six languages**            | English, German, Spanish, Persian, Hindi and Turkish                              |
 | ♿ **Graph as text**            | The commit graph in words, for screen readers and anyone who wants it spelled out |
 | 📲 **Install and play offline** | Add it to your home screen; levels keep working on the train, progress included   |

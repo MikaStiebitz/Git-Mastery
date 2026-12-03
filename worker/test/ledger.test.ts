@@ -79,6 +79,30 @@ describe("the client cannot mint coins", () => {
         expect(maxEarnableCoins()).toBeLessThan(shopTotal);
     });
 
+    it("keeps it below the regular shop too, since a limited theme is never refused for want of coins", () => {
+        // The limited themes cost whatever the balance can still cover, so counting them toward
+        // "the whole shop" would prove nothing: the permanent items alone must outprice the game.
+        const limited = new Set(SEASONAL_EVENTS.map(event => event.themeItem));
+        const regularTotal = Object.entries(SHOP_PRICES)
+            .filter(([id]) => !limited.has(id))
+            .reduce((sum, [, price]) => sum + price, 0);
+        expect(maxEarnableCoins()).toBeLessThan(regularTotal);
+    });
+
+    it("leaves a player who earned everything at the standard rate unable to buy every permanent item", () => {
+        const limited = new Set(SEASONAL_EVENTS.map(event => event.themeItem));
+        const earnEverything = [...everyLevel(), ...Object.keys(MINIGAME_COINS).map(id => minigame(id)), egg()];
+        const buyEverything = Object.keys(SHOP_PRICES)
+            .filter(id => !limited.has(id))
+            .map(id => purchase(id, 2 * DAY));
+        expect(earnEverything.every(event => seasonalCoinMultiplierAt(Date.parse(event.at)) === 1)).toBe(true);
+
+        const { accepted, rejected } = fold([...earnEverything, ...buyEverything]);
+
+        expect(rejected.some(r => r.reason === "unaffordable")).toBe(true);
+        expect(balanceOf(accepted)).toBeGreaterThanOrEqual(0);
+    });
+
     it("builds the ledger key itself, so two spellings of one fact cannot both pay", () => {
         expect(ledgerKey(level("intro", 3))).toBe("level:intro:3");
         expect(ledgerKey(purchase("golden-terminal"))).toBe("purchase:golden-terminal");

@@ -42,8 +42,9 @@ export function buildWebManifest(basePath: string): MetadataRoute.Manifest {
             { src: url("icon-512.png"), sizes: "512x512", type: "image/png", purpose: "any" },
             { src: url("icon-maskable-512.png"), sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
-        // Long-press / right-click menu of the installed app. All three are static pages, so they open
-        // offline too; "Continue" lands on /level/, which picks up the saved stage and level.
+        // Long-press / right-click menu of the installed app. All four are static pages, so they open
+        // offline too; "Continue" lands on /level/, which picks up the saved stage and level. The
+        // emergency finder is the one to open from the home screen when something real just broke.
         shortcuts: [
             {
                 name: "Continue playing",
@@ -64,6 +65,13 @@ export function buildWebManifest(basePath: string): MetadataRoute.Manifest {
                 short_name: "Arcade",
                 description: "Quick Git mini games",
                 url: url("arcade/"),
+                icons: [{ src: url("icon-192.png"), sizes: "192x192", type: "image/png" }],
+            },
+            {
+                name: "Git rescue: Help, I …",
+                short_name: "Git rescue",
+                description: "Find the fix for a Git mistake you just made",
+                url: url("rescue/"),
                 icons: [{ src: url("icon-192.png"), sizes: "192x192", type: "image/png" }],
             },
         ],

@@ -57,6 +57,12 @@ export const MAX_REQUEST_BYTES = 4000;
 export const FLUSH_DELAY_MS = 2000;
 
 /**
+ * How many events wait for the network while the browser is offline (the installed app on a train).
+ * The oldest go first past this, so a long trip costs a few early rows rather than unbounded memory.
+ */
+export const MAX_HELD_EVENTS = 2 * MAX_EVENTS_PER_REQUEST;
+
+/**
  * How long the end of a visit waits for the same level to come back. Longer than the router takes to
  * fetch a level's URL on a slow connection; leaving for good loses nothing by it, because hiding or
  * unloading the page settles every pending end at once.
@@ -207,6 +213,10 @@ export interface FunnelTimers {
  * Normally they leave in one `keepalive` fetch a couple of seconds after the last one arrived, so a
  * hint and a reset a moment apart share a request. When the page is being hidden or unloaded they
  * leave at once by beacon, which the browser delivers even after the page is gone.
+ *
+ * While the browser says it is offline nothing is sent: a request that cannot arrive loses the event
+ * for good (and Chrome logs each one as a console error). The events wait, the most recent
+ * `MAX_HELD_EVENTS` of them, until the page sees the `online` event and flushes.
  */
 export class FunnelQueue {
     private pending: FunnelEvent[] = [];
@@ -216,10 +226,15 @@ export class FunnelQueue {
         private readonly url: string,
         private readonly transport: FunnelTransport,
         private readonly timers: FunnelTimers,
+        private readonly isOnline: () => boolean = () => true,
     ) {}
 
     push(event: FunnelEvent): void {
         this.pending.push(event);
+        if (!this.online()) {
+            if (this.pending.length > MAX_HELD_EVENTS) this.pending.splice(0, this.pending.length - MAX_HELD_EVENTS);
+            return;
+        }
         if (this.pending.length >= MAX_EVENTS_PER_REQUEST) {
             this.flush(false);
             return;
@@ -231,9 +246,18 @@ export class FunnelQueue {
     /** Send everything now. `viaBeacon` when the page may not live to see a fetch through. */
     flush(viaBeacon: boolean): void {
         this.cancelTimer();
+        if (!this.online()) return;
         const events = this.pending.splice(0);
         if (events.length === 0) return;
         for (const body of encodeBatches(events)) this.send(body, viaBeacon);
+    }
+
+    private online(): boolean {
+        try {
+            return this.isOnline();
+        } catch {
+            return true;
+        }
     }
 
     private cancelTimer(): void {
@@ -683,6 +707,8 @@ function createBrowserFunnel(apiUrl: string): LevelFunnel {
                     : null,
         },
         { set: (task, ms) => window.setTimeout(task, ms), clear: handle => window.clearTimeout(handle as number) },
+        // `onLine === false` is the one answer that is certain; anything else may try the network.
+        () => navigator.onLine !== false,
     );
 
     const funnel = new LevelFunnel({
@@ -706,6 +732,8 @@ function createBrowserFunnel(apiUrl: string): LevelFunnel {
     });
     window.addEventListener("pagehide", leaving);
     window.addEventListener("pageshow", () => funnel.resume());
+    // Whatever waited out a dropped connection leaves as soon as it is back.
+    window.addEventListener("online", () => queue.flush(false));
 
     return funnel;
 }

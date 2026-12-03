@@ -208,7 +208,7 @@ export function Shop({ isOpen, onClose }: ShopProps) {
             id: "git-legend",
             name: t("shop.item.gitLegend.name"),
             description: t("shop.item.gitLegend.description"),
-            price: 275,
+            price: 300,
             icon: <Trophy className="h-6 w-6" />,
             category: "achievement",
             rarity: "legendary",
@@ -296,9 +296,11 @@ export function Shop({ isOpen, onClose }: ShopProps) {
         }
     };
 
-    const priceTag = (item: ShopItem) => (
-        <p className="text-gm-gold inline-flex items-center gap-1.5 font-semibold">
-            <Coins className="h-4 w-4 shrink-0" aria-hidden="true" />
+    // `muted` for a price that cannot be paid today (a limited theme waiting for its event): still
+    // written out so a player can save up, but not in full gold beside the things on sale now.
+    const priceTag = (item: ShopItem, muted = false) => (
+        <p className={`inline-flex items-center gap-1.5 font-semibold ${muted ? "text-gm-ink-soft" : "text-gm-gold"}`}>
+            <Coins className={`h-4 w-4 shrink-0 ${muted ? "text-gm-gold-edge" : ""}`} aria-hidden="true" />
             <span>{item.price}</span>
             <span className="sr-only">{t("shop.coins")}</span>
         </p>
@@ -344,6 +346,7 @@ export function Shop({ isOpen, onClose }: ShopProps) {
             <Dialog open={isOpen} onOpenChange={onClose}>
                 <DialogContent
                     className="sm:max-w-3xl"
+                    closeLabel={t("minigame.close")}
                     // Radix would focus the first tabbable element, which is a Buy button — the
                     // featured one during an event. Opened from the event banner with Enter, a
                     // second Enter (a double press, a held key) would then spend 80 coins with no
@@ -417,10 +420,10 @@ export function Shop({ isOpen, onClose }: ShopProps) {
                                         <h3 className="text-gm-ink min-w-0 text-base font-bold [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
                                             {featuredItem.name}
                                         </h3>
-                                        {/* A time fact, not a rarity tier, so it is not drawn like one:
-                                            outlined in the season's cyan, with a timer, where the
-                                            rarity pills below are filled. */}
-                                        <span className="gm-chip border-gm-cyan-edge text-gm-cyan shrink-0">
+                                        {/* A time fact, not a rarity tier and not a branch, so it is
+                                            drawn like the other time chip on this card: a neutral
+                                            outline with a timer. Cyan stays the season's branch. */}
+                                        <span className="gm-chip border-gm-line text-gm-ink-soft shrink-0">
                                             <Timer className="h-3.5 w-3.5" aria-hidden="true" />
                                             {t("season.limited")}
                                         </span>
@@ -582,7 +585,7 @@ export function Shop({ isOpen, onClose }: ShopProps) {
                                                             formatEventDate(nextWindow(event, now).start, language),
                                                         )}
                                                     </p>
-                                                    {priceTag(item)}
+                                                    {priceTag(item, true)}
                                                 </div>
                                             )}
                                         </li>

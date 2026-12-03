@@ -114,7 +114,7 @@ export const SHOP_PRICES: Readonly<Record<string, number>> = Object.freeze({
     "double-xp": 120,
     "emoji-commits": 35,
     "pro-tips": 60,
-    "git-legend": 275,
+    "git-legend": 300,
     "frost-terminal": 80,
     "confetti-terminal": 80,
     "lantern-terminal": 80,

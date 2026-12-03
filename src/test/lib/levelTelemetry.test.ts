@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from "vitest";
 import {
     AttemptStore,
     FunnelQueue,
+    MAX_HELD_EVENTS,
     LevelFunnel,
     MAX_EVENTS_PER_REQUEST,
     MAX_REQUEST_BYTES,
@@ -594,6 +595,7 @@ describe("batching", () => {
         const beacons: Array<{ url: string; data: Blob }> = [];
         const posts: Array<{ url: string; body: string }> = [];
         let pending: (() => void) | null = null;
+        const network = { online: true };
         const queue = new FunnelQueue(
             "https://accounts.example/v1/telemetry",
             {
@@ -618,9 +620,39 @@ describe("batching", () => {
                     pending = null;
                 },
             },
+            () => network.online,
         );
-        return { queue, beacons, posts, tick: () => pending?.() };
+        return { queue, beacons, posts, network, tick: () => pending?.() };
     }
+
+    it("holds events while the browser is offline and sends them once it is back", () => {
+        const world = queueWorld();
+        world.network.online = false;
+        world.queue.push(sample(0));
+        world.tick();
+        world.queue.push(sample(1));
+        world.queue.flush(true);
+        expect(world.posts).toEqual([]);
+        expect(world.beacons).toEqual([]);
+
+        world.network.online = true;
+        world.queue.flush(false);
+        expect(world.posts).toHaveLength(1);
+        expect(JSON.parse(world.posts[0]!.body)).toEqual({ v: 1, events: [sample(0), sample(1)] });
+    });
+
+    it("keeps only the most recent events while offline, so a long trip cannot grow it without bound", () => {
+        const world = queueWorld();
+        world.network.online = false;
+        const events = Array.from({ length: MAX_HELD_EVENTS + 15 }, (_, index) => sample(index));
+        for (const event of events) world.queue.push(event);
+        expect(world.posts).toEqual([]);
+
+        world.network.online = true;
+        world.queue.flush(false);
+        const sent = world.posts.flatMap(post => (JSON.parse(post.body) as { events: FunnelEvent[] }).events);
+        expect(sent).toEqual(events.slice(-MAX_HELD_EVENTS));
+    });
 
     it("sends with a keepalive fetch after a short pause, and swallows its failure", async () => {
         const world = queueWorld();

@@ -95,8 +95,10 @@ export class ProgressManager {
         if (!this.progress.examResults || typeof this.progress.examResults !== "object") {
             this.progress.examResults = {};
         }
-        if (!this.progress.coins) {
-            // Migration: existing users get coins equal to their score
+        if (typeof this.progress.coins !== "number" || !Number.isFinite(this.progress.coins)) {
+            // Migration: a save from before coins existed gets coins equal to its score. Only a
+            // missing field counts: a balance spent down to exactly 0 is real and must stay 0,
+            // or every reload after buying something at its full price would mint the score again.
             this.progress.coins = this.progress.score || 0;
         }
     }

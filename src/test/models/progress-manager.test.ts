@@ -162,6 +162,33 @@ describe("ProgressManager", () => {
 
             expect(() => new ProgressManager()).not.toThrow();
         });
+
+        it("keeps a balance spent down to exactly zero at zero after a reload", () => {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ completedLevels: {}, score: 10, coins: 0 }));
+
+            expect(new ProgressManager(() => OFF_SEASON).getCoins()).toBe(0);
+        });
+
+        it("does not mint coins when an item that costs the whole balance is bought", () => {
+            const pm = fresh();
+            pm.completeLevel("Intro", 1);
+            pm.completeLevel("Intro", 2);
+            // The shop spends first, then records the item: here the price is the whole balance.
+            expect(pm.spendPoints(pm.getCoins())).toBe(true);
+            pm.purchaseItem("frost-terminal");
+            expect(pm.getCoins()).toBe(0);
+
+            const reloaded = new ProgressManager(() => OFF_SEASON);
+            reloaded.completeLevel("Intro", 3);
+
+            expect(reloaded.getCoins()).toBe(10);
+        });
+
+        it("still gives a save from before coins existed its score as coins", () => {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ completedLevels: {}, score: 40 }));
+
+            expect(new ProgressManager(() => OFF_SEASON).getCoins()).toBe(40);
+        });
     });
 
     describe("level stars", () => {

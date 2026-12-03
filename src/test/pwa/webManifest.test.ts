@@ -35,7 +35,7 @@ describe("buildWebManifest", () => {
 
     it("offers shortcuts to static pages that open offline", () => {
         const shortcuts = buildWebManifest("").shortcuts ?? [];
-        expect(shortcuts.map(shortcut => shortcut.url)).toEqual(["/level/", "/playground/", "/arcade/"]);
+        expect(shortcuts.map(shortcut => shortcut.url)).toEqual(["/level/", "/playground/", "/arcade/", "/rescue/"]);
     });
 
     it("puts every URL under the basePath of a project-page build", () => {

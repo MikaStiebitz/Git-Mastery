@@ -91,8 +91,11 @@ one row per level, minigame, shop item and egg — so the most an account can ev
 standard rate is 785 coins: every level, every minigame's advertised reward and the egg, as
 `maxEarnableCoins()` in `src/catalog.ts` adds them up. No row is ever worth more than twice its base
 (`MAX_COIN_MULTIPLIER`), so 1,570 coins with every row earned doubled. Not "hard to exceed";
-arithmetically unable to. The whole shop costs 1,020, so the ceiling is load-bearing rather than
+arithmetically unable to. The whole shop costs 1,045, so the ceiling is load-bearing rather than
 decorative: a full-price player cannot own everything without having played through a doubling.
+It holds without the three limited themes too: the permanent items alone cost 805. That matters,
+because a limited theme is only on sale a few weeks a year and is charged no more than the balance
+can cover, so it cannot be what keeps the ceiling below the shop.
 `src/test/worker/catalog-parity.test.ts` checks the numbers in this paragraph against the catalog, so
 they cannot go stale.
 
@@ -262,8 +265,8 @@ the previous level while the router loads the new URL); coming straight back is 
 
 A first attempt at a level is two data points (start, then clear or abandon), plus one if the hints
 were opened, plus one for each time the tab was hidden after making progress, plus resets (at most
-five per attempt). Typically two to four, so a player clearing a whole course of about fifteen
-levels writes around fifty. The free plan's 100,000 data points a day cover roughly 25,000 to 50,000
+five per attempt). Typically two to four, so a player clearing a whole course of about twenty
+levels writes sixty to eighty. The free plan's 100,000 data points a day cover roughly 25,000 to 50,000
 level attempts a day. The game never waits on a write, so reaching the ceiling can only cost funnel
 rows, never gameplay or saving. A report run is two SQL queries against a free allowance of 10,000
 a day.
