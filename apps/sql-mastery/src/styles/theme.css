@@ -1,0 +1,42 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   SQL Mastery's palette: "Tiefsee" (deep sea).
+
+   Every Mastery app shares the arcade system from @mastery/ui (shapes, buttons, panels, motion)
+   and the meaning of each colour role, but each app has its own tones. The token names are the
+   roles' names from Git Mastery, which came first; this file only changes their values:
+
+     role in tokens.css     meaning                                   SQL Mastery tone
+     gm-void/night/deep     page, panels, insets                      navy, the colour of databases
+     gm-line                borders                                   steel blue
+     gm-grape (+hi, edge)   the main line, secondary buttons, hints   cobalt
+     gm-cyan (+edge)        the app's signature, focus, keywords      amber
+     gm-lime (+edge)        go, success, the primary button           mint
+     gm-coral (+edge)       errors, danger                            coral red
+     gm-gold (+edge)        points and rewards                        lemon gold
+     gm-ink (soft, dim)     text                                      blue-white
+
+   Contrast (WCAG 2.1): ink on night 16.6:1, ink-dim on night 7.6:1, void on amber 10.6:1,
+   void on mint 13.6:1, ink on cobalt 5.8:1, coral on night 6.2:1. Re-check them when a value
+   changes. Keep app/layout.tsx themeColor and public/icon.svg in step with void and amber.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+@theme {
+    --color-gm-void: oklch(0.155 0.035 252);
+    --color-gm-night: oklch(0.2 0.05 254);
+    --color-gm-deep: oklch(0.255 0.068 256);
+    --color-gm-line: oklch(0.37 0.075 256);
+    --color-gm-grape: oklch(0.5 0.2 264);
+    --color-gm-grape-hi: oklch(0.66 0.17 258);
+    --color-gm-grape-edge: oklch(0.32 0.14 266);
+    --color-gm-cyan: oklch(0.82 0.16 68);
+    --color-gm-cyan-edge: oklch(0.6 0.15 52);
+    --color-gm-lime: oklch(0.86 0.15 168);
+    --color-gm-lime-edge: oklch(0.6 0.12 172);
+    --color-gm-coral: oklch(0.7 0.19 18);
+    --color-gm-coral-edge: oklch(0.5 0.17 18);
+    --color-gm-gold: oklch(0.9 0.15 98);
+    --color-gm-gold-edge: oklch(0.66 0.13 90);
+    --color-gm-ink: oklch(0.97 0.01 252);
+    --color-gm-ink-soft: oklch(0.86 0.035 252);
+    --color-gm-ink-dim: oklch(0.73 0.045 254);
+}

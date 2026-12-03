@@ -11,6 +11,11 @@
  * Colour meanings are fixed across apps (see DESIGN.md): grape = the main line, cyan = a second
  * line, coral = danger and fixes, lime = success, gold = points. An app may reinterpret what the
  * "line" is (a Git branch, a SQL table) but never what a colour means.
+ *
+ * Each app has its own tones. The values below are Git Mastery's; another app redefines the
+ * --color-gm-* values in its own @theme block imported after this file (SQL Mastery:
+ * apps/sql-mastery/src/styles/theme.css). The names stay, so a role keeps its meaning even where
+ * its tone differs (in SQL Mastery "cyan" is amber and "lime" is mint).
  */
 
 @theme {

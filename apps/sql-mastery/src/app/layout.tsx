@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 
 // The browser chrome in gm-void, like the page.
 export const viewport: Viewport = {
-    themeColor: "#120d22",
+    themeColor: "#030d1b",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

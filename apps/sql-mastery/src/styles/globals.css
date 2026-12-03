@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@mastery/ui/tokens.css";
+@import "./theme.css";
 
 /* The shared primitives live in packages/ui; Tailwind only scans this app by default. */
 @source "../../../../packages/ui/src";
@@ -7,10 +8,9 @@
 /* ═══════════════════════════════════════════════════════════════════════════
    SQL Mastery's own surfaces. Everything else comes from the shared tokens.
 
-   SQL Mastery is a sister of Git Mastery, not a reskin: same cabinet (void,
-   night, grape, hard edges, Bungee), with cyan as its signature where Git
-   Mastery uses lime for "go". Lime still means success here, coral an error,
-   gold points, so the colour legend reads the same in both games.
+   SQL Mastery is a sister of Git Mastery, not a reskin: same cabinet (hard edges, Bungee,
+   pressable buttons), its own tones (theme.css: navy, cobalt, amber signature, mint success).
+   The colour roles read the same in both games: signature, success, error, points.
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* Result grids: a spreadsheet in the cabinet's materials. Numbers line up on
