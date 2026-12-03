@@ -40,6 +40,7 @@ import { useAuth } from "~/contexts/AuthContext";
 import { useAccountDialog } from "~/components/account/AccountDialog";
 import { ProgressManager } from "~/models/ProgressManager";
 import { env } from "~/env";
+import { OfflineNotice } from "~/components/pwa/OfflineNotice";
 
 interface NavbarProps {
     showLevelInfo?: boolean;
@@ -174,6 +175,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
         const controller = new AbortController();
 
         const fetchStars = async () => {
+            // Offline (the installed app on a train) the request can only fail, and Chrome logs every
+            // failed request as a console error. The chip simply shows no count then.
+            if (!navigator.onLine) return;
             try {
                 const response = await fetch("https://api.github.com/repos/MikaStiebitz/Git-Mastery", {
                     signal: controller.signal,
@@ -490,6 +494,8 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                     </Button>
                 </div>
             </nav>
+
+            <OfflineNotice stripHidden={mobileMenuOpen} />
 
             {/* Mobile navigation menu */}
             {mobileMenuOpen && (

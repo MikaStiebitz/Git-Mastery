@@ -14,6 +14,7 @@ import { useSponsor } from "../SponsorDialog";
 import Link from "next/link";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { ProTipDisplay } from "../ProTipDisplay";
+import { InstallAppButton } from "../pwa/InstallAppButton";
 
 interface FooterProps {
     className?: string;
@@ -90,6 +91,7 @@ export function Footer({ className = "", hideProTips = false }: FooterProps) {
                             <Heart className="text-gm-gold h-4 w-4" aria-hidden="true" />
                             {t("sponsor.action")}
                         </button>
+                        <InstallAppButton className="text-gm-ink-soft hover:text-gm-lime focus-visible:outline-gm-cyan -ms-2 inline-flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[0.7rem] px-2 text-start text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:-outline-offset-2" />
                         <Link
                             href="/impressum"
                             className="text-gm-ink-soft hover:text-gm-lime focus-visible:outline-gm-cyan -ms-2 inline-flex min-h-9 items-center gap-2.5 rounded-[0.7rem] px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:-outline-offset-2">

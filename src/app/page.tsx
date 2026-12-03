@@ -39,6 +39,7 @@ import { ExamStation } from "~/components/exam/ExamStation";
 import { HeroDemo } from "~/components/home/HeroDemo";
 import { FeaturedReels } from "~/components/home/FeaturedReels";
 import { useSponsor } from "~/components/SponsorDialog";
+import { InstallCard } from "~/components/pwa/InstallCard";
 import { MINIGAMES } from "~/components/minigames/registry";
 import { getAvailableStagesForDifficulty } from "~/config/difficulties";
 import type { DifficultyLevel } from "~/types";
@@ -80,7 +81,9 @@ function Ticker({ className = "", reverse = false }: { className?: string; rever
 /**
  * Looping hero backdrop. The poster is the first frame of the clip, so the page looks the
  * same with or without video. Playback only starts when the visitor hasn't asked for
- * reduced motion or reduced data.
+ * reduced motion or reduced data, and while online: the clip is too big for the offline
+ * cache (scripts/pwa/precache.js), so offline the precached poster stands in instead of
+ * requests that can only fail.
  */
 function HeroBackdrop() {
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -92,7 +95,7 @@ function HeroBackdrop() {
         const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
         const sync = () => {
-            if (reduce.matches || saveData) {
+            if (reduce.matches || saveData || !navigator.onLine) {
                 video.pause();
                 return;
             }
@@ -104,7 +107,13 @@ function HeroBackdrop() {
         };
         sync();
         reduce.addEventListener("change", sync);
-        return () => reduce.removeEventListener("change", sync);
+        window.addEventListener("online", sync);
+        window.addEventListener("offline", sync);
+        return () => {
+            reduce.removeEventListener("change", sync);
+            window.removeEventListener("online", sync);
+            window.removeEventListener("offline", sync);
+        };
     }, []);
 
     return (
@@ -743,6 +752,7 @@ export default function Home() {
                             </div>
                         </div>
                     </ClientOnly>
+                    <InstallCard className="mt-8" />
                 </section>
 
                 {/* Difficulty completion celebration */}
