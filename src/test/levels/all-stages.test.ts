@@ -108,7 +108,11 @@ describe("All Stages Validation", () => {
                             expect(req.successMessage).toBeDefined();
 
                             // Command should not be empty, unless it's a state-based requirement
-                            const isStateBased = req.checkFileChanged || req.checkFileExists || req.checkBranchExists;
+                            const isStateBased =
+                                req.checkFileChanged ||
+                                req.checkFileExists ||
+                                req.checkBranchExists ||
+                                req.checkPathsIgnored;
                             if (!isStateBased) {
                                 expect(req.command.trim().length).toBeGreaterThan(0);
                             }

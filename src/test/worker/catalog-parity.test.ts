@@ -88,16 +88,16 @@ describe("the economy ceiling", () => {
      * the cap is arithmetic rather than something anyone has to enforce. Pinned here so a pricing
      * change that widens it has to be a deliberate edit to this line.
      */
-    it("is 685 coins, below the 705 the whole shop costs", () => {
+    it("is 755 coins, below the 780 the whole shop costs", () => {
         const shopTotal = Object.values(SHOP_PRICES).reduce((sum, price) => sum + price, 0);
 
-        expect(maxEarnableCoins()).toBe(685);
-        expect(shopTotal).toBe(705);
+        expect(maxEarnableCoins()).toBe(755);
+        expect(shopTotal).toBe(780);
         expect(maxEarnableCoins()).toBeLessThan(shopTotal);
     });
 
-    it("counts 55 levels across 13 stages", () => {
+    it("counts 62 levels across 13 stages", () => {
         expect(Object.keys(STAGE_LEVELS)).toHaveLength(13);
-        expect(Object.values(STAGE_LEVELS).flat()).toHaveLength(55);
+        expect(Object.values(STAGE_LEVELS).flat()).toHaveLength(62);
     });
 });
