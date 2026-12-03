@@ -8,6 +8,7 @@
  */
 
 import type { Env } from "./types";
+import { MAX_BODY_BYTES } from "./validate";
 
 /** Chromium caps preflight caching at 7200s, so there is no point asking for more. */
 const MAX_AGE_SECONDS = 7200;
@@ -47,6 +48,17 @@ function isLocalOrigin(origin: string): boolean {
 }
 
 /**
+ * May a page on `origin` use this API?
+ *
+ * The one decision behind every CORS header, exported so an endpoint that must refuse a foreign
+ * page outright — not merely withhold the headers that let it read the answer — asks the same
+ * question with the same localhost rule.
+ */
+export function isPermittedOrigin(request: Request, env: Env, origin: string): boolean {
+    return allowedOrigins(env).includes(origin) || (isLocalRuntime(request) && isLocalOrigin(origin));
+}
+
+/**
  * Headers for a request's origin.
  *
  * Exact match only. A `startsWith` or a regex here is how `https://gitmastery.me.evil.com` gets
@@ -56,10 +68,7 @@ function isLocalOrigin(origin: string): boolean {
 export function corsHeaders(request: Request, env: Env): Record<string, string> {
     const headers: Record<string, string> = { Vary: "Origin" };
     const origin = request.headers.get("Origin");
-    if (!origin) return headers;
-
-    const permitted = allowedOrigins(env).includes(origin) || (isLocalRuntime(request) && isLocalOrigin(origin));
-    if (!permitted) return headers;
+    if (!origin || !isPermittedOrigin(request, env, origin)) return headers;
 
     headers["Access-Control-Allow-Origin"] = origin;
     headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS";
@@ -149,6 +158,27 @@ export function isQuotaExhausted(error: unknown): boolean {
         current = current.cause;
     }
     return false;
+}
+
+/**
+ * Read a JSON body, refusing oversized ones before parsing.
+ *
+ * The size check comes first deliberately. Parsing a 90MB body to then discover it has too many
+ * events would be exactly the CPU exhaustion an attacker wants, so the cost of a hostile request
+ * has to stay near zero.
+ */
+export async function readJson(request: Request): Promise<unknown | undefined> {
+    const declared = request.headers.get("Content-Length");
+    if (declared !== null && Number(declared) > MAX_BODY_BYTES) return undefined;
+
+    const text = await request.text().catch(() => null);
+    if (text === null || text.length > MAX_BODY_BYTES) return undefined;
+
+    try {
+        return JSON.parse(text) as unknown;
+    } catch {
+        return undefined;
+    }
 }
 
 export function nowSeconds(): number {

@@ -166,9 +166,69 @@ const introLevel4 = createLevel({
     }),
 });
 
+// Level 5: git config — tell Git who you are before the first commit (the Files stage comes next)
+const introLevel5 = createLevel({
+    id: 5,
+    name: "intro.level5.name",
+    description: "intro.level5.description",
+    objectives: ["intro.level5.objective1", "intro.level5.objective2", "intro.level5.objective3"],
+    hints: ["intro.level5.hint1", "intro.level5.hint2", "intro.level5.hint3", "intro.level5.hint4"],
+    requirementLogic: "all",
+    requirements: [
+        createRequirement({
+            id: "config-user-name",
+            command: "git config",
+            requiresArgs: ["--global", "user.name"],
+            // Reading the setting back matches the same words; only a name that is now set counts.
+            checkConfigSet: "user.name",
+            description: "intro.level5.requirement1.description",
+            successMessage: "intro.level5.requirement1.success",
+        }),
+        createRequirement({
+            id: "config-user-email",
+            command: "git config",
+            requiresArgs: ["--global", "user.email"],
+            checkConfigSet: "user.email",
+            description: "intro.level5.requirement2.description",
+            successMessage: "intro.level5.requirement2.success",
+        }),
+        createRequirement({
+            id: "config-list",
+            command: "git config",
+            requiresArgs: ["--list"],
+            description: "intro.level5.requirement3.description",
+            successMessage: "intro.level5.requirement3.success",
+        }),
+    ],
+    story: createStory({
+        title: "intro.level5.story.title",
+        narrative: "intro.level5.story.narrative",
+        realWorldContext: "intro.level5.story.realWorldContext",
+        taskIntroduction: "intro.level5.story.taskIntroduction",
+    }),
+    initialState: createInitialState({
+        files: [
+            createFileStructure("/README.md", "# TechStart Website\n\nThe company website project."),
+            createFileStructure("/src/app.js", 'console.log("Welcome to TechStart!");'),
+        ],
+        git: createGitState({
+            initialized: true,
+            currentBranch: "main",
+            commits: [
+                {
+                    message: "Initial project setup",
+                    files: ["/README.md", "/src/app.js"],
+                    author: "Alex Kim <alex@techstart.dev>",
+                },
+            ],
+        }),
+    }),
+});
+
 export const introLevels = {
     1: introLevel1,
     2: introLevel2,
     3: introLevel3,
     4: introLevel4,
+    5: introLevel5,
 };

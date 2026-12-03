@@ -24,6 +24,21 @@ export interface Env {
     RL_REGISTER_IP?: RateLimit;
     RL_SYNC_USER?: RateLimit;
     RL_LEADERBOARD_IP?: RateLimit;
+    RL_TELEMETRY_IP?: RateLimit;
+    /**
+     * The anonymous level funnel (`POST /v1/telemetry`), an Analytics Engine dataset rather than D1
+     * so it never spends the account database's daily write quota. Optional: without it the
+     * endpoint accepts and discards, and the game cannot tell the difference.
+     */
+    LEVEL_FUNNEL?: AnalyticsEngineDataset;
+    /** Joining a class, per account. */
+    RL_CLASS_JOIN?: RateLimit;
+    /** Previewing a join code, per IP: high enough for a whole class behind one school address. */
+    RL_CLASS_PREVIEW?: RateLimit;
+    /** Opening a class (the teacher's dashboard reads every member's progress), per account. */
+    RL_CLASS_READ?: RateLimit;
+    /** A teacher's writes: create, update, new code, delete, remove a member; and role switches. */
+    RL_CLASS_WRITE?: RateLimit;
 }
 
 /**
@@ -111,6 +126,12 @@ export interface LedgerRow {
     subject: string;
     scoreDelta: number;
     coinsDelta: number;
+    /**
+     * The coin multiplier in effect at `occurredAt`: Double XP or a seasonal event, whichever is
+     * larger. It is what `coinsDelta` was priced at for a level, minigame or egg; on a purchase it is
+     * a record only, because prices are never multiplied. Score can be priced lower — an event
+     * doubles coins only — and needs no separate column because `scoreDelta` is stored as paid.
+     */
     multiplier: 1 | 2;
     occurredAt: string;
     imported: boolean;
@@ -120,4 +141,84 @@ export interface PublicUser {
     id: string;
     username: string;
     createdAt: string;
+}
+
+// ── Classrooms ───────────────────────────────────────────────────────────────
+//
+// The response shapes of the /v1/classes routes. `src/lib/classroomApi.ts` holds the client's
+// copy; change both together.
+
+/** What an account is for. Stated at registration, switchable later in the account settings. */
+export type Role = "student" | "teacher";
+
+export interface ClassSettings {
+    name: string;
+    /** "" when there is none. */
+    note: string;
+    /** Ordered level refs ("intro/3"), mixed from any stage. */
+    levels: string[];
+    sequential: boolean;
+    joinOpen: boolean;
+    /** ISO timestamp, or null for no deadline. */
+    dueAt: string | null;
+    /** Students see the commit graph while they play the class's levels. */
+    graphVisible: boolean;
+    /** Students may click and drag on the graph to run commands; off, it is a picture to read. */
+    graphInteractive: boolean;
+}
+
+export interface TeacherClassSummary {
+    id: number;
+    name: string;
+    code: string;
+    levelCount: number;
+    memberCount: number;
+    joinOpen: boolean;
+    dueAt: string | null;
+    createdAt: string;
+}
+
+export interface StudentClassSummary {
+    id: number;
+    name: string;
+    /** The teacher's current username. */
+    teacher: string;
+    note: string;
+    levels: string[];
+    sequential: boolean;
+    dueAt: string | null;
+    /** As in `ClassSettings`: the member's browser applies them on the class's levels. */
+    graphVisible: boolean;
+    graphInteractive: boolean;
+    joinedAt: string;
+}
+
+export interface MemberProgress {
+    username: string;
+    joinedAt: string;
+    /**
+     * The student's last activity on this class's levels: when they last cleared one. Null when
+     * they have cleared none yet. Never a sync time, which would tell when they were online at all.
+     */
+    lastActiveAt: string | null;
+    /** The cursor as a level ref, but only while it is on one of the class's levels; null otherwise. */
+    current: string | null;
+    /** Only levels that are in the class. One star is implied by completion; level_stars upgrades it. */
+    completed: Record<string, { at: string; stars: number }>;
+}
+
+export interface TeacherClassDetail extends ClassSettings {
+    id: number;
+    code: string;
+    createdAt: string;
+    updatedAt: string;
+    /** Ordered by username, ignoring case. */
+    members: MemberProgress[];
+}
+
+export interface ClassPreview {
+    name: string;
+    teacher: string;
+    levelCount: number;
+    joinOpen: boolean;
 }

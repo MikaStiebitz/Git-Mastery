@@ -6,8 +6,20 @@ import { CommandProcessor } from "~/models/CommandProcessor";
 import { FileSystem } from "~/models/FileSystem";
 import { LevelManager } from "~/models/LevelManager";
 import { ProgressManager } from "~/models/ProgressManager";
-import { GitRepository } from "~/models/GitRepository";
-import { normalizeCommandLine, parseCommand, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
+import { GitRepository, type PatchSession } from "~/models/GitRepository";
+import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
+import {
+    OPEN_MERGETOOL_MARKER,
+    currentMergetoolPath,
+    mergetoolAborted,
+    mergetoolResolved,
+} from "~/commands/git/MergetoolCommand";
+import {
+    normalizeCommandLine,
+    parseCommand,
+    splitChainedCommands,
+    splitCommandRespectingQuotes,
+} from "~/commands/base/CommandParser";
 import { resolvePath } from "~/lib/utils";
 import { didCommandFail, isMistake } from "~/models/commandOutcome";
 import { OPEN_EDITOR_MARKER } from "~/commands/git/RebaseCommand";
@@ -16,6 +28,16 @@ import type { GameContextProps, DifficultyLevel } from "~/types";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSoundManager } from "~/lib/SoundManager";
 import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
+import { takeSnapshot } from "~/lib/graph/snapshot";
+import type { GraphStep, RepoSnapshot } from "~/lib/graph/types";
+import { keepsUnseenChange, type LineStep } from "~/lib/graph/steps";
+import { getActiveClass } from "~/lib/classroom";
+import { nextInClass } from "~/components/classroom/student/nextInClass";
+import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgress";
+import { EXAM_RULES } from "~/lib/exam/rules";
+import { getGrandfatheredCourses } from "~/lib/exam/status";
+import { seasonalBonus } from "~/lib/seasonalEvents";
+import { noteLevelCommand, noteLevelMistake } from "~/lib/levelTelemetry";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -28,6 +50,17 @@ interface EditableFile {
     name: string;
     path: string;
 }
+
+/** The file in the editor; `mergetool` when `git mergetool` opened it. */
+interface EditorFile {
+    name: string;
+    content: string;
+    mergetool?: boolean;
+}
+
+/** Lines a command prints only to steer the UI; the terminal never shows them. */
+const isUiMarker = (line: string) =>
+    line.startsWith(OPEN_EDITOR_MARKER) || line.startsWith(OPEN_MERGETOOL_MARKER) || line === OPEN_PATCH_MARKER;
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const router = useRouter();
@@ -59,6 +92,42 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     ]);
     const [isCommitDialogOpen, setIsCommitDialogOpen] = useState<boolean>(false);
 
+    // The last command with the repository before and after it, for the graph's explain mode. Every
+    // path that runs a command records one; every path that (re)builds a level clears it, so the
+    // graph never explains a step that belongs to another level.
+    const [graphStep, setGraphStep] = useState<GraphStep | null>(null);
+    const graphStepCounter = useRef(0);
+    // The newest step the graph has shown the player; the level page reports it.
+    const [seenGraphStep, setSeenGraphStep] = useState(0);
+    const markGraphStepSeen = useCallback((id: number) => setSeenGraphStep(seen => Math.max(seen, id)), []);
+    // The typed line whose commands are running (handleCommandLine).
+    const lineStep = useRef<LineStep | null>(null);
+    // The command that opened the editor (`git rebase -i`, `nano file`) and the file it opened:
+    // saving that file finishes what the command started, so the step is named after it.
+    const editorCommand = useRef<{ command: string; path: string } | null>(null);
+
+    const showGraphStep = (step: Omit<GraphStep, "id">) => {
+        graphStepCounter.current += 1;
+        const next = { ...step, id: graphStepCounter.current };
+        setGraphStep(shown => (keepsUnseenChange(shown, next, seenGraphStep) ? shown : next));
+    };
+    const recordGraphStep = (command: string, before: RepoSnapshot, output: string[]) => {
+        const failed = didCommandFail(output, command);
+        const line = lineStep.current;
+        if (line) {
+            line.command = line.command ? `${line.command}${line.separator}${command}` : command;
+            line.failed ||= failed;
+            return;
+        }
+        showGraphStep({ command, before, after: takeSnapshot(gitRepository), failed });
+    };
+    /** A level (re)starts: forget the last step, the line still running and what opened the editor. */
+    const clearGraphStep = useCallback(() => {
+        lineStep.current = null;
+        editorCommand.current = null;
+        setGraphStep(null);
+    }, []);
+
     /**
      * Consecutive failed commands on the current level.
      *
@@ -76,6 +145,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
      * star rates one sitting, and a replay in a later session is a fresh attempt by design.
      */
     const levelMistakes = useRef<Map<string, number>>(new Map());
+
+    /** Whether the running `git mergetool` was started in the playground, so its next file opens there too. */
+    const mergetoolInPlayground = useRef(false);
 
     // Advanced mode state - initialize with false to avoid hydration mismatch
     const [isAdvancedMode, setIsAdvancedMode] = useState<boolean>(false);
@@ -136,8 +208,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Separate file editor states for different modes
     const [isLevelFileEditorOpen, setIsLevelFileEditorOpen] = useState(false);
     const [isPlaygroundFileEditorOpen, setIsPlaygroundFileEditorOpen] = useState(false);
-    const [currentLevelFile, setCurrentLevelFile] = useState({ name: "", content: "" });
-    const [currentPlaygroundFile, setCurrentPlaygroundFile] = useState({ name: "", content: "" });
+    const [currentLevelFile, setCurrentLevelFile] = useState<EditorFile>({ name: "", content: "" });
+    const [currentPlaygroundFile, setCurrentPlaygroundFile] = useState<EditorFile>({ name: "", content: "" });
+
+    /**
+     * A patch-mode session (`git add -p`, `git reset -p`, `git restore -p`) waiting for the hunk
+     * picker, and whether the playground started it (the playground never checks levels).
+     */
+    const [patchRequest, setPatchRequest] = useState<{ session: PatchSession; playground: boolean } | null>(null);
 
     const GIT_SIMULATION_WARNING =
         "⚠️ Note: This is a simplified Git simulation for learning purposes. Some commands may behave differently than in real Git.";
@@ -170,8 +248,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const escapedMessage = message.replace(/[\\"$`]/g, char => `\\${char}`);
 
         // Execute the commit command
+        const before = takeSnapshot(gitRepository);
         const output = commandProcessor.processCommand(`git commit -m "${escapedMessage}"`);
         setTerminalOutput(prev => [...prev, ...output]);
+        recordGraphStep(`git commit -m "${escapedMessage}"`, before, output);
 
         // Close the dialog after committing
         closeCommitDialog();
@@ -200,7 +280,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 !pathname.includes("/playground") &&
                 !pathname.includes("/faq") &&
                 !pathname.includes("/installation") &&
-                !pathname.includes("/impressum")
+                !pathname.includes("/impressum") &&
+                !pathname.startsWith("/exam/")
             ) {
                 // Validate that current stage and level are valid before updating URL
                 const stage = levelManager.getStage(currentStage);
@@ -241,18 +322,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Reset the terminal output
         setTerminalOutput([t("terminal.welcome"), t("terminal.playgroundMode"), GIT_SIMULATION_WARNING]);
+        clearGraphStep();
 
         // Reset the command processor's current directory
         commandProcessor.setCurrentDirectory("/");
 
         // Close any open file editors
         setIsPlaygroundFileEditorOpen(false);
+        setPatchRequest(null);
     };
 
     // Add a function to reset terminal for level mode
     const resetTerminalForLevel = () => {
         // Use the LevelManager to set up the environment for this level
         levelManager.setupLevel(currentStage, currentLevel, fileSystem, gitRepository);
+        clearGraphStep();
 
         // Reset the terminal output
         setTerminalOutput([
@@ -266,6 +350,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open editor when resetting the level
         setIsLevelFileEditorOpen(false);
+        setPatchRequest(null);
     };
 
     // Load saved progress on mount
@@ -281,10 +366,17 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Check if the command is empty
         if (!typedCommand.trim()) return;
 
+        // For the anonymous level funnel (a no-op unless enabled). Counted before the early returns
+        // below, so `clear`, `next` and a `git commit` that opens the message editor count too.
+        if (!isPlaygroundMode) noteLevelCommand(currentStage, currentLevel);
+
         // "Git status" and "Clear" mean what "git status" and "clear" mean. Normalise once here, so
         // clear/next/nano, the level checks and the mascot all see the same command; the terminal
         // still echoes what the player typed.
-        const command = normalizeCommandLine(typedCommand);
+        // A Git alias (`git config --global alias.st status`) counts as the command it stands for.
+        const command = commandProcessor.expandAlias(normalizeCommandLine(typedCommand));
+        // A new command ends whatever an earlier one left open in the editor.
+        editorCommand.current = null;
 
         // Special case for clearing the terminal
         if (command.trim() === "clear") {
@@ -324,7 +416,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setTerminalOutput(prev => [...prev, `Opening ${fileName} in editor...`]);
 
                 // Then open the file editor
-                openFileEditor(fileName, isPlaygroundMode);
+                openEditorFor(command.trim(), fileName, isPlaygroundMode);
 
                 return;
             }
@@ -332,15 +424,32 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Process the command and get output
         const headBefore = gitRepository.getHeadCommitId();
+        const before = takeSnapshot(gitRepository);
         const rawOutput = commandProcessor.processCommand(command);
 
         // A command that needs the editor (git rebase -i) asks for it with a marker line, the way
         // real Git launches $EDITOR. The marker is not shown; the file opens instead.
         const editorRequest = rawOutput.find(line => line.startsWith(OPEN_EDITOR_MARKER));
-        const output = rawOutput.filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
+        const mergetoolRequest = rawOutput.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+        const opensPatch = rawOutput.includes(OPEN_PATCH_MARKER);
+        const output = rawOutput.filter(line => !isUiMarker(line));
         setTerminalOutput(prev => [...prev, ...output]);
         if (editorRequest) {
-            openFileEditor(editorRequest.substring(OPEN_EDITOR_MARKER.length), isPlaygroundMode);
+            openEditorFor(command.trim(), editorRequest.substring(OPEN_EDITOR_MARKER.length), isPlaygroundMode);
+        }
+
+        // `git add -p` and friends ask about each hunk; the hunk picker asks instead, and the level
+        // is checked once it is answered (finishPatchSession), because only then has anything changed.
+        if (opensPatch) {
+            const session = gitRepository.getPatchSession();
+            if (session) setPatchRequest({ session, playground: isPlaygroundMode });
+            return;
+        }
+
+        // `git mergetool` opens its merge tool — the conflict editor — on the first unmerged file.
+        if (mergetoolRequest) {
+            openMergetoolEditor(mergetoolRequest.substring(OPEN_MERGETOOL_MARKER.length), isPlaygroundMode);
+            return;
         }
 
         // `git commit` with no message opens the message editor, the way real Git opens $EDITOR.
@@ -360,6 +469,11 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
             return;
         }
 
+        // The step is named by what ran, so an alias reads as what it stands for, unless its
+        // expansion would read as a chain (`alias.x = "add . && commit"` runs one `git add`).
+        const ran = splitChainedCommands(command).length > 1 ? normalizeCommandLine(typedCommand) : command;
+        recordGraphStep(ran.trim(), before, output);
+
         // Skip level completion checks if in playground mode
         if (isPlaygroundMode) {
             return;
@@ -372,6 +486,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (isMistake(output, command)) {
             const key = starKey(currentStage, currentLevel);
             levelMistakes.current.set(key, (levelMistakes.current.get(key) ?? 0) + 1);
+            noteLevelMistake(currentStage, currentLevel);
         }
 
         if (didCommandFail(output, command)) {
@@ -403,6 +518,36 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    /**
+     * Run a line the player typed. Commands chained with `&&` or `;` run one after the other, each
+     * echoed, counted and checked against the level exactly as if typed on its own line. The graph
+     * records the whole line as one step, from before its first command to after its last, so it
+     * shows and explains everything the line did, not only its last command.
+     */
+    const handleCommandLine = (line: string, isPlaygroundMode = false) => {
+        const run: LineStep = { before: takeSnapshot(gitRepository), command: "", failed: false, separator: "" };
+        lineStep.current = run;
+        let finished = false;
+        try {
+            let rest = line;
+            for (const part of splitChainedCommands(line)) {
+                // Every part is a verbatim slice of the line, so what comes before it is its separator.
+                const at = rest.indexOf(part);
+                run.separator = rest.slice(0, at).trim().endsWith(";") ? "; " : " && ";
+                rest = rest.slice(at + part.length);
+                handleCommand(part, isPlaygroundMode);
+            }
+            // `next` may have started another level on the way, which ended the line's step.
+            finished = lineStep.current === run;
+        } finally {
+            lineStep.current = null;
+        }
+        if (finished && run.command) {
+            const { command, before, failed } = run;
+            showGraphStep({ command, before, after: takeSnapshot(gitRepository), failed });
+        }
+    };
+
     // Helper function to mark a level as completed
     const markLevelAsCompleted = () => {
         const stars = starsForMistakes(levelMistakes.current.get(starKey(currentStage, currentLevel)) ?? 0);
@@ -418,10 +563,32 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (!isLevelCompleted) {
             setIsLevelCompleted(true);
+            const coinsBefore = progressManager.getCoins();
+            const multiplier = progressManager.getCoinMultiplier();
+            const season = progressManager.getActiveSeasonalEvent();
+            const doubleXp = progressManager.isDoubleXpActive();
             progressManager.completeLevel(currentStage, currentLevel, undefined, stars);
+            // When a seasonal event is what doubled the payout, the terminal says so: what was
+            // actually paid and what it would have been — measured, not recomputed, so it cannot
+            // drift from what ProgressManager credited. Under Double XP the event changed nothing.
+            const bonus = seasonalBonus(progressManager.getCoins() - coinsBefore, multiplier, {
+                seasonal: season !== null,
+                doubleXp,
+            });
+            const seasonLine =
+                season && bonus
+                    ? [
+                          "🪙 " +
+                              t("season.rewardLine")
+                                  .replace("{event}", t(`season.${season.event.id}.name`))
+                                  .replace("{coins}", String(bonus.coins))
+                                  .replace("{base}", String(bonus.base)),
+                      ]
+                    : [];
             setTerminalOutput(prev => [
                 ...prev,
                 "🎉 " + t("level.levelCompleted") + " 🎉",
+                ...seasonLine,
                 `${formatStars(stars)} ${stars === 3 ? t("stars.perfect") : t("stars.tryAgain")}`,
                 t("terminal.typeNext"),
             ]);
@@ -441,7 +608,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Move to the next level
     const handleNextLevel = () => {
         if (isLevelCompleted) {
-            const { stageId, levelId } = levelManager.getNextLevel(currentStage, currentLevel, currentDifficulty);
+            // Inside a class, the class decides what comes next: its own order across any stage,
+            // and back to the class page once its last level is cleared. Outside one (or on a level
+            // the class does not hold) this is null and the course order below applies.
+            const inClass = nextInClass(
+                getActiveClass(),
+                currentStage,
+                currentLevel,
+                progressManager.getProgress().completedLevels,
+            );
+            if (inClass?.kind === "finished") {
+                setShouldShowStoryDialog(false);
+                router.push(inClass.href);
+                return null;
+            }
+
+            const { stageId, levelId } =
+                inClass?.kind === "level"
+                    ? { stageId: inClass.stageKey, levelId: inClass.level }
+                    : levelManager.getNextLevel(currentStage, currentLevel, currentDifficulty);
 
             // Fixed: Check if stageId and levelId are defined before using them
             if (stageId && typeof levelId === "number") {
@@ -452,6 +637,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Set up the environment for the next level using LevelManager
                 levelManager.setupLevel(stageId, levelId, fileSystem, gitRepository);
+                clearGraphStep();
 
                 setTerminalOutput([
                     t("terminal.welcome"),
@@ -460,6 +646,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Close any open editor when switching levels
                 setIsLevelFileEditorOpen(false);
+                setPatchRequest(null);
 
                 // Trigger story dialog for the new level (if not in advanced mode)
                 if (!isAdvancedMode) {
@@ -471,6 +658,38 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 return { stageId, levelId };
             } else {
+                // The last level of a course. If that clears the whole course and its final exam is
+                // still to come, the exam is the next step: say so and go to its briefing.
+                const course = getDifficultyForStage(currentStage);
+                const progress = progressManager.getProgress();
+                const courseProgress = course ? getDifficultyProgress(course, progress.completedLevels) : null;
+                const examIsNext =
+                    course !== null &&
+                    courseProgress !== null &&
+                    courseProgress.levelsTotal > 0 &&
+                    courseProgress.levelsDone === courseProgress.levelsTotal &&
+                    !progressManager.hasPassedExam(course) &&
+                    !getGrandfatheredCourses()[course];
+
+                if (examIsNext) {
+                    setTerminalOutput(prev => [
+                        ...prev,
+                        t("terminal.difficultyCompleted"),
+                        "",
+                        t("exam.terminal.unlocked")
+                            .replace("{count}", String(EXAM_RULES[course].tasks))
+                            .replace("{minutes}", String(EXAM_RULES[course].minutes)),
+                        t("exam.terminal.redirecting"),
+                    ]);
+                    setShouldShowStoryDialog(false);
+                    setTimeout(() => {
+                        if (typeof window !== "undefined") {
+                            router.push(`/exam/${course}`);
+                        }
+                    }, 2000);
+                    return null;
+                }
+
                 // Handle case where there's no next level in current difficulty - redirect to home immediately
                 // Show completion message with GitHub star request
                 const completionMessages = [
@@ -503,7 +722,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Open the FileEditor for a file
     const openFileEditor = (fileName: string, isPlayground = false) => {
         const currentDir = commandProcessor.getCurrentDirectory();
-        const filePath = fileName.startsWith("/") ? fileName : `${currentDir}/${fileName}`;
+        // Normalised like every other path ("/" + "notes.md" is "/notes.md", not "//notes.md").
+        const filePath = resolvePath(fileName, currentDir);
         const content = fileSystem.getFileContents(filePath) ?? "";
 
         // Set the current file data and open the editor
@@ -516,12 +736,100 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    /** Open the editor for a command (`nano file`, `git rebase -i`): saving that file finishes it. */
+    const openEditorFor = (command: string, fileName: string, isPlayground: boolean) => {
+        editorCommand.current = { command, path: resolvePath(fileName, commandProcessor.getCurrentDirectory()) };
+        openFileEditor(fileName, isPlayground);
+    };
+
+    // Open the conflict editor for `git mergetool` on a repository path
+    const openMergetoolEditor = (repoPath: string, isPlayground: boolean) => {
+        mergetoolInPlayground.current = isPlayground;
+        const filePath = gitRepository.toFsPath(repoPath);
+        const file = { name: filePath, content: fileSystem.getFileContents(filePath) ?? "", mergetool: true };
+        if (isPlayground) {
+            setCurrentPlaygroundFile(file);
+            setIsPlaygroundFileEditorOpen(true);
+        } else {
+            setCurrentLevelFile(file);
+            setIsLevelFileEditorOpen(true);
+        }
+    };
+
+    /** The file `git mergetool` is waiting on, if the editor for `fileName` is it. */
+    const mergetoolPathFor = (fileName: string) => {
+        const path = currentMergetoolPath(gitRepository);
+        return path !== null && gitRepository.toFsPath(path) === fileName ? path : null;
+    };
+
+    // The conflict editor `git mergetool` opened was saved resolved: mergetool stages the file and
+    // moves on to the next one. A second save of the same editor finds mergetool on another file
+    // already and changes nothing.
+    const resolveMergetoolFile = (fileName: string, content: string) => {
+        const path = mergetoolPathFor(fileName);
+        if (path === null) return;
+        const before = takeSnapshot(gitRepository);
+        fileSystem.writeFile(fileName, content);
+
+        const lines = mergetoolResolved(gitRepository);
+        const next = lines.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+        const shown = lines.filter(line => !isUiMarker(line));
+        setTerminalOutput(prev => [...prev, ...shown]);
+        recordGraphStep("git mergetool", before, shown);
+        const playground = mergetoolInPlayground.current;
+        if (next) openMergetoolEditor(next.substring(OPEN_MERGETOOL_MARKER.length), playground);
+        if (playground) return;
+
+        // mergetool ran `git add` on the file, so that is what the level sees.
+        if (levelManager.checkLevelCompletion(currentStage, currentLevel, "git", ["add", path], gitRepository)) {
+            markLevelAsCompleted();
+            return;
+        }
+        if (levelManager.checkStateBasedRequirements(currentStage, currentLevel, gitRepository, fileSystem)) {
+            markLevelAsCompleted();
+        }
+    };
+
+    // The conflict editor `git mergetool` opened was closed without saving.
+    const abortMergetool = (fileName: string) => {
+        if (mergetoolPathFor(fileName) === null) return;
+        const lines = mergetoolAborted(gitRepository);
+        if (lines.length > 0) setTerminalOutput(prev => [...prev, ...lines]);
+    };
+
+    // The hunk picker was answered: run the session with those keystrokes and print it.
+    const finishPatchSession = (answers: PatchAnswer[]) => {
+        const request = patchRequest;
+        setPatchRequest(null);
+        if (!request || gitRepository.getPatchSession() !== request.session) return;
+
+        const before = takeSnapshot(gitRepository);
+        const { transcript, applied } = gitRepository.finishPatchSession(answers);
+        setTerminalOutput(prev => [...prev, ...transcript]);
+        recordGraphStep(request.session.command, before, transcript);
+        if (request.playground || !applied) return;
+
+        const command = request.session.command;
+        failStreak.current = 0;
+        cueMascot({ cue: "command", command });
+
+        const [cmd, ...args] = splitCommandRespectingQuotes(command);
+        if (levelManager.checkLevelCompletion(currentStage, currentLevel, cmd ?? "", args, gitRepository)) {
+            markLevelAsCompleted();
+            return;
+        }
+        if (levelManager.checkStateBasedRequirements(currentStage, currentLevel, gitRepository, fileSystem)) {
+            markLevelAsCompleted();
+        }
+    };
+
     // Handle file edit (for nano command)
     const handleFileEdit = (path: string, content: string) => {
         // Use resolvePath for consistent and complete path normalization
         // This handles ./, ../, double slashes, and relative paths properly
         const currentDir = commandProcessor.getCurrentDirectory();
         const fullPath = resolvePath(path, currentDir);
+        const before = takeSnapshot(gitRepository);
 
         // Write the file. Git notices the change itself: status is derived from file contents.
         fileSystem.writeFile(fullPath, content);
@@ -532,12 +840,21 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // Saving a file Git opened in the editor (the `git rebase -i` todo list) hands control back
         // to Git, which carries on exactly as it does when the real editor closes.
         const followUp = gitRepository.takeEditorFollowUp(fullPath);
+        let followUpOutput: string[] = [];
         if (followUp) {
-            const followUpOutput = commandProcessor
+            followUpOutput = commandProcessor
                 .processCommand(followUp)
                 .filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
             setTerminalOutput(prev => [...prev, ...followUpOutput]);
         }
+        // Saving is the last half of whatever opened this file in the editor: name the step after
+        // that command. A file opened from the file tree, or one other than the file a cancelled
+        // `nano` or `git rebase -i` opened, was edited the way `nano` edits it.
+        const opener = editorCommand.current?.path === fullPath ? editorCommand.current.command : null;
+        editorCommand.current = null;
+        const folder = currentDir === "/" ? "/" : `${currentDir}/`;
+        const shownPath = fullPath.startsWith(folder) ? fullPath.slice(folder.length) : fullPath;
+        recordGraphStep(opener ?? followUp ?? `nano ${shownPath}`, before, followUpOutput);
 
         // Check state-based requirements (like file modified checks)
         if (levelManager.checkStateBasedRequirements(currentStage, currentLevel, gitRepository, fileSystem)) {
@@ -554,6 +871,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Set up level with the LevelManager
         levelManager.setupLevel(currentStage, currentLevel, fileSystem, gitRepository);
+        clearGraphStep();
 
         setIsLevelCompleted(false);
         setTerminalOutput([
@@ -563,6 +881,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open editor when resetting the level
         setIsLevelFileEditorOpen(false);
+        setPatchRequest(null);
     };
 
     // Reset all progress
@@ -580,6 +899,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Use LevelManager to setup the first level
         levelManager.setupLevel(defaultStage, defaultLevel, fileSystem, gitRepository);
+        clearGraphStep();
 
         setTerminalOutput([
             t("terminal.progressReset"),
@@ -588,6 +908,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open editor when resetting all progress
         setIsLevelFileEditorOpen(false);
+        setPatchRequest(null);
 
         // Update URL to reflect reset
         syncURLWithCurrentLevel();
@@ -639,6 +960,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // First set up the environment
                 levelManager.setupLevel(stageId, levelId, fileSystem, gitRepository);
+                clearGraphStep();
 
                 // Reset the command processor's current directory to "/"
                 // This ensures path resolution works correctly in the new level
@@ -646,6 +968,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Close any open file editor when switching levels
                 setIsLevelFileEditorOpen(false);
+                setPatchRequest(null);
 
                 // Then update state in a single batch to prevent cascading renders
                 setCurrentStage(stageId);
@@ -663,14 +986,25 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 t("terminal.levelStarted").replace("{level}", levelId.toString()).replace("{stage}", stageId),
             ]);
         },
-        [currentStage, currentLevel, fileSystem, gitRepository, levelManager, progressManager, commandProcessor, t],
+        [
+            currentStage,
+            currentLevel,
+            fileSystem,
+            gitRepository,
+            levelManager,
+            progressManager,
+            commandProcessor,
+            clearGraphStep,
+            t,
+        ],
     );
 
     // Debug functions
     const debugGiveMoney = useCallback(
         (amount: number) => {
-            // Add money to progress using the existing addCoins method
-            progressManager.addCoins(amount);
+            // A gift of exactly `amount` — the reflog's coffee and the debug panel both say how much
+            // they give, so no Double XP or seasonal multiplier may change it behind their back.
+            progressManager.grantCoins(amount);
             console.log(`Debug: Added ${amount} coins. Total: ${progressManager.getCoins()}`);
         },
         [progressManager],
@@ -732,6 +1066,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         currentFile: getCurrentFile(),
 
         handleCommand,
+        handleCommandLine,
         handleNextLevel,
         handleFileEdit,
         resetCurrentLevel,
@@ -748,9 +1083,16 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setShouldShowStoryDialog,
         setCurrentDifficulty: handleSetCurrentDifficulty,
         isCommitDialogOpen,
+        graphStep,
+        seenGraphStep,
+        markGraphStepSeen,
         handleCommit,
         closeCommitDialog,
         openCommitDialog,
+        patchSession: patchRequest?.session ?? null,
+        finishPatchSession,
+        resolveMergetoolFile,
+        abortMergetool,
 
         // Debug functions
         debugGiveMoney,
@@ -761,6 +1103,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 };
+
+/**
+ * Run a subtree against a different game: its own engine objects, output and handlers.
+ *
+ * The terminal, the file editor, the commit dialog and the commit graph all read the game from
+ * context, so a page that needs a second, independent repository — the colleague simulation plays
+ * in the colleague's repository, not in the player's current level — wraps them in this instead of
+ * re-implementing them. Everything outside the subtree keeps using the real game.
+ */
+export function GameContextOverride({ value, children }: { value: GameContextProps; children: React.ReactNode }) {
+    return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}
 
 export const useGameContext = (): GameContextProps => {
     const context = useContext(GameContext);

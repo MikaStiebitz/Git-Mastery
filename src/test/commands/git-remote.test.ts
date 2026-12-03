@@ -5,6 +5,10 @@ import { PullCommand } from "~/commands/git/PullCommand";
 import { CloneCommand } from "~/commands/git/CloneCommand";
 import { createTestContext, setupInitializedRepo } from "~/test/test-utils";
 import type { CommandContext } from "~/commands/base/Command";
+import { CommandProcessor } from "~/models/CommandProcessor";
+import { FileSystem } from "~/models/FileSystem";
+import { GitRepository } from "~/models/GitRepository";
+import { ProgressManager } from "~/models/ProgressManager";
 
 describe("Git Remote Commands", () => {
     let context: CommandContext;
@@ -272,6 +276,32 @@ describe("Git Remote Commands", () => {
             const output = cloneCmd.execute({ args: [], flags: {}, positionalArgs: [] }, context);
 
             expect(output[0]).toContain("You must specify a repository to clone");
+        });
+    });
+
+    describe("clone -o (the remote's name)", () => {
+        const typed = (command: string) => {
+            const fs = new FileSystem();
+            const repo = new GitRepository(fs);
+            const output = new CommandProcessor(fs, repo, new ProgressManager()).processCommand(command);
+            return { fs, repo, output };
+        };
+
+        it("names the remote as asked", () => {
+            const { repo, output } = typed("git clone -o upstream https://github.com/user/repo.git");
+            expect(output.join("\n")).toContain("Cloning into 'repo'...");
+            expect(Object.keys(repo.getRemotes())).toEqual(["upstream"]);
+        });
+
+        it("refuses an empty name the way Git does, before creating anything", () => {
+            for (const command of [
+                'git clone -o "" https://github.com/user/repo.git',
+                "git clone --origin= https://github.com/user/repo.git",
+            ]) {
+                const { fs, output } = typed(command);
+                expect(output, command).toEqual(["fatal: '' is not a valid remote name"]);
+                expect(fs.getDirectoryContents("/repo"), command).toBeNull();
+            }
         });
     });
 });

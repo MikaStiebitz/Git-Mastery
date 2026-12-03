@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { Suspense, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { FileEditor } from "~/components/FileEditor";
+import { PatchDialog } from "~/components/PatchDialog";
 import { ProgressBar } from "~/components/ProgressBar";
 import { RequirementChecklist } from "~/components/RequirementChecklist";
 import { useGameContext } from "~/contexts/GameContext";
@@ -34,6 +35,8 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { StoryDialog } from "~/components/StoryDialog";
 import { GitMascot } from "~/components/GitMascot";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
+import { snapshotSignature } from "~/lib/graph/snapshot";
 import { VisualBoard } from "~/components/visual/VisualBoard";
 import { CommandLog } from "~/components/visual/CommandLog";
 import dynamic from "next/dynamic";
@@ -43,6 +46,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { RotateCcw } from "lucide-react";
 import { getDifficultyConfigForStage } from "~/config/difficulties";
 import { getDifficultyForStage, getDifficultyScore } from "~/lib/courseProgress";
+import { useLevelTelemetry } from "~/hooks/useLevelTelemetry";
+import { ClassBanner } from "~/components/classroom/ClassBanner";
+import { useClassGraphPolicy } from "~/hooks/useClassGraphPolicy";
+import { ShareLevelButton } from "~/components/share/ShareButtons";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -71,12 +78,13 @@ function LevelPageContent() {
         setIsFileEditorOpen,
         isAdvancedMode,
         toggleAdvancedMode,
-        isVisualMode,
+        isVisualMode: prefersVisualMode,
         setVisualMode,
         terminalOutput,
         getEditableFiles,
         handleCommand,
         currentFile,
+        patchSession,
         openFileEditor,
         syncURLWithCurrentLevel,
         handleLevelFromUrl,
@@ -84,6 +92,9 @@ function LevelPageContent() {
         setShouldShowStoryDialog,
         resetCurrentLevel,
         resetAllProgress,
+        graphStep,
+        seenGraphStep,
+        markGraphStepSeen,
     } = useGameContext();
 
     const searchParams = useSearchParams();
@@ -98,7 +109,38 @@ function LevelPageContent() {
     const [showResetModal, setShowResetModal] = useState(false);
     // The second tab is the commit graph next to the terminal, and the full command log in visual
     // mode, where the graph already sits on the board.
-    const [activePanel, setActivePanel] = useState<"challenge" | "side">("challenge");
+    const [selectedPanel, setActivePanel] = useState<"challenge" | "side">("challenge");
+    // A class can turn the commit graph off for its levels, or make it view-only. The visual mode
+    // plays command cards on that graph, so either way the level is played by typing: hidden, the
+    // graph tab goes too; view-only, the graph tab shows it to look at. The player's own choice of
+    // mode stays stored for every other level.
+    const graphPolicy = useClassGraphPolicy();
+    const isVisualMode = prefersVisualMode && graphPolicy.interactive;
+    const activePanel = graphPolicy.visible ? selectedPanel : "challenge";
+    // Anonymous level funnel: where players give up and where they need the hints. A no-op unless
+    // the build has the account Worker and the browser does not ask not to be tracked.
+    const { noteReset } = useLevelTelemetry({ ready: urlParamsProcessed, hintsOpen: showHints });
+
+    // The reset dialog opens from the terminal's (or the board's) own reset button, which Radix never
+    // sees as its trigger, so on closing it would drop focus on <body> and send a keyboard player to
+    // the top of the page. Remember what had focus and hand it back.
+    const resetReturnFocus = useRef<HTMLElement | null>(null);
+    const openResetDialog = useCallback(() => {
+        const active = document.activeElement;
+        resetReturnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        setShowResetModal(true);
+    }, []);
+    // The graph is on screen on its tab, and always on the visual board. A change it has not shown
+    // yet puts a dot on the graph tab, so the player knows there is something to watch there.
+    const graphShown = isVisualMode || activePanel === "side";
+    useEffect(() => {
+        if (graphShown && graphStep) markGraphStepSeen(graphStep.id);
+    }, [graphShown, graphStep, markGraphStepSeen]);
+    const graphStepChanged = useMemo(
+        () => !!graphStep && snapshotSignature(graphStep.before) !== snapshotSignature(graphStep.after),
+        [graphStep],
+    );
+    const graphNews = graphPolicy.visible && !graphShown && graphStepChanged && graphStep!.id > seenGraphStep;
 
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {
@@ -518,7 +560,7 @@ function LevelPageContent() {
                             variant="outline"
                             onClick={() => setShowHints(!showHints)}
                             aria-expanded={showHints}
-                            className="flex-1 sm:min-w-[10rem]">
+                            className="sm:min-w-[10rem] sm:flex-1">
                             <HelpCircleIcon className="h-4 w-4" aria-hidden="true" />
                             <span className="truncate">{showHints ? t("level.hideHints") : t("level.showHints")}</span>
                         </Button>
@@ -527,18 +569,20 @@ function LevelPageContent() {
                             <Button
                                 variant="outline"
                                 onClick={() => setShowStoryDialog(true)}
-                                className="flex-1 sm:min-w-[10rem]">
+                                className="sm:min-w-[10rem] sm:flex-1">
                                 <BookOpen className="h-4 w-4" aria-hidden="true" />
                                 <span className="truncate">{t("level.storyButton")}</span>
                             </Button>
                         )}
 
                         {isLevelCompleted && (
-                            <Button onClick={handleNextLevelWithStory} className="flex-1 sm:min-w-[10rem]">
+                            <Button onClick={handleNextLevelWithStory} className="sm:min-w-[10rem] sm:flex-1">
                                 <ArrowRightIcon className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                                 <span className="truncate">{t("level.nextLevel")}</span>
                             </Button>
                         )}
+
+                        {isLevelCompleted && <ShareLevelButton className="sm:min-w-[10rem] sm:flex-1" />}
                     </div>
 
                     {/* Hints Section */}
@@ -569,8 +613,9 @@ function LevelPageContent() {
     };
 
     // How the level is played: typing in the terminal, or playing command cards on a visual board
-    // (the Oh My Git! way). Remembered across levels and visits.
-    const playModeSwitch = (
+    // (the Oh My Git! way). Remembered across levels and visits. Not offered while a class hides the
+    // graph or makes it view-only, since the cards work on the graph.
+    const playModeSwitch = graphPolicy.interactive ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
             <p aria-hidden="true" className="text-gm-ink-dim hidden text-sm md:block">
                 {t("visual.modeLabel")}
@@ -602,11 +647,13 @@ function LevelPageContent() {
                 })}
             </div>
         </div>
-    );
+    ) : null;
 
     return (
         <PageLayout showLevelInfo>
             <div className="container mx-auto p-3 sm:p-4">
+                {/* Only there while this level belongs to the class being played. */}
+                <ClassBanner />
                 {/* Level header: mono metadata for the stage/level coordinates, display face
                         for the level title itself. */}
                 <ClientOnly fallback={<div className="mb-4 h-14 sm:mb-6 sm:h-16" />}>
@@ -628,7 +675,7 @@ function LevelPageContent() {
                             <div className="hidden sm:block">{playModeSwitch}</div>
                             <GitMascot
                                 isActive={progressManager.getPurchasedItems().includes("git-mascot")}
-                                suppressed={isFileEditorOpen || shouldShowStoryDialog}
+                                suppressed={isFileEditorOpen || patchSession !== null || shouldShowStoryDialog}
                             />
                         </div>
                     </header>
@@ -645,7 +692,7 @@ function LevelPageContent() {
                 {/* On a phone the switch gets its own row; from `sm` it sits in the header, beside
                     the mascot, so the board starts higher up the page. */}
                 <ClientOnly fallback={<div className="mb-3 h-[3.25rem] sm:hidden" />}>
-                    <div className="mb-3 sm:hidden">{playModeSwitch}</div>
+                    {playModeSwitch && <div className="mb-3 sm:hidden">{playModeSwitch}</div>}
                 </ClientOnly>
 
                 {/* Mobile-optimized layout: Stack vertically on mobile, side-by-side on desktop.
@@ -681,27 +728,36 @@ function LevelPageContent() {
                                         <Shield className="h-4 w-4 shrink-0" aria-hidden="true" />
                                         <span className="truncate">{t("level.tab.challenge")}</span>
                                     </button>
-                                    <button
-                                        type="button"
-                                        role="tab"
-                                        id="level-tab-side"
-                                        aria-selected={activePanel === "side"}
-                                        aria-controls="level-panel-side"
-                                        onClick={() => setActivePanel("side")}
-                                        className={`focus-visible:outline-gm-cyan flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-2.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
-                                            activePanel === "side"
-                                                ? "bg-gm-grape text-gm-ink"
-                                                : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
-                                        }`}>
-                                        {isVisualMode ? (
-                                            <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        ) : (
-                                            <GitGraphIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        )}
-                                        <span className="truncate">
-                                            {isVisualMode ? t("level.tab.log") : t("level.tab.graph")}
-                                        </span>
-                                    </button>
+                                    {graphPolicy.visible && (
+                                        <button
+                                            type="button"
+                                            role="tab"
+                                            id="level-tab-side"
+                                            aria-selected={activePanel === "side"}
+                                            aria-controls="level-panel-side"
+                                            onClick={() => setActivePanel("side")}
+                                            className={`focus-visible:outline-gm-cyan flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-2.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
+                                                activePanel === "side"
+                                                    ? "bg-gm-grape text-gm-ink"
+                                                    : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
+                                            }`}>
+                                            {isVisualMode ? (
+                                                <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            ) : (
+                                                <GitGraphIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            )}
+                                            <span className="truncate">
+                                                {isVisualMode ? t("level.tab.log") : t("level.tab.graph")}
+                                            </span>
+                                            {graphNews && (
+                                                <span
+                                                    className="bg-gm-lime h-2 w-2 shrink-0 rounded-full"
+                                                    role="img"
+                                                    aria-label={t("graph.tabNews")}
+                                                />
+                                            )}
+                                        </button>
+                                    )}
                                 </div>
                                 {/* Mode Toggle in top right corner */}
                                 <div className="group relative shrink-0">
@@ -753,7 +809,20 @@ function LevelPageContent() {
                                                 className="min-h-[320px] flex-1"
                                             />
                                         ) : (
-                                            <LevelVisualizer className="min-h-[320px]" />
+                                            // The graph and its text twin. From lg the card has a
+                                            // fixed height, so the open text takes the graph's place
+                                            // there instead of squeezing both; below lg the card
+                                            // grows and the text follows the graph.
+                                            <GraphTextDescription
+                                                className="min-h-0 flex-1"
+                                                swapFrom="lg"
+                                                graph={
+                                                    <LevelVisualizer
+                                                        className="min-h-[320px] lg:min-h-0"
+                                                        interactive={graphPolicy.interactive}
+                                                    />
+                                                }
+                                            />
                                         )}
                                     </ClientOnly>
                                 </div>
@@ -767,13 +836,13 @@ function LevelPageContent() {
                     ) : isVisualMode ? (
                         <VisualBoard
                             className="order-2 lg:order-1 lg:h-[760px]"
-                            onResetClick={() => setShowResetModal(true)}
+                            onResetClick={openResetDialog}
                             onNextLevel={handleNextLevelWithStory}
                         />
                     ) : (
                         <Terminal
                             className="order-2 h-[450px] min-w-0 sm:h-[500px] lg:order-1 lg:h-[580px]"
-                            onResetClick={() => setShowResetModal(true)}
+                            onResetClick={openResetDialog}
                         />
                     )}
                 </div>
@@ -783,7 +852,10 @@ function LevelPageContent() {
                     onClose={() => setIsFileEditorOpen(false)}
                     fileName={currentFile.name}
                     initialContent={currentFile.content}
+                    mergetool={currentFile.mergetool}
                 />
+
+                <PatchDialog />
 
                 <CommitDialog />
             </div>
@@ -799,7 +871,14 @@ function LevelPageContent() {
 
             {/* Reset Modal */}
             <Dialog open={showResetModal} onOpenChange={setShowResetModal}>
-                <DialogContent>
+                <DialogContent
+                    onCloseAutoFocus={event => {
+                        const target = resetReturnFocus.current;
+                        resetReturnFocus.current = null;
+                        if (!target?.isConnected) return;
+                        event.preventDefault();
+                        target.focus();
+                    }}>
                     <DialogHeader>
                         <DialogTitle>{t("level.resetOptions")}</DialogTitle>
                         <DialogDescription>{t("level.resetDescription")}</DialogDescription>
@@ -809,6 +888,7 @@ function LevelPageContent() {
                             variant="outline"
                             className="w-full"
                             onClick={() => {
+                                noteReset();
                                 resetCurrentLevel();
                                 setShowResetModal(false);
                             }}>

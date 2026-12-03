@@ -11,7 +11,8 @@
         "migrate:remote": "wrangler d1 migrations apply gitmastery-accounts --remote",
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
-        "test:watch": "vitest"
+        "test:watch": "vitest",
+        "funnel": "node scripts/funnel-report.mjs"
     },
     "dependencies": {
         "obscenity": "0.4.6"

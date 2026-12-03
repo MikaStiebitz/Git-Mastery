@@ -1,8 +1,10 @@
 import type { FileStatus, GitStatus } from "../types";
+import { engineDate } from "./engineClock";
 import { type FileSystem } from "~/models/FileSystem";
 import { sha1 } from "./git/sha1";
 import { diffLines, diffStat, mergeFile, toLines } from "./git/diff";
 import { resolveRevision, type ReflogEntry, type RevisionContext, type RevisionResult } from "./git/revision";
+import { filePatch, runPatchSession, type FilePatch, type PatchAnswer, type PatchModeId } from "./git/patch";
 
 /**
  * The simulated Git repository.
@@ -135,9 +137,51 @@ export type BisectState = {
     log: string[];
 };
 
-type RemoteServer = { branches: Record<string, string>; tags: Record<string, string> };
+/** A patch-mode command waiting for its answers: what it asks about, frozen when it was typed. */
+export type PatchSession = {
+    mode: PatchModeId;
+    /** The command as typed, for the level check once the session is answered. */
+    command: string;
+    files: FilePatch[];
+};
+
+type RemoteServer = {
+    branches: Record<string, string>;
+    tags: Record<string, string>;
+    /** Branches the server refuses direct pushes to, the way GitHub's branch protection does. */
+    protectedBranches?: string[];
+};
 
 const ZERO_ID = "0000000000000000000000000000000000000000";
+
+/**
+ * Which server a remote URL names, whatever way it is written: `https://github.com/lumo/shop.git`,
+ * `git@github.com:lumo/shop.git` and `ssh://git@GitHub.com/lumo/shop/` are one repository.
+ */
+export function serverKey(url: string): string {
+    let rest = url.trim();
+    const scheme = /^[a-z][a-z0-9+.-]*:\/\//i.exec(rest);
+    if (scheme) rest = rest.substring(scheme[0].length);
+    else {
+        // scp-like syntax: [user@]host:path (a colon before the first slash).
+        const scp = /^([^/:]+):(?!\/)(.*)$/.exec(rest);
+        if (scp) rest = `${scp[1]}/${scp[2]}`;
+    }
+    rest = rest.replace(/^[^@/]*@/, "");
+    rest = rest
+        .replace(/\/+$/, "")
+        .replace(/\.git$/i, "")
+        .replace(/\/+$/, "");
+    const slash = rest.indexOf("/");
+    if (slash === -1) return rest.toLowerCase();
+    // A port belongs to the host; the host is case-insensitive, the path is not.
+    return (
+        rest
+            .substring(0, slash)
+            .toLowerCase()
+            .replace(/:(22|443|80)$/, "") + rest.substring(slash)
+    );
+}
 
 /** The subject Git gives a revert: reverting a revert reapplies the original (Git 2.43+). */
 function revertSubject(subject: string): string {
@@ -147,6 +191,15 @@ function revertSubject(subject: string): string {
     return `Revert "${subject}"`;
 }
 const DEFAULT_BRANCH = "main";
+/** Who commits are by until the player sets `user.name` / `user.email` with `git config`. */
+const DEFAULT_USER = { name: "You", email: "you@example.com" };
+/** The `[core]` section `git init` writes into `.git/config`. */
+const CORE_CONFIG: [string, string][] = [
+    ["core.repositoryformatversion", "0"],
+    ["core.filemode", "true"],
+    ["core.bare", "false"],
+    ["core.logallrefupdates", "true"],
+];
 const DEFAULT_REMOTE_URL = "https://github.com/user/repo.git";
 
 /** Authors used for commits a level sets up, so `git log` shows a team rather than one person. */
@@ -169,7 +222,12 @@ export class GitRepository {
     private unmerged: Record<string, UnmergedEntry> = {};
     private tags: Map<string, TagObject> = new Map();
     private remotes: Record<string, string> = {};
-    private remoteServers: Record<string, RemoteServer> = {};
+    /**
+     * The servers themselves, by URL. A remote is only a name for a URL on this machine: two names
+     * for one URL reach one server, renaming or removing a remote leaves the server as it was, and
+     * `git remote set-url` points the name at another server.
+     */
+    private servers: Record<string, RemoteServer> = {};
     private trackingRefs: Record<string, string> = {};
     private upstreams: Record<string, { remote: string; branch: string }> = {};
     private reflogs: Record<string, ReflogEntry[]> = {};
@@ -181,11 +239,21 @@ export class GitRepository {
     private stash: StashEntry[] = [];
     private seq = 0;
     private setupAuthorCursor = 0;
-    private user = { name: "You", email: "you@example.com" };
+    /**
+     * `git config` values. Global settings stand in for `~/.gitconfig`: they belong to the player,
+     * not to a repository, so they survive `reset()` and carry over from level to level. Local
+     * settings live in this repository's `.git/config` and go when the repository does.
+     */
+    private globalConfig: Record<string, string> = {};
+    private localConfig: Record<string, string> = {};
     /** When set, new commits are attributed to a rotating cast (level setup), not to the player. */
     private setupMode = false;
     /** A file the UI should open in the editor, and the command to run once it is saved. */
     private editorRequest: { path: string; followUp: string } | null = null;
+    /** A `git add -p` (or reset/restore -p) waiting for the hunk picker to answer it. */
+    private patchSession: PatchSession | null = null;
+    /** The unmerged paths `git mergetool` still has to walk through, the current one first. */
+    private mergetoolQueue: string[] | null = null;
 
     constructor(fileSystem: FileSystem) {
         this.fileSystem = fileSystem;
@@ -243,7 +311,7 @@ export class GitRepository {
         this.unmerged = {};
         this.tags = new Map();
         this.remotes = {};
-        this.remoteServers = {};
+        this.servers = {};
         this.trackingRefs = {};
         this.upstreams = {};
         this.reflogs = {};
@@ -257,6 +325,17 @@ export class GitRepository {
         this.setupAuthorCursor = 0;
         this.setupMode = false;
         this.editorRequest = null;
+        this.patchSession = null;
+        this.mergetoolQueue = null;
+        this.localConfig = {};
+    }
+
+    /**
+     * Forget the global settings as well, which `reset()` deliberately keeps. For a computer that
+     * starts over completely, such as an exam task's, where nothing may carry over from before.
+     */
+    public clearGlobalConfig(): void {
+        this.globalConfig = {};
     }
 
     /** Clear history but stay initialized in place. */
@@ -272,13 +351,100 @@ export class GitRepository {
         this.setupMode = on;
     }
 
+    /** Who new commits are by: `user.name` / `user.email` from the config, local before global. */
     public getUser(): { name: string; email: string } {
-        return { ...this.user };
+        return {
+            name: this.getConfig("user.name") ?? DEFAULT_USER.name,
+            email: this.getConfig("user.email") ?? DEFAULT_USER.email,
+        };
     }
 
     public setUser(name?: string, email?: string): void {
-        if (name) this.user.name = name;
-        if (email) this.user.email = email;
+        if (name) this.setConfig("global", "user.name", name);
+        if (email) this.setConfig("global", "user.email", email);
+    }
+
+    // ------------------------------------------------------------------------------------------ config
+
+    /**
+     * Git compares section and variable names case-insensitively but keeps a subsection's case:
+     * `User.Name` is `user.name`, while `remote.Origin.url` keeps "Origin". Returns null for a key
+     * without a section ("name"), which Git rejects.
+     */
+    public static normalizeConfigKey(key: string): string | null {
+        const first = key.indexOf(".");
+        const last = key.lastIndexOf(".");
+        if (first <= 0 || last === key.length - 1) return null;
+        const section = key.substring(0, first).toLowerCase();
+        const variable = key.substring(last + 1).toLowerCase();
+        const subsection = first === last ? null : key.substring(first + 1, last);
+        return subsection === null ? `${section}.${variable}` : `${section}.${subsection}.${variable}`;
+    }
+
+    /** A config value, from one scope or (without a scope) the way Git resolves it: local wins. */
+    public getConfig(key: string, scope?: "global" | "local"): string | undefined {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        if (normalized === null) return undefined;
+        if (scope === "global") return this.globalConfig[normalized];
+        if (scope === "local") return this.localConfig[normalized];
+        return this.localConfig[normalized] ?? this.globalConfig[normalized];
+    }
+
+    /** Set a config value. Returns false for a key Git would reject. */
+    public setConfig(scope: "global" | "local", key: string, value: string): boolean {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        if (normalized === null) return false;
+        if (scope === "global") this.globalConfig[normalized] = value;
+        else {
+            this.localConfig[normalized] = value;
+            this.writeConfigFile();
+        }
+        return true;
+    }
+
+    /** Remove a config value. Returns false if it was not set. */
+    public unsetConfig(scope: "global" | "local", key: string): boolean {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        const store = scope === "global" ? this.globalConfig : this.localConfig;
+        if (normalized === null || !(normalized in store)) return false;
+        delete store[normalized];
+        if (scope === "local") this.writeConfigFile();
+        return true;
+    }
+
+    /**
+     * Every config entry in the order `git config --list` prints them: global first, then the
+     * repository's own file, which starts with the `[core]` section `git init` writes.
+     */
+    public listConfig(scope?: "global" | "local"): [string, string][] {
+        const global = Object.entries(this.globalConfig);
+        const local: [string, string][] = this.initialized ? [...CORE_CONFIG, ...Object.entries(this.localConfig)] : [];
+        if (scope === "global") return global;
+        if (scope === "local") return local;
+        return [...global, ...local];
+    }
+
+    /** Mirror the local config into `.git/config`, in Git's file format. */
+    private writeConfigFile(): void {
+        if (!this.initialized) return;
+        const root = this.repositoryRoot ?? "/";
+        const gitDir = root === "/" ? "/.git" : `${root}/.git`;
+        if (this.fileSystem.getDirectoryContents(gitDir) === null) return;
+
+        const sections = new Map<string, string[]>();
+        for (const [key, value] of [...CORE_CONFIG, ...Object.entries(this.localConfig)]) {
+            const first = key.indexOf(".");
+            const last = key.lastIndexOf(".");
+            const header =
+                first === last
+                    ? `[${key.substring(0, first)}]`
+                    : `[${key.substring(0, first)} "${key.substring(first + 1, last)}"]`;
+            const lines = sections.get(header) ?? [];
+            lines.push(`\t${key.substring(last + 1)} = ${value}`);
+            sections.set(header, lines);
+        }
+        const text = [...sections.entries()].map(([header, lines]) => [header, ...lines].join("\n")).join("\n");
+        this.fileSystem.writeFile(`${gitDir}/config`, `${text}\n`);
     }
 
     // =================================================================================================
@@ -351,6 +517,11 @@ export class GitRepository {
         return tree;
     }
 
+    /** A working-tree file's content (path as levels write it, "/src/a.js"), or null if missing. */
+    public readFile(path: string): string | null {
+        return this.readWorkingFile(this.normalizeInputPath(path)) ?? null;
+    }
+
     private readWorkingFile(path: string): string | undefined {
         const content = this.fileSystem.getFileContents(this.toFsPath(path));
         return content ?? undefined;
@@ -376,8 +547,20 @@ export class GitRepository {
 
     // ---------------------------------------------------------------------------------------- .gitignore
 
-    private ignorePatterns(): { pattern: RegExp; negate: boolean; dirOnly: boolean }[] {
-        const content = this.readWorkingFile(".gitignore");
+    /**
+     * Whether a `.gitignore` with this content excludes `path` — the same matcher Git status uses,
+     * for any version of the file (the committed one, not only the one on disk).
+     */
+    public static ignoreFileMatches(content: string, path: string): boolean {
+        let ignored = false;
+        for (const rule of GitRepository.parseIgnoreRules(content)) {
+            if (rule.dirOnly && !path.includes("/")) continue;
+            if (rule.pattern.test(path)) ignored = !rule.negate;
+        }
+        return ignored;
+    }
+
+    private static parseIgnoreRules(content: string): { pattern: RegExp; negate: boolean; dirOnly: boolean }[] {
         if (!content) return [];
         const rules: { pattern: RegExp; negate: boolean; dirOnly: boolean }[] = [];
         for (const raw of content.split("\n")) {
@@ -406,13 +589,7 @@ export class GitRepository {
 
     /** Whether `.gitignore` excludes this path (only consulted for untracked files, as in Git). */
     public isIgnored(path: string): boolean {
-        const rules = this.ignorePatterns();
-        let ignored = false;
-        for (const rule of rules) {
-            if (rule.dirOnly && !path.includes("/")) continue;
-            if (rule.pattern.test(path)) ignored = !rule.negate;
-        }
-        return ignored;
+        return GitRepository.ignoreFileMatches(this.readWorkingFile(".gitignore") ?? "", path);
     }
 
     // =================================================================================================
@@ -514,10 +691,7 @@ export class GitRepository {
         if (fresh || this.fileSystem.getFileContents(`${gitDir}/HEAD`) === null) {
             this.fileSystem.writeFile(`${gitDir}/HEAD`, `ref: refs/heads/${this.getCurrentBranch()}\n`);
         }
-        this.fileSystem.writeFile(
-            `${gitDir}/config`,
-            "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n",
-        );
+        this.writeConfigFile();
         this.fileSystem.writeFile(
             `${gitDir}/description`,
             "Unnamed repository; edit this file 'description' to name the repository.\n",
@@ -558,7 +732,7 @@ export class GitRepository {
 
     private logRef(fullRef: string, oldId: string | null, newId: string, message: string): void {
         const log = (this.reflogs[fullRef] ??= []);
-        log.unshift({ oldId: oldId ?? ZERO_ID, newId, message, timestamp: new Date() });
+        log.unshift({ oldId: oldId ?? ZERO_ID, newId, message, timestamp: engineDate() });
     }
 
     /**
@@ -875,6 +1049,16 @@ export class GitRepository {
         return this.getStatus();
     }
 
+    /** Every path in the index (staging area), repository-relative. */
+    public getIndexPaths(): string[] {
+        return Object.keys(this.index).sort();
+    }
+
+    /** Delete a working-tree file and any directories that leaves empty (`git clean`). */
+    public removeWorkingFile(path: string): void {
+        this.deleteWorkingFile(path);
+    }
+
     public isFileTracked(path: string): boolean {
         return this.normalizeInputPath(path) in this.index;
     }
@@ -1011,7 +1195,7 @@ export class GitRepository {
     // =================================================================================================
 
     private nextAuthor(): { name: string; email: string } {
-        if (!this.setupMode) return this.user;
+        if (!this.setupMode) return this.getUser();
         const author = SETUP_AUTHORS[this.setupAuthorCursor % SETUP_AUTHORS.length]!;
         this.setupAuthorCursor++;
         return author;
@@ -1033,7 +1217,7 @@ export class GitRepository {
     }): string {
         this.seq++;
         const author = params.author ?? this.nextAuthor();
-        const date = params.date ?? new Date();
+        const date = params.date ?? engineDate();
         const parentTree = params.parents[0] ? this.objects[params.parents[0]]!.tree : {};
         const treeHash = GitRepository.treeId(params.tree);
         const id = sha1(
@@ -1260,6 +1444,19 @@ export class GitRepository {
         );
     }
 
+    /** Tracked paths whose staged or working copy differs from `tree` (local changes against it). */
+    private changedAgainst(tree: Tree): Set<string> {
+        const work = this.readWorkingTree();
+        const changed = new Set<string>();
+        for (const path of new Set([...Object.keys(tree), ...Object.keys(this.index)])) {
+            if (this.index[path] !== tree[path] || (path in this.index && work[path] !== this.index[path])) {
+                changed.add(path);
+            }
+        }
+        for (const path of Object.keys(this.unmerged)) changed.add(path);
+        return changed;
+    }
+
     /** `git switch <current branch>` changes nothing, but Git still records it in HEAD's reflog. */
     public noteCheckoutOfCurrentBranch(): void {
         const branch = this.getBranchName();
@@ -1275,16 +1472,26 @@ export class GitRepository {
      */
     public moveHead(
         target: { branch: string } | { detach: string },
-        options: { force?: boolean; reflogFrom?: string; reflogTo?: string; reflogMessage?: string } = {},
+        options: {
+            force?: boolean;
+            reflogFrom?: string;
+            reflogTo?: string;
+            reflogMessage?: string;
+            /**
+             * The commit HEAD was on before the caller moved a ref. `git switch -C <current> <start>`
+             * resets the checked-out branch first; the files still have to move from where it was.
+             */
+            from?: string | null;
+        } = {},
     ): { ok: true } | { ok: false; error: string[] } {
         const targetId = "branch" in target ? (this.branches[target.branch] ?? null) : target.detach;
-        const currentId = this.getHeadCommitId();
-        const fromTree = this.getHeadTree();
+        const currentId = options.from !== undefined ? options.from : this.getHeadCommitId();
+        const fromTree: Tree = currentId ? { ...this.objects[currentId]?.tree } : {};
         const toTree = targetId ? this.objects[targetId]!.tree : {};
         const work = this.readWorkingTree();
 
         if (!options.force) {
-            const local = this.locallyChangedPaths();
+            const local = options.from !== undefined ? this.changedAgainst(fromTree) : this.locallyChangedPaths();
             const overwritten: string[] = [];
             const untrackedOverwritten: string[] = [];
             const paths = new Set([...Object.keys(fromTree), ...Object.keys(toTree)]);
@@ -2098,7 +2305,7 @@ export class GitRepository {
         const author =
             mode === "cherry-pick"
                 ? { name: commit.author, email: commit.email, date: commit.timestamp }
-                : { name: this.user.name, email: this.user.email, date: new Date() };
+                : { ...this.getUser(), date: engineDate() };
 
         if (result.conflicts.length > 0) {
             this.sequencer = {
@@ -2783,7 +2990,7 @@ export class GitRepository {
 
         this.stash.unshift({
             message: stashMessage,
-            timestamp: new Date(),
+            timestamp: engineDate(),
             base: headId,
             index: stashIndex,
             worktree: stashWork,
@@ -2975,7 +3182,11 @@ export class GitRepository {
             target,
             annotation:
                 options.message !== undefined
-                    ? { message: options.message, tagger: `${this.user.name} <${this.user.email}>`, date: new Date() }
+                    ? {
+                          message: options.message,
+                          tagger: `${this.getUser().name} <${this.getUser().email}>`,
+                          date: engineDate(),
+                      }
                     : undefined,
         });
         this.syncGitDirectory();
@@ -3014,14 +3225,13 @@ export class GitRepository {
     public addRemote(name: string, url: string): boolean {
         if (!this.initialized || this.remotes[name] || !name) return false;
         this.remotes[name] = url;
-        this.remoteServers[name] ??= { branches: {}, tags: {} };
+        this.servers[serverKey(url)] ??= { branches: {}, tags: {} };
         return true;
     }
 
     public removeRemote(name: string): boolean {
         if (!this.initialized || !this.remotes[name]) return false;
         delete this.remotes[name];
-        delete this.remoteServers[name];
         for (const ref of Object.keys(this.trackingRefs)) {
             if (ref.startsWith(`${name}/`)) delete this.trackingRefs[ref];
         }
@@ -3034,9 +3244,7 @@ export class GitRepository {
     public renameRemote(oldName: string, newName: string): boolean {
         if (!this.remotes[oldName] || this.remotes[newName]) return false;
         this.remotes[newName] = this.remotes[oldName]!;
-        this.remoteServers[newName] = this.remoteServers[oldName] ?? { branches: {}, tags: {} };
         delete this.remotes[oldName];
-        delete this.remoteServers[oldName];
         for (const [ref, id] of Object.entries(this.trackingRefs)) {
             if (ref.startsWith(`${oldName}/`)) {
                 delete this.trackingRefs[ref];
@@ -3052,7 +3260,24 @@ export class GitRepository {
     public setRemoteUrl(name: string, url: string): boolean {
         if (!this.remotes[name]) return false;
         this.remotes[name] = url;
+        this.servers[serverKey(url)] ??= { branches: {}, tags: {} };
         return true;
+    }
+
+    /** The server a remote name points at now, if the remote exists. */
+    private serverOf(remote: string): RemoteServer | undefined {
+        const url = this.remotes[remote];
+        return url === undefined ? undefined : this.servers[serverKey(url)];
+    }
+
+    /** What the server at `url` has (branch → commit), however this machine's remotes name it. */
+    public getServerBranches(url: string): Record<string, string> {
+        return { ...(this.servers[serverKey(url)]?.branches ?? {}) };
+    }
+
+    /** The tags on the server at `url` (tag → commit). */
+    public getServerTags(url: string): Record<string, string> {
+        return { ...(this.servers[serverKey(url)]?.tags ?? {}) };
     }
 
     public getRemotes(): Record<string, string> {
@@ -3061,7 +3286,28 @@ export class GitRepository {
 
     /** What the remote repository itself has (branch → commit). */
     public getRemoteBranches(remote: string): Record<string, string> {
-        return { ...(this.remoteServers[remote]?.branches ?? {}) };
+        return { ...(this.serverOf(remote)?.branches ?? {}) };
+    }
+
+    /** The tags the remote repository itself has (tag → commit). */
+    public getRemoteTags(remote: string): Record<string, string> {
+        return { ...(this.serverOf(remote)?.tags ?? {}) };
+    }
+
+    /**
+     * Protect a branch on the remote: every push that would change or delete it is declined, the way
+     * a GitHub repository with branch protection answers a direct push to `main`. Changes then have to
+     * arrive through another branch (and a pull request), which is the lesson such a repository teaches.
+     */
+    public protectRemoteBranch(remote: string, branch: string): boolean {
+        const server = this.serverOf(remote);
+        if (!server) return false;
+        server.protectedBranches = [...new Set([...(server.protectedBranches ?? []), branch])];
+        return true;
+    }
+
+    public isRemoteBranchProtected(remote: string, branch: string): boolean {
+        return this.serverOf(remote)?.protectedBranches?.includes(branch) ?? false;
     }
 
     public getUpstream(branch: string): { remote: string; branch: string } | null {
@@ -3124,11 +3370,20 @@ export class GitRepository {
         | { kind: "new"; to: string; objects: number }
         | { kind: "updated"; from: string; to: string; forced: boolean; objects: number }
         | { kind: "deleted"; from: string }
-        | { kind: "rejected"; reason: "fetch first" | "non-fast-forward" | "stale info" }
+        | {
+              kind: "rejected";
+              reason: "fetch first" | "non-fast-forward" | "stale info" | "protected branch hook declined";
+          }
         | { kind: "error"; lines: string[] } {
-        const server = this.remoteServers[remote];
+        const server = this.serverOf(remote);
         if (!server) return { kind: "error", lines: [`fatal: '${remote}' does not appear to be a git repository`] };
         const current = server.branches[remoteBranch];
+
+        // A protected branch declines every change, forced or not, before anything else is looked at.
+        // Pushing what it already has is still just "up to date".
+        if (server.protectedBranches?.includes(remoteBranch) && current !== localId && (current || localId)) {
+            return { kind: "rejected", reason: "protected branch hook declined" };
+        }
 
         if (localId === null) {
             if (!current)
@@ -3185,7 +3440,7 @@ export class GitRepository {
     }
 
     public pushTag(remote: string, tag: string, force = false): "new" | "up-to-date" | "rejected" | "missing" {
-        const server = this.remoteServers[remote];
+        const server = this.serverOf(remote);
         const local = this.tags.get(tag);
         if (!server || !local) return "missing";
         const current = server.tags[tag];
@@ -3196,7 +3451,7 @@ export class GitRepository {
     }
 
     public deleteRemoteTag(remote: string, tag: string): boolean {
-        const server = this.remoteServers[remote];
+        const server = this.serverOf(remote);
         if (!server?.tags[tag]) return false;
         delete server.tags[tag];
         return true;
@@ -3241,7 +3496,7 @@ export class GitRepository {
         remote: string,
         onlyBranch?: string,
     ): { ref: string; from: string | null; to: string; forced: boolean }[] {
-        const server = this.remoteServers[remote];
+        const server = this.serverOf(remote);
         if (!server) return [];
         const updates: { ref: string; from: string | null; to: string; forced: boolean }[] = [];
         for (const [branch, id] of Object.entries(server.branches)) {
@@ -3274,9 +3529,10 @@ export class GitRepository {
      * local branch tracks it, and the reflogs start with the clone, as they do after `git clone`.
      */
     public finishClone(remote: string, url: string): void {
-        this.addRemote(remote, url);
+        if (!this.addRemote(remote, url)) return;
+        const server = this.serverOf(remote)!;
         for (const [branch, id] of Object.entries(this.branches)) {
-            this.remoteServers[remote]!.branches[branch] = id;
+            server.branches[branch] = id;
             this.trackingRefs[`${remote}/${branch}`] = id;
             this.upstreams[branch] = { remote, branch };
         }
@@ -3293,7 +3549,7 @@ export class GitRepository {
 
     /** Remove tracking refs whose remote branch no longer exists (fetch --prune). */
     public pruneTrackingRefs(remote: string): string[] {
-        const server = this.remoteServers[remote];
+        const server = this.serverOf(remote);
         const pruned: string[] = [];
         for (const ref of Object.keys(this.trackingRefs)) {
             if (ref.startsWith(`${remote}/`) && !server?.branches[ref.substring(remote.length + 1)]) {
@@ -3310,18 +3566,40 @@ export class GitRepository {
      */
     public setRemoteCommits(
         branch: string,
-        commits: Array<{ id: string; message: string; files: Record<string, string> }>,
+        commits: Array<{
+            id: string;
+            message: string;
+            files: Record<string, string>;
+            /** Who pushed it; a rotating cast of teammates when omitted. */
+            author?: { name: string; email: string };
+            date?: Date;
+        }>,
+        /**
+         * The server to push to, by URL; by default the first remote's. A teammate pushes to the
+         * team's repository, whatever this machine calls it or whether it still has a remote for it.
+         */
+        options: { url?: string } = {},
     ): void {
-        const remote = Object.keys(this.remotes)[0];
-        if (!remote) return;
-        const server = this.remoteServers[remote]!;
+        let remote: string | undefined;
+        let server: RemoteServer | undefined;
+        if (options.url !== undefined) {
+            const key = serverKey(options.url);
+            server = this.servers[key];
+            remote = Object.keys(this.remotes).find(name => serverKey(this.remotes[name]!) === key);
+        } else {
+            remote = Object.keys(this.remotes)[0];
+            server = remote === undefined ? undefined : this.serverOf(remote);
+        }
+        if (!server) return;
         const localTip = this.branches[branch] ?? null;
         let parent = server.branches[branch] ?? localTip;
         if (localTip && !server.branches[branch]) {
             // The remote already has everything the level set up locally.
             server.branches[branch] = localTip;
-            this.trackingRefs[`${remote}/${branch}`] = localTip;
-            this.upstreams[branch] ??= { remote, branch };
+            if (remote !== undefined) {
+                this.trackingRefs[`${remote}/${branch}`] = localTip;
+                this.upstreams[branch] ??= { remote, branch };
+            }
         }
 
         for (const commit of commits) {
@@ -3333,7 +3611,8 @@ export class GitRepository {
                 tree,
                 parents: parent ? [parent] : [],
                 message: commit.message,
-                author: SETUP_AUTHORS[this.setupAuthorCursor++ % SETUP_AUTHORS.length],
+                author: commit.author ?? SETUP_AUTHORS[this.setupAuthorCursor++ % SETUP_AUTHORS.length],
+                date: commit.date,
             });
             parent = id;
         }
@@ -3346,7 +3625,7 @@ export class GitRepository {
     ): Array<{ id: string; message: string; timestamp: Date; files: string[]; fileContents: Record<string, string> }> {
         const remote = this.upstreams[branch]?.remote ?? Object.keys(this.remotes)[0];
         const remoteTip = remote
-            ? this.remoteServers[remote]?.branches[this.upstreams[branch]?.branch ?? branch]
+            ? this.serverOf(remote)?.branches[this.upstreams[branch]?.branch ?? branch]
             : undefined;
         if (!remoteTip) return [];
         const local = this.branches[branch];
@@ -3377,7 +3656,7 @@ export class GitRepository {
         const upstream = this.upstreams[branch];
         const remote = upstream?.remote ?? Object.keys(this.remotes)[0];
         if (!remote) return 0;
-        const remoteTip = this.remoteServers[remote]?.branches[upstream?.branch ?? branch];
+        const remoteTip = this.serverOf(remote)?.branches[upstream?.branch ?? branch];
         return this.revList([local], remoteTip ? [remoteTip] : []).length;
     }
 
@@ -3455,5 +3734,94 @@ export class GitRepository {
 
     public clearEditorRequest(): void {
         this.editorRequest = null;
+    }
+
+    // =================================================================================================
+    // Patch mode (git add -p, git reset -p, git restore -p)
+    // =================================================================================================
+
+    /**
+     * The files a patch-mode command walks through, in Git's order (sorted by path), limited to
+     * `paths` when given. Unmerged paths are left out: Git reports them instead of asking.
+     *
+     *  - add, restore: index (restore: or the `sourceId` commit) → working tree, for tracked files;
+     *                  untracked files are never offered;
+     *  - reset:        HEAD (or `sourceId`) → index.
+     */
+    public patchFiles(mode: PatchModeId, paths?: ReadonlySet<string>, sourceId?: string | null): FilePatch[] {
+        const pick = (path: string) => (!paths || paths.has(path)) && !(path in this.unmerged);
+        const files: FilePatch[] = [];
+
+        if (mode === "reset") {
+            const id = sourceId === undefined ? this.getHeadCommitId() : sourceId;
+            const source = id ? this.objects[id]!.tree : {};
+            const all = new Set([...Object.keys(source), ...Object.keys(this.index)]);
+            for (const path of [...all].sort()) {
+                if (!pick(path)) continue;
+                const patch = filePatch(path, source[path], this.index[path]);
+                if (patch) files.push(patch);
+            }
+            return files;
+        }
+
+        // The working tree against the index — or, for `git restore -p --source=HEAD`, against HEAD.
+        const source = sourceId ? this.objects[sourceId]!.tree : this.index;
+        const all = new Set([...Object.keys(source), ...Object.keys(this.index)]);
+        for (const path of [...all].sort()) {
+            if (!pick(path)) continue;
+            const patch = filePatch(path, source[path], this.readWorkingFile(path));
+            if (patch) files.push(patch);
+        }
+        return files;
+    }
+
+    /** Hand a patch-mode command over to the hunk picker. */
+    public beginPatchSession(session: PatchSession): void {
+        this.patchSession = session;
+    }
+
+    public getPatchSession(): PatchSession | null {
+        return this.patchSession;
+    }
+
+    /** Forget a pending session without answering it (the level was reset or left). */
+    public clearPatchSession(): void {
+        this.patchSession = null;
+    }
+
+    /**
+     * Answer the pending session: apply the picked hunks and return what the terminal prints.
+     * `applied` is false when nothing changed — every hunk was skipped, or the player quit.
+     */
+    public finishPatchSession(answers: readonly PatchAnswer[]): { transcript: string[]; applied: boolean } {
+        const session = this.patchSession;
+        if (!session) return { transcript: [], applied: false };
+        this.patchSession = null;
+
+        const { transcript, results } = runPatchSession(session.mode, session.files, answers, this.getUnmergedPaths());
+        for (const { path, content } of results) {
+            if (session.mode === "restore") {
+                if (content === undefined) this.deleteWorkingFile(path);
+                else this.writeWorkingFile(path, content);
+            } else if (content === undefined) {
+                delete this.index[path];
+            } else {
+                this.index[path] = content;
+            }
+        }
+        return { transcript, applied: results.length > 0 };
+    }
+
+    // =================================================================================================
+    // git mergetool
+    // =================================================================================================
+
+    /** Start (or replace) a mergetool run over these paths. */
+    public setMergetoolQueue(paths: string[] | null): void {
+        this.mergetoolQueue = paths && paths.length > 0 ? [...paths] : null;
+    }
+
+    public getMergetoolQueue(): readonly string[] | null {
+        return this.mergetoolQueue;
     }
 }

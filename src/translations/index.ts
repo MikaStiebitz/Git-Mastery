@@ -5,6 +5,19 @@ import homeEn from "./en/home";
 import playgroundEn from "./en/playground";
 import installationEn from "./en/installation";
 import faqEn from "./en/faq";
+import graphEn from "./en/graph";
+import graphExplainEn from "./en/graphExplain";
+import graphActionsEn from "./en/graphActions";
+import classroomEn from "./en/classroom";
+import classroomTeacherEn from "./en/classroomTeacher";
+import simulationEn from "./en/simulation/ui";
+import examEn from "./en/exam";
+import rescueEn from "./en/rescue";
+import pwaEn from "./en/pwa";
+import graphTextEn from "./en/graphText";
+import reflogRescueEn from "./en/reflogRescue";
+import seasonalEn from "./en/seasonal";
+import shareEn from "./en/share";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -13,6 +26,19 @@ import homeDe from "./de/home";
 import playgroundDe from "./de/playground";
 import installationDe from "./de/installation";
 import faqDe from "./de/faq";
+import graphDe from "./de/graph";
+import graphExplainDe from "./de/graphExplain";
+import graphActionsDe from "./de/graphActions";
+import classroomDe from "./de/classroom";
+import classroomTeacherDe from "./de/classroomTeacher";
+import simulationDe from "./de/simulation/ui";
+import examDe from "./de/exam";
+import rescueDe from "./de/rescue";
+import pwaDe from "./de/pwa";
+import graphTextDe from "./de/graphText";
+import reflogRescueDe from "./de/reflogRescue";
+import seasonalDe from "./de/seasonal";
+import shareDe from "./de/share";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -21,6 +47,19 @@ import homeFa from "./fa/home";
 import playgroundFa from "./fa/playground";
 import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
+import graphFa from "./fa/graph";
+import graphExplainFa from "./fa/graphExplain";
+import graphActionsFa from "./fa/graphActions";
+import classroomFa from "./fa/classroom";
+import classroomTeacherFa from "./fa/classroomTeacher";
+import simulationFa from "./fa/simulation/ui";
+import examFa from "./fa/exam";
+import rescueFa from "./fa/rescue";
+import pwaFa from "./fa/pwa";
+import graphTextFa from "./fa/graphText";
+import reflogRescueFa from "./fa/reflogRescue";
+import seasonalFa from "./fa/seasonal";
+import shareFa from "./fa/share";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -29,6 +68,19 @@ import homeHi from "./hi/home";
 import playgroundHi from "./hi/playground";
 import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
+import graphHi from "./hi/graph";
+import graphExplainHi from "./hi/graphExplain";
+import graphActionsHi from "./hi/graphActions";
+import classroomHi from "./hi/classroom";
+import classroomTeacherHi from "./hi/classroomTeacher";
+import simulationHi from "./hi/simulation/ui";
+import examHi from "./hi/exam";
+import rescueHi from "./hi/rescue";
+import pwaHi from "./hi/pwa";
+import graphTextHi from "./hi/graphText";
+import reflogRescueHi from "./hi/reflogRescue";
+import seasonalHi from "./hi/seasonal";
+import shareHi from "./hi/share";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -37,6 +89,19 @@ import homeTr from "./tr/home";
 import playgroundTr from "./tr/playground";
 import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
+import graphTr from "./tr/graph";
+import graphExplainTr from "./tr/graphExplain";
+import graphActionsTr from "./tr/graphActions";
+import classroomTr from "./tr/classroom";
+import classroomTeacherTr from "./tr/classroomTeacher";
+import simulationTr from "./tr/simulation/ui";
+import examTr from "./tr/exam";
+import rescueTr from "./tr/rescue";
+import pwaTr from "./tr/pwa";
+import graphTextTr from "./tr/graphText";
+import reflogRescueTr from "./tr/reflogRescue";
+import seasonalTr from "./tr/seasonal";
+import shareTr from "./tr/share";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -45,6 +110,19 @@ import homeEs from "./es/home";
 import playgroundEs from "./es/playground";
 import installationEs from "./es/installation";
 import faqEs from "./es/faq";
+import graphEs from "./es/graph";
+import graphExplainEs from "./es/graphExplain";
+import graphActionsEs from "./es/graphActions";
+import classroomEs from "./es/classroom";
+import classroomTeacherEs from "./es/classroomTeacher";
+import simulationEs from "./es/simulation/ui";
+import examEs from "./es/exam";
+import rescueEs from "./es/rescue";
+import pwaEs from "./es/pwa";
+import graphTextEs from "./es/graphText";
+import reflogRescueEs from "./es/reflogRescue";
+import seasonalEs from "./es/seasonal";
+import shareEs from "./es/share";
 
 import commonPtBR from "./pt-BR/common";
 import levelsPtBR from "./pt-BR/levels";
@@ -63,6 +141,19 @@ export const translations = {
         ...playgroundEn,
         ...installationEn,
         ...faqEn,
+        ...graphEn,
+        ...graphExplainEn,
+        ...graphActionsEn,
+        ...classroomEn,
+        ...classroomTeacherEn,
+        ...simulationEn,
+        ...examEn,
+        ...rescueEn,
+        ...pwaEn,
+        ...graphTextEn,
+        ...reflogRescueEn,
+        ...seasonalEn,
+        ...shareEn,
     },
     de: {
         ...commonDe,
@@ -72,6 +163,19 @@ export const translations = {
         ...playgroundDe,
         ...installationDe,
         ...faqDe,
+        ...graphDe,
+        ...graphExplainDe,
+        ...graphActionsDe,
+        ...classroomDe,
+        ...classroomTeacherDe,
+        ...simulationDe,
+        ...examDe,
+        ...rescueDe,
+        ...pwaDe,
+        ...graphTextDe,
+        ...reflogRescueDe,
+        ...seasonalDe,
+        ...shareDe,
     },
     fa: {
         ...commonFa,
@@ -81,6 +185,19 @@ export const translations = {
         ...playgroundFa,
         ...installationFa,
         ...faqFa,
+        ...graphFa,
+        ...graphExplainFa,
+        ...graphActionsFa,
+        ...classroomFa,
+        ...classroomTeacherFa,
+        ...simulationFa,
+        ...examFa,
+        ...rescueFa,
+        ...pwaFa,
+        ...graphTextFa,
+        ...reflogRescueFa,
+        ...seasonalFa,
+        ...shareFa,
     },
     hi: {
         ...commonHi,
@@ -90,6 +207,19 @@ export const translations = {
         ...playgroundHi,
         ...installationHi,
         ...faqHi,
+        ...graphHi,
+        ...graphExplainHi,
+        ...graphActionsHi,
+        ...classroomHi,
+        ...classroomTeacherHi,
+        ...simulationHi,
+        ...examHi,
+        ...rescueHi,
+        ...pwaHi,
+        ...graphTextHi,
+        ...reflogRescueHi,
+        ...seasonalHi,
+        ...shareHi,
     },
     tr: {
         ...commonTr,
@@ -99,6 +229,19 @@ export const translations = {
         ...playgroundTr,
         ...installationTr,
         ...faqTr,
+        ...graphTr,
+        ...graphExplainTr,
+        ...graphActionsTr,
+        ...classroomTr,
+        ...classroomTeacherTr,
+        ...simulationTr,
+        ...examTr,
+        ...rescueTr,
+        ...pwaTr,
+        ...graphTextTr,
+        ...reflogRescueTr,
+        ...seasonalTr,
+        ...shareTr,
     },
     es: {
         ...commonEs,
@@ -108,6 +251,19 @@ export const translations = {
         ...playgroundEs,
         ...installationEs,
         ...faqEs,
+        ...graphEs,
+        ...graphExplainEs,
+        ...graphActionsEs,
+        ...classroomEs,
+        ...classroomTeacherEs,
+        ...simulationEs,
+        ...examEs,
+        ...rescueEs,
+        ...pwaEs,
+        ...graphTextEs,
+        ...reflogRescueEs,
+        ...seasonalEs,
+        ...shareEs,
     },
     "pt-BR": {
         ...commonPtBR,

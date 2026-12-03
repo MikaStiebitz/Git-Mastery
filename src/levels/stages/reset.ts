@@ -345,9 +345,94 @@ const resetLevel4 = createLevel({
     }),
 });
 
+// Level 5: git clean — delete untracked clutter, after a dry run
+const resetLevel5 = createLevel({
+    id: 5,
+    name: "reset.level5.name",
+    description: "reset.level5.description",
+    objectives: ["reset.level5.objective1", "reset.level5.objective2", "reset.level5.objective3"],
+    hints: [
+        "reset.level5.hint1",
+        "reset.level5.hint2",
+        "reset.level5.hint3",
+        "reset.level5.hint4",
+        "reset.level5.hint5",
+    ],
+    requirementLogic: "all",
+    requirements: [
+        createRequirement({
+            id: "clean-dry-run",
+            command: "git clean",
+            requiresArgs: ["-n"],
+            description: "reset.level5.requirement1.description",
+            successMessage: "reset.level5.requirement1.success",
+        }),
+        createRequirement({
+            id: "clean-force",
+            command: "git clean",
+            requiresArgs: ["-f", "-d"],
+            description: "reset.level5.requirement2.description",
+            successMessage: "reset.level5.requirement2.success",
+        }),
+        createRequirement({
+            id: "status-after-clean",
+            command: "git status",
+            description: "reset.level5.requirement3.description",
+            successMessage: "reset.level5.requirement3.success",
+        }),
+    ],
+    story: createStory({
+        title: "reset.level5.story.title",
+        narrative: "reset.level5.story.narrative",
+        realWorldContext: "reset.level5.story.realWorldContext",
+        taskIntroduction: "reset.level5.story.taskIntroduction",
+    }),
+    initialState: createInitialState({
+        files: [
+            createFileStructure("/README.md", "# TechStart API\n\nRun the tests with `npm test`."),
+            createFileStructure(
+                "/src/server.js",
+                'const express = require("express");\n\nconst app = express();\napp.get("/health", (req, res) => res.send("ok"));\napp.listen(3000);',
+            ),
+            createFileStructure("/.gitignore", ".env\n"),
+            // Your local settings: ignored by Git, and not something you can download again.
+            createFileStructure("/.env", "DATABASE_PASSWORD=only-on-this-laptop"),
+            // Clutter from yesterday's debugging session
+            createFileStructure("/npm-debug.log", "npm ERR! code ELIFECYCLE\nnpm ERR! errno 1"),
+            createFileStructure("/scratch.js", "// trying things out\nconsole.log(process.env);"),
+            createFileStructure("/coverage/lcov.info", "TN:\nSF:src/server.js\nend_of_record"),
+            createFileStructure("/coverage/index.html", "<h1>Coverage report</h1>"),
+        ],
+        git: createGitState({
+            initialized: true,
+            currentBranch: "main",
+            commits: [
+                {
+                    message: "Initial project setup",
+                    files: ["/README.md", "/.gitignore"],
+                },
+                {
+                    message: "Add health check endpoint",
+                    files: ["/src/server.js"],
+                },
+            ],
+            // Real work in progress: tracked and modified, so git clean must leave it alone.
+            fileChanges: [
+                {
+                    path: "/src/server.js",
+                    status: "modified",
+                    content:
+                        'const express = require("express");\n\nconst app = express();\napp.get("/health", (req, res) => res.send("ok"));\napp.get("/version", (req, res) => res.send("1.4.0"));\napp.listen(3000);',
+                },
+            ],
+        }),
+    }),
+});
+
 export const resetLevels = {
     1: resetLevel1,
     2: resetLevel2,
     3: resetLevel3,
     4: resetLevel4,
+    5: resetLevel5,
 };

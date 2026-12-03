@@ -35,12 +35,26 @@ import { getStageProgress } from "~/lib/courseProgress";
 import { Minigames } from "~/components/Minigames";
 import { CertificatesSection } from "~/components/CertificatesSection";
 import { AchievementsSection } from "~/components/AchievementsSection";
+import { ExamStation } from "~/components/exam/ExamStation";
 import { HeroDemo } from "~/components/home/HeroDemo";
 import { FeaturedReels } from "~/components/home/FeaturedReels";
 import { useSponsor } from "~/components/SponsorDialog";
+import { InstallCard } from "~/components/pwa/InstallCard";
 import { MINIGAMES } from "~/components/minigames/registry";
+import { gameAccent, type MinigameAccent } from "~/components/minigames/MinigameGrid";
 import { getAvailableStagesForDifficulty } from "~/config/difficulties";
+import { SeasonBanner } from "~/components/seasonal/SeasonBanner";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 import type { DifficultyLevel } from "~/types";
+
+/** The feature cartridge's game tiles: an outline in the game's arcade accent, never a cycle. */
+const CARTRIDGE_ACCENTS: Record<MinigameAccent, string> = {
+    grape: "border-gm-grape-hi/50 text-gm-grape-hi",
+    cyan: "border-gm-cyan/50 text-gm-cyan",
+    lime: "border-gm-lime/50 text-gm-lime",
+    coral: "border-gm-coral/50 text-gm-coral",
+};
 
 const TICKER = [
     "git init",
@@ -79,7 +93,9 @@ function Ticker({ className = "", reverse = false }: { className?: string; rever
 /**
  * Looping hero backdrop. The poster is the first frame of the clip, so the page looks the
  * same with or without video. Playback only starts when the visitor hasn't asked for
- * reduced motion or reduced data.
+ * reduced motion or reduced data, and while online: the clip is too big for the offline
+ * cache (scripts/pwa/precache.js), so offline the precached poster stands in instead of
+ * requests that can only fail.
  */
 function HeroBackdrop() {
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -91,7 +107,7 @@ function HeroBackdrop() {
         const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
         const sync = () => {
-            if (reduce.matches || saveData) {
+            if (reduce.matches || saveData || !navigator.onLine) {
                 video.pause();
                 return;
             }
@@ -103,7 +119,13 @@ function HeroBackdrop() {
         };
         sync();
         reduce.addEventListener("change", sync);
-        return () => reduce.removeEventListener("change", sync);
+        window.addEventListener("online", sync);
+        window.addEventListener("offline", sync);
+        return () => {
+            reduce.removeEventListener("change", sync);
+            window.removeEventListener("online", sync);
+            window.removeEventListener("offline", sync);
+        };
     }, []);
 
     return (
@@ -131,6 +153,7 @@ export default function Home() {
     const { t } = useLanguage();
     const { openSponsor } = useSponsor();
     const { openShop } = useShop();
+    const coinMultiplier = useCoinMultiplier();
     const router = useRouter();
     const [progress, setProgress] = useState(progressManager.getProgress());
     const [showDifficultySelector, setShowDifficultySelector] = useState(false);
@@ -278,9 +301,14 @@ export default function Home() {
                         defaults: { ease: "expo.out" },
                         scrollTrigger: { trigger: row, start: "top 82%", once: true },
                     });
-                    tl.from(row.querySelector("[data-stage-node]"), { scale: 0.7, duration: 0.8 })
-                        .from(row.querySelector("[data-stage-body]"), { x: 40, duration: 0.9 }, "<0.05")
-                        .from(row.querySelectorAll("[data-level]"), { y: 18, duration: 0.6, stagger: 0.05 }, "<0.2");
+                    tl.from(row.querySelector("[data-stage-node]"), { scale: 0.7, duration: 0.8 }).from(
+                        row.querySelector("[data-stage-body]"),
+                        { x: 40, duration: 0.9 },
+                        "<0.05",
+                    );
+                    // The exam station closes the map without level buttons of its own.
+                    const levels = row.querySelectorAll("[data-level]");
+                    if (levels.length > 0) tl.from(levels, { y: 18, duration: 0.6, stagger: 0.05 }, "<0.2");
                 });
 
                 // Feature cartridges drop in with a little tilt, each from its own side
@@ -499,25 +527,35 @@ export default function Home() {
                 </button>
             ),
             visual: (
+                // Each game in the arcade's own colour (the Git legend, not a cycle), and an odd last
+                // game as one wide row, so the cartridge never ends in an empty slot.
                 <ul className="grid grid-cols-2 gap-3 p-4 sm:gap-4 sm:p-6">
-                    {MINIGAMES.map((game, i) => (
-                        <li
-                            key={game.id}
-                            className={`flex flex-col gap-3 rounded-2xl border-2 p-4 ${
-                                [
-                                    "border-gm-cyan/50 text-gm-cyan",
-                                    "border-gm-coral/50 text-gm-coral",
-                                    "border-gm-lime/50 text-gm-lime",
-                                    "border-gm-gold/50 text-gm-gold",
-                                ][i % 4]
-                            }`}>
-                            <span aria-hidden="true">{game.icon}</span>
-                            <span className="text-gm-ink text-sm leading-snug font-semibold">{t(game.nameKey)}</span>
-                            <span className="text-gm-gold mt-auto flex items-center gap-1 text-xs font-semibold">
-                                <Coins className="h-3.5 w-3.5" aria-hidden="true" />+{game.coins}
-                            </span>
-                        </li>
-                    ))}
+                    {MINIGAMES.map((game, i) => {
+                        const wide = MINIGAMES.length % 2 === 1 && i === MINIGAMES.length - 1;
+                        return (
+                            <li
+                                key={game.id}
+                                className={`flex gap-3 rounded-2xl border-2 p-4 ${CARTRIDGE_ACCENTS[gameAccent(game.id)]} ${
+                                    wide ? "col-span-2 flex-row flex-wrap items-center" : "flex-col"
+                                }`}>
+                                <span aria-hidden="true">{game.icon}</span>
+                                <span
+                                    className={`text-gm-ink text-sm leading-snug font-semibold ${wide ? "min-w-0 flex-1" : ""}`}>
+                                    {t(game.nameKey)}
+                                </span>
+                                <span
+                                    className={`text-gm-gold flex items-center gap-1 text-xs font-semibold ${wide ? "" : "mt-auto"}`}>
+                                    <Coins className="h-3.5 w-3.5" aria-hidden="true" />+{game.coins * coinMultiplier}
+                                    {coinMultiplier > 1 && (
+                                        <CoinMultiplierMark
+                                            multiplier={coinMultiplier}
+                                            label={t("season.doubledFrom").replace("{base}", String(game.coins))}
+                                        />
+                                    )}
+                                </span>
+                            </li>
+                        );
+                    })}
                 </ul>
             ),
         },
@@ -737,7 +775,14 @@ export default function Home() {
                             </div>
                         </div>
                     </ClientOnly>
+                    <InstallCard className="mt-8" />
                 </section>
+
+                {/* ── Seasonal event ──────────────────────────────────────────
+                    Only while one runs, and only after hydration: the date is the visitor's,
+                    not the build's. After the HUD, never before it: a returning player's stats
+                    and Continue come first, and mounting below them moves nothing on screen. */}
+                <SeasonBanner />
 
                 {/* Difficulty completion celebration */}
                 {isMounted && isDifficultyCompleted() && nextDifficulty && (
@@ -942,6 +987,8 @@ export default function Home() {
                                         </li>
                                     );
                                 })}
+
+                                <ExamStation course={currentDifficulty} />
                             </ol>
                         </ClientOnly>
                     </div>

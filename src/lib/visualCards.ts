@@ -29,7 +29,9 @@ export type CardSlotKind =
     | "remote" // a remote name
     | "path" // a new file path
     | "pattern" // a search term
-    | "author"; // an author name
+    | "author" // an author name
+    | "value" // a setting's value (a name, an email, what an alias stands for)
+    | "alias"; // the name of a new Git alias
 
 /** Slot kinds that are filled by pointing at the board rather than by typing. */
 export const BOARD_SLOT_KINDS: ReadonlySet<CardSlotKind> = new Set(["file", "files", "branch", "commit", "ref"]);
@@ -78,7 +80,10 @@ export type CardIcon =
     | "folder"
     | "remote"
     | "push"
-    | "pull";
+    | "pull"
+    | "config"
+    | "clean"
+    | "fetch";
 
 /** One piece of a template token: literal text, or the index of the slot that fills it. */
 type TokenPart = string | { slot: number };
@@ -120,6 +125,8 @@ const PLACEHOLDERS: Record<CardSlotKind, string> = {
     path: "<new-path>",
     pattern: "<text>",
     author: "<author>",
+    value: "<value>",
+    alias: "<alias>",
 };
 
 /** Values a text slot starts with, so the common case is one tap. */
@@ -182,6 +189,13 @@ export const CARD_DECK: GitCard[] = [
     defineCard("commit", "git commit -m {message}", "lime", "basics", "commit", ["message"]),
     defineCard("commit-all", "git commit -a -m {message}", "lime", "basics", "commit", ["message"]),
     defineCard("commit-amend", "git commit --amend -m {message}", "lime", "basics", "amend", ["message"]),
+    defineCard("config-name", "git config --global user.name {value}", "grape", "basics", "config", ["value"]),
+    defineCard("config-email", "git config --global user.email {value}", "grape", "basics", "config", ["value"]),
+    defineCard("config-alias", "git config --global alias.{alias} {value}", "grape", "basics", "config", [
+        "alias",
+        "value",
+    ]),
+    defineCard("config-list", "git config --list", "grape", "basics", "config"),
     defineCard("diff", "git diff", "grape", "basics", "diff"),
     defineCard("diff-staged", "git diff --staged", "grape", "basics", "diff"),
     defineCard("mv", "git mv {file} {path}", "grape", "basics", "move", ["file", "path"]),
@@ -213,6 +227,8 @@ export const CARD_DECK: GitCard[] = [
     defineCard("reset-hard", "git reset --hard {commit}", "coral", "undo", "reset", ["commit"]),
     defineCard("revert", "git revert {commit}", "coral", "undo", "revert", ["commit"]),
     defineCard("reflog", "git reflog", "grape", "undo", "reflog"),
+    defineCard("clean-dry", "git clean -n -d", "grape", "undo", "clean"),
+    defineCard("clean-force", "git clean -f -d", "coral", "undo", "clean"),
     defineCard("stash", "git stash", "grape", "undo", "stash"),
     defineCard("stash-pop", "git stash pop", "grape", "undo", "stashPop"),
     defineCard("stash-apply", "git stash apply", "grape", "undo", "stashPop"),
@@ -221,6 +237,7 @@ export const CARD_DECK: GitCard[] = [
     // History: reading what happened.
     defineCard("log", "git log", "grape", "history", "log"),
     defineCard("log-oneline", "git log --oneline", "grape", "history", "log"),
+    defineCard("log-branch", "git log --oneline {branch}", "grape", "history", "log", ["branch"]),
     defineCard("log-author", "git log --author={author}", "grape", "history", "search", ["author"]),
     defineCard("log-grep", "git log --grep={pattern}", "grape", "history", "search", ["pattern"]),
     defineCard("log-pickaxe", "git log -S {pattern}", "grape", "history", "search", ["pattern"]),
@@ -242,7 +259,9 @@ export const CARD_DECK: GitCard[] = [
     defineCard("push-branch", "git push origin {branch}", "grape", "remote", "push", ["branch"]),
     defineCard("push-upstream", "git push -u origin {branch}", "grape", "remote", "push", ["branch"]),
     defineCard("push-tags", "git push --tags", "grape", "remote", "push"),
+    defineCard("fetch", "git fetch", "grape", "remote", "fetch"),
     defineCard("pull", "git pull", "grape", "remote", "pull"),
+    defineCard("pull-rebase", "git pull --rebase", "cyan", "remote", "pull"),
     defineCard("pull-branch", "git pull origin {branch}", "grape", "remote", "pull", ["branch"]),
 ];
 
@@ -428,13 +447,20 @@ const CHANGE_MAKERS = new Set([
     "git pull",
 ]);
 
+/** A requirement that is met by writing a file in the editor rather than by a command. */
+function isEditingStep(requirement: LevelRequirement): boolean {
+    return requirement.checkFileChanged !== undefined || requirement.checkPathsIgnored !== undefined;
+}
+
 /**
  * Whether finishing this level means opening a file in the editor: a requirement that watches a
  * file, a merge to resolve, or a commit to make in a repository that starts clean (there is nothing
  * to stage until the player changes something).
  */
 function needsEditing(level: LevelType): boolean {
-    if (level.requirements.some(requirement => requirement.checkFileChanged !== undefined)) return true;
+    if (level.requirements.some(isEditingStep)) return true;
+    // A file that must lose some text before it may be staged has to be edited first.
+    if (level.requirements.some(requirement => requirement.checkFileNotContains !== undefined)) return true;
     if ((level.initialState?.git?.mergeConflicts?.length ?? 0) > 0) return true;
     // A merge followed by staging is a merge whose conflict the player resolves by editing.
     const mergeAt = level.requirements.findIndex(requirement => requirement.command === "git merge");
@@ -484,7 +510,7 @@ export function getLevelHand(level: LevelType): GitCard[] {
 
     level.requirements.forEach(requirement => {
         // A requirement that watches a file is the editing step itself.
-        if (requirement.checkFileChanged !== undefined) dealEdit();
+        if (isEditingStep(requirement)) dealEdit();
         // Without one, the edit belongs just before the first thing that stages the result.
         if (requirement.command === "git add") dealEdit();
         add(cardForRequirement(requirement));
@@ -515,7 +541,7 @@ export function getHandProgress(level: LevelType, hand: GitCard[]): Map<string, 
         const isDone = requirement.id !== undefined && completed.has(requirement.id);
         if (!card) {
             // A requirement with no command ("edit this file") still holds the line in a sequence.
-            if (!isDone && sequential && nextCard === undefined) nextCard = requirement.checkFileChanged ? "edit" : "";
+            if (!isDone && sequential && nextCard === undefined) nextCard = isEditingStep(requirement) ? "edit" : "";
             continue;
         }
         const tally = fulfilled.get(card.id) ?? { total: 0, done: 0 };

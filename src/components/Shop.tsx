@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "~/components/ui/button";
 import { Badge } from "~/components/ui/badge";
 import {
@@ -11,10 +11,41 @@ import {
     DialogDescription,
     DialogFooter,
 } from "~/components/ui/dialog";
-import { ShoppingCart, Star, Zap, Trophy, Coins, Sparkles, Gamepad2, Lightbulb, Check, Ban } from "lucide-react";
+import {
+    ShoppingCart,
+    Star,
+    Zap,
+    Trophy,
+    Coins,
+    Sparkles,
+    Gamepad2,
+    Lightbulb,
+    Check,
+    Ban,
+    Snowflake,
+    Cake,
+    GitPullRequestArrow,
+    Timer,
+    Lock,
+    CalendarClock,
+} from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { getRandomGitTip } from "~/lib/ProGitTips";
+import { useSeasonalEvent } from "~/hooks/useSeasonalEvent";
+import {
+    SEASONAL_COIN_MULTIPLIER,
+    eventForTheme,
+    formatEventDate,
+    lastDayOf,
+    nextWindow,
+    seasonalOffer,
+    type SeasonalEvent,
+    type SeasonalOffer,
+} from "~/lib/seasonalEvents";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import { SeasonTerminalPreview } from "~/components/seasonal/SeasonTerminalPreview";
+import { Prose, SEASON_ICONS, SeasonBranchPill, eventName, timeLeftLabel } from "~/components/seasonal/seasonMeta";
 
 interface ShopItem {
     id: string;
@@ -24,6 +55,13 @@ interface ShopItem {
     icon: React.ReactNode;
     category: "cosmetic" | "utility" | "achievement" | "special";
     rarity: "common" | "rare" | "epic" | "legendary";
+}
+
+/** A limited theme, with the event that sells it and how the shop offers it right now. */
+interface LimitedItem {
+    item: ShopItem;
+    event: SeasonalEvent;
+    offer: SeasonalOffer;
 }
 
 interface ShopProps {
@@ -52,13 +90,25 @@ const rarityIconColor = {
 
 export function Shop({ isOpen, onClose }: ShopProps) {
     const { progressManager } = useGameContext();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const { live, now, ready } = useSeasonalEvent();
 
     // State für force re-render nach Käufen
     const [, forceUpdate] = useState({});
     const [showProTip, setShowProTip] = useState(false);
     const [currentTip, setCurrentTip] = useState("");
     const [proTipsEnabled, setProTipsEnabled] = useState(true);
+    // What the polite live region says after a purchase, and the item whose "Purchased" badge
+    // takes focus once it has replaced the Buy button that had it.
+    const [announcement, setAnnouncement] = useState("");
+    const [justBought, setJustBought] = useState<string | null>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+
+    // The Buy button that had focus is gone once the item is owned, which would drop focus onto the
+    // dialog itself. Its "Purchased" badge sits exactly where it was, so focus moves there.
+    useEffect(() => {
+        if (justBought) document.getElementById(ownedBadgeId(justBought))?.focus();
+    }, [justBought]);
 
     // Load Pro Tips enabled state
     useEffect(() => {
@@ -158,15 +208,63 @@ export function Shop({ isOpen, onClose }: ShopProps) {
             id: "git-legend",
             name: t("shop.item.gitLegend.name"),
             description: t("shop.item.gitLegend.description"),
-            price: 200,
+            price: 300,
             icon: <Trophy className="h-6 w-6" />,
             category: "achievement",
             rarity: "legendary",
         },
+        // The limited themes. Each is on sale only while its seasonal event runs, and once bought it
+        // is a theme like any other, all year. Which event sells which one is the calendar's call
+        // (SEASONAL_EVENTS in src/lib/seasonalEvents.ts), not something repeated here.
+        {
+            id: "frost-terminal",
+            name: t("season.theme.frost-terminal.name"),
+            description: t("season.theme.frost-terminal.description"),
+            price: 80,
+            icon: <Snowflake className="h-6 w-6" />,
+            category: "cosmetic",
+            rarity: "epic",
+        },
+        {
+            id: "confetti-terminal",
+            name: t("season.theme.confetti-terminal.name"),
+            description: t("season.theme.confetti-terminal.description"),
+            price: 80,
+            icon: <Cake className="h-6 w-6" />,
+            category: "cosmetic",
+            rarity: "epic",
+        },
+        {
+            id: "lantern-terminal",
+            name: t("season.theme.lantern-terminal.name"),
+            description: t("season.theme.lantern-terminal.description"),
+            price: 80,
+            icon: <GitPullRequestArrow className="h-6 w-6" />,
+            category: "cosmetic",
+            rarity: "epic",
+        },
     ];
 
+    // The year-round stock, the limited theme on sale this week (if an event is running), and the
+    // other limited themes, which show as owned or as a teaser saying when they come back. Until the
+    // clock has been read after hydration `now` is 0, which offers every unowned one as a teaser:
+    // nothing limited is ever for sale on a guess.
+    const regularItems = shopItems.filter(item => !eventForTheme(item.id));
+    const limitedItems: LimitedItem[] = shopItems.flatMap(item => {
+        const event = eventForTheme(item.id);
+        return event ? [{ item, event, offer: seasonalOffer(event, purchasedItems.includes(item.id), now) }] : [];
+    });
+    const featured = live ? limitedItems.find(limited => limited.event.id === live.event.id) : undefined;
+    const featuredItem = featured?.item;
+    const shelfItems = limitedItems.filter(limited => limited !== featured);
+
+    const FeaturedIcon = live ? SEASON_ICONS[live.event.id] : Sparkles;
+
+    /** A limited item can only be bought while its event runs; the dialog may outlive the event. */
+    const isOnSale = (item: ShopItem) => limitedItems.find(limited => limited.item === item)?.offer !== "teaser";
+
     const handlePurchase = (item: ShopItem) => {
-        if (playerCoins >= item.price && !purchasedItems.includes(item.id)) {
+        if (isOnSale(item) && playerCoins >= item.price && !purchasedItems.includes(item.id)) {
             // Spend coins and purchase item
             if (progressManager.spendPoints(item.price)) {
                 progressManager.purchaseItem(item.id);
@@ -185,6 +283,12 @@ export function Shop({ isOpen, onClose }: ShopProps) {
 
                 // Force component re-render to show updated state
                 forceUpdate({});
+                setJustBought(item.id);
+                setAnnouncement(
+                    t("season.purchased")
+                        .replace("{item}", item.name)
+                        .replace("{coins}", String(progressManager.getCoins())),
+                );
 
                 // Show success message
                 console.log(`Successfully purchased ${item.name}!`);
@@ -192,12 +296,70 @@ export function Shop({ isOpen, onClose }: ShopProps) {
         }
     };
 
+    // `muted` for a price that cannot be paid today (a limited theme waiting for its event): still
+    // written out so a player can save up, but not in full gold beside the things on sale now.
+    const priceTag = (item: ShopItem, muted = false) => (
+        <p className={`inline-flex items-center gap-1.5 font-semibold ${muted ? "text-gm-ink-soft" : "text-gm-gold"}`}>
+            <Coins className={`h-4 w-4 shrink-0 ${muted ? "text-gm-gold-edge" : ""}`} aria-hidden="true" />
+            <span>{item.price}</span>
+            <span className="sr-only">{t("shop.coins")}</span>
+        </p>
+    );
+
+    const purchaseAction = (item: ShopItem) => {
+        if (purchasedItems.includes(item.id)) {
+            return (
+                /* Owned never rides on colour alone: lime chip + check + the word. Focusable from
+                   script only, so focus has somewhere to land when it replaces the Buy button. */
+                <Badge id={ownedBadgeId(item.id)} tabIndex={-1} className="self-start sm:self-auto">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("shop.purchased")}
+                </Badge>
+            );
+        }
+
+        const canAfford = playerCoins >= item.price;
+        return (
+            <Button
+                onClick={() => handlePurchase(item)}
+                disabled={!canAfford}
+                size="sm"
+                variant={canAfford ? "secondary" : "destructive"}
+                className="w-full sm:w-auto">
+                {canAfford ? (
+                    <>
+                        <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                        {t("shop.buy")}
+                    </>
+                ) : (
+                    <>
+                        <Ban className="h-4 w-4" aria-hidden="true" />
+                        {t("shop.insufficient")}
+                    </>
+                )}
+            </Button>
+        );
+    };
+
     return (
         <>
             <Dialog open={isOpen} onOpenChange={onClose}>
-                <DialogContent className="sm:max-w-3xl">
+                <DialogContent
+                    className="sm:max-w-3xl"
+                    closeLabel={t("minigame.close")}
+                    // Radix would focus the first tabbable element, which is a Buy button — the
+                    // featured one during an event. Opened from the event banner with Enter, a
+                    // second Enter (a double press, a held key) would then spend 80 coins with no
+                    // confirmation. The title is where reading starts and presses nothing.
+                    onOpenAutoFocus={event => {
+                        event.preventDefault();
+                        titleRef.current?.focus();
+                        // A fresh visit starts with nothing to announce.
+                        setAnnouncement("");
+                        setJustBought(null);
+                    }}>
                     <DialogHeader>
-                        <DialogTitle className="flex items-center gap-2">
+                        <DialogTitle ref={titleRef} tabIndex={-1} className="flex items-center gap-2 self-start">
                             <ShoppingCart className="text-gm-gold h-5 w-5 shrink-0 sm:h-6 sm:w-6" aria-hidden="true" />
                             {t("shop.title")}
                         </DialogTitle>
@@ -208,12 +370,97 @@ export function Shop({ isOpen, onClose }: ShopProps) {
                                 {t("shop.balance")}: {playerCoins} {t("shop.coins")}
                             </span>
                         </p>
+                        {/* Says what a purchase did, since the press itself only swaps a button for a
+                            badge: the item and the balance left. Always mounted, so it is listening
+                            before the first message arrives. */}
+                        <p role="status" aria-live="polite" className="sr-only">
+                            {announcement}
+                        </p>
                     </DialogHeader>
 
+                    {/* The running event's limited theme, ahead of the year-round stock: it is the
+                        only thing in the shop with a deadline. The strip on top says which event,
+                        for how long, and what it does to coins. */}
+                    {live && featuredItem && (
+                        <section
+                            aria-labelledby="shop-season-event"
+                            className={`gm-inset mt-5 flex min-w-0 flex-col gap-4 p-4 sm:p-5 ${
+                                purchasedItems.includes(featuredItem.id) ? "border-gm-lime-edge" : "border-gm-cyan-edge"
+                            }`}>
+                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                                <p
+                                    id="shop-season-event"
+                                    className="text-gm-ink flex min-w-0 items-center gap-2 font-bold">
+                                    <FeaturedIcon className="text-gm-cyan h-5 w-5 shrink-0" aria-hidden="true" />
+                                    <span className="min-w-0">{eventName(t, live.event.id)}</span>
+                                </p>
+                                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                    <SeasonBranchPill id={live.event.id} />
+                                    <span className="gm-chip border-gm-line text-gm-ink-soft">
+                                        <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                                        <Prose text={timeLeftLabel(t, live, now, language)} language={language} />
+                                    </span>
+                                </div>
+                            </div>
+                            <p className="text-gm-ink-soft flex items-start gap-2 text-sm leading-relaxed">
+                                <CoinMultiplierMark
+                                    multiplier={SEASONAL_COIN_MULTIPLIER}
+                                    label={t("season.doubleCoins")}
+                                    className="mt-0.5"
+                                />
+                                <span className="min-w-0 text-pretty">
+                                    <Prose text={t("season.doubleCoinsDetail")} language={language} />
+                                </span>
+                            </p>
+
+                            <div className="border-gm-line grid grid-cols-1 gap-4 border-t-2 pt-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)] sm:items-center">
+                                <SeasonTerminalPreview event={live.event} compact />
+                                <div className="flex min-w-0 flex-col gap-2">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <h3 className="text-gm-ink min-w-0 text-base font-bold [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
+                                            {featuredItem.name}
+                                        </h3>
+                                        {/* A time fact, not a rarity tier and not a branch, so it is
+                                            drawn like the other time chip on this card: a neutral
+                                            outline with a timer. Cyan stays the season's branch. */}
+                                        <span className="gm-chip border-gm-line text-gm-ink-soft shrink-0">
+                                            <Timer className="h-3.5 w-3.5" aria-hidden="true" />
+                                            {t("season.limited")}
+                                        </span>
+                                    </div>
+                                    <p className="text-gm-ink-soft text-sm leading-relaxed text-pretty">
+                                        {featuredItem.description}
+                                    </p>
+                                    {purchasedItems.includes(featuredItem.id) ? (
+                                        <p className="text-gm-ink-soft text-xs leading-relaxed">
+                                            {t("season.ownedNote")}
+                                        </p>
+                                    ) : (
+                                        <>
+                                            <p className="text-gm-ink-dim flex items-center gap-1.5 text-xs">
+                                                <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                                                {t("season.onSaleUntil").replace(
+                                                    "{date}",
+                                                    formatEventDate(lastDayOf(live.window), language),
+                                                )}
+                                            </p>
+                                            <p className="text-gm-ink-dim text-xs leading-relaxed text-pretty">
+                                                {t("season.keepsForever")}
+                                            </p>
+                                        </>
+                                    )}
+                                    <div className="mt-1 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        {priceTag(featuredItem)}
+                                        {purchaseAction(featuredItem)}
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+                    )}
+
                     <ul className="mt-5 grid list-none grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
-                        {shopItems.map(item => {
+                        {regularItems.map(item => {
                             const isPurchased = purchasedItems.includes(item.id);
-                            const canAfford = playerCoins >= item.price;
 
                             return (
                                 <li
@@ -240,11 +487,7 @@ export function Shop({ isOpen, onClose }: ShopProps) {
                                     <p className="text-gm-ink-soft text-sm leading-relaxed">{item.description}</p>
 
                                     <div className="mt-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                        <p className="text-gm-gold inline-flex items-center gap-1.5 font-semibold">
-                                            <Coins className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                            <span>{item.price}</span>
-                                            <span className="sr-only">{t("shop.coins")}</span>
-                                        </p>
+                                        {priceTag(item)}
 
                                         {item.id === "pro-tips" && isPurchased ? (
                                             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -275,37 +518,82 @@ export function Shop({ isOpen, onClose }: ShopProps) {
                                                         : t("shop.proTip.enable")}
                                                 </Button>
                                             </div>
-                                        ) : isPurchased ? (
-                                            /* Owned never rides on colour alone: lime chip + check + the word. */
-                                            <Badge className="self-start sm:self-auto">
-                                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                                                {t("shop.purchased")}
-                                            </Badge>
                                         ) : (
-                                            <Button
-                                                onClick={() => handlePurchase(item)}
-                                                disabled={!canAfford}
-                                                size="sm"
-                                                variant={canAfford ? "secondary" : "destructive"}
-                                                className="w-full sm:w-auto">
-                                                {canAfford ? (
-                                                    <>
-                                                        <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                                                        {t("shop.buy")}
-                                                    </>
-                                                ) : (
-                                                    <>
-                                                        <Ban className="h-4 w-4" aria-hidden="true" />
-                                                        {t("shop.insufficient")}
-                                                    </>
-                                                )}
-                                            </Button>
+                                            purchaseAction(item)
                                         )}
                                     </div>
                                 </li>
                             );
                         })}
                     </ul>
+
+                    {/* Every other limited theme: owned ones stay listed so a player can see they
+                        have them, and the rest are locked teasers that say when they come back. */}
+                    {ready && shelfItems.length > 0 && (
+                        <section aria-labelledby="shop-seasonal-heading" className="mt-6">
+                            <h3
+                                id="shop-seasonal-heading"
+                                className="text-gm-ink flex items-center gap-2 text-base font-bold">
+                                <CalendarClock className="text-gm-cyan h-5 w-5 shrink-0" aria-hidden="true" />
+                                {t("season.seasonalHeading")}
+                            </h3>
+                            <p className="text-gm-ink-dim mt-1 text-sm">{t("season.seasonalNote")}</p>
+                            {/* Columns follow the count: two during an event, three the rest of the year,
+                                so the row is always full and never ends in an empty slot. */}
+                            <ul
+                                className={`mt-3 grid list-none grid-cols-1 gap-3 ${
+                                    shelfItems.length >= 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                                }`}>
+                                {shelfItems.map(({ item, event, offer }) => {
+                                    const owned = offer === "owned";
+                                    const Icon = SEASON_ICONS[event.id];
+
+                                    return (
+                                        <li
+                                            key={item.id}
+                                            className={`gm-inset flex min-w-0 flex-col gap-2 p-4 ${
+                                                owned ? "border-gm-lime-edge" : ""
+                                            }`}>
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <Icon
+                                                    className={`h-5 w-5 shrink-0 ${owned ? "text-gm-cyan" : "text-gm-ink-dim"}`}
+                                                    aria-hidden="true"
+                                                />
+                                                <h4 className="text-gm-ink min-w-0 text-sm font-bold [overflow-wrap:anywhere]">
+                                                    {item.name}
+                                                </h4>
+                                            </div>
+                                            <p className="text-gm-ink-dim text-xs">{eventName(t, event.id)}</p>
+                                            {owned ? (
+                                                <>
+                                                    <Badge className="mt-auto self-start">
+                                                        <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                                        {t("shop.purchased")}
+                                                    </Badge>
+                                                    <p className="text-gm-ink-soft text-xs">{t("season.ownedNote")}</p>
+                                                </>
+                                            ) : (
+                                                /* The price is shown ahead of time, so a player can
+                                                   save up for the day it comes back. Stacked, so every
+                                                   teaser keeps the same two rows whatever the date's
+                                                   length, like the owned card's badge and note. */
+                                                <div className="mt-auto flex flex-col items-start gap-1">
+                                                    <p className="text-gm-ink-soft flex min-w-0 items-center gap-1.5 text-sm">
+                                                        <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                                        {t("season.returnsOn").replace(
+                                                            "{date}",
+                                                            formatEventDate(nextWindow(event, now).start, language),
+                                                        )}
+                                                    </p>
+                                                    {priceTag(item, true)}
+                                                </div>
+                                            )}
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </section>
+                    )}
 
                     <DialogFooter>
                         <Button onClick={onClose} variant="outline" className="w-full sm:w-auto">
@@ -348,6 +636,11 @@ export function Shop({ isOpen, onClose }: ShopProps) {
             </Dialog>
         </>
     );
+}
+
+/** The id of an owned item's "Purchased" badge, where focus lands right after buying it. */
+function ownedBadgeId(itemId: string): string {
+    return `shop-owned-${itemId}`;
 }
 
 interface ShopContextValue {

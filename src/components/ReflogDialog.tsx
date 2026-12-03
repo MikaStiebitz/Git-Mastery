@@ -6,6 +6,9 @@ import { Button } from "~/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "~/components/ui/dialog";
 import { useGameContext } from "~/contexts/GameContext";
 import { useKeySequence } from "~/hooks/useKeySequence";
+import { allStages } from "~/levels";
+import { totalLevelCount } from "~/lib/achievements";
+import { LANGUAGES } from "~/lib/languages";
 
 /**
  * Nothing links here. Nothing documents it. It is reachable only by reading this file.
@@ -15,6 +18,11 @@ import { useKeySequence } from "~/hooks/useKeySequence";
  * single string in there would give the whole thing away.
  */
 const SEQUENCE = ["KeyR", "KeyE", "KeyF", "KeyL", "KeyO", "KeyG"] as const;
+
+// Counted from the content, so the credits cannot fall behind a new stage or level. The mini game
+// count stays a literal because importing the arcade registry here would pull every game into the
+// layout; `src/test/components/ReflogRescue.test.tsx` checks it against the registry instead.
+const STAGE_COUNT = Object.keys(allStages).length;
 
 const COFFEE_HASH = "c0ffee5";
 const COFFEE_PAYOUT = 50;
@@ -98,8 +106,8 @@ export function ReflogDialog() {
                 </p>
 
                 <p className="text-gm-ink-dim text-xs leading-relaxed">
-                    GitMastery — 13 stages, 55 levels, 4 mini games, 6 languages, and one branch that never got merged.
-                    Built by Mika Stiebitz.
+                    GitMastery — {STAGE_COUNT} stages, {totalLevelCount()} levels, 5 mini games, {LANGUAGES.length}{" "}
+                    languages, and one branch that never got merged. Built by Mika Stiebitz.
                 </p>
 
                 <p className="text-gm-ink-soft text-sm leading-relaxed">

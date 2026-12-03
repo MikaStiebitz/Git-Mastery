@@ -68,6 +68,7 @@ const common = {
     "minigame.play": "Spielen",
     "minigame.completed": "Abgeschlossen",
     "minigame.playAgain": "Nochmal spielen",
+    "minigame.rewardClaimed": "Belohnung abgeholt",
     "minigame.close": "Schließen",
 
     // Minigame Names
@@ -92,6 +93,8 @@ const common = {
     "minigame.graphPuzzle.wrong": "Fast — prüfe die Reihenfolge und versuch's nochmal.",
     "minigame.finalScore": "Endpunktzahl",
     "minigame.claimReward": "Belohnung abholen",
+    "minigame.claimCoins": "+{coins} Münzen abholen",
+    "minigame.done": "Fertig",
 
     // Arcade
     "nav.arcade": "Arcade",
@@ -314,7 +317,7 @@ const common = {
     "achievement.star-collector.name": "Sternensammler",
     "achievement.star-collector.desc": "Sammle 75 Sterne.",
     "achievement.arcade-regular.name": "Arcade-Stammgast",
-    "achievement.arcade-regular.desc": "Schlage jedes Minispiel in der Arcade.",
+    "achievement.arcade-regular.desc": "Schlage vier verschiedene Minispiele in der Arcade.",
     "achievement.maintainer.name": "Maintainer",
     "achievement.maintainer.desc": "Erreiche den Rang Maintainer.",
     "achievement.git-legend.name": "Git-Legende",

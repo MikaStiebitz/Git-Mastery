@@ -3,11 +3,41 @@
 import { Check, Coins, Play, Trophy } from "lucide-react";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { MINIGAMES } from "~/components/minigames/registry";
+import { CoinMultiplierMark } from "~/components/seasonal/CoinMultiplierMark";
+import { useCoinMultiplier } from "~/hooks/useSeasonalEvent";
 
 interface MinigameGridProps {
     completedMinigames: string[];
     onPlay: (gameId: string) => void;
     className?: string;
+    /**
+     * "page" for the arcade (one, two, then three tiles a row); "dialog" for the home Mini Games
+     * dialog, which is only 48rem wide at most, so it stops at two and names never break mid-word.
+     */
+    layout?: MinigameLayout;
+}
+
+export type MinigameLayout = "page" | "dialog";
+
+/** The grid's columns per layout. The page uses six tracks so a short last row can widen its tiles. */
+export const MINIGAME_GRID_COLUMNS: Record<MinigameLayout, string> = {
+    page: "grid-cols-1 md:grid-cols-2 lg:grid-cols-6",
+    dialog: "grid-cols-1 sm:grid-cols-2",
+};
+
+/**
+ * How wide tile `index` of `total` is, so the last row is always full and never ends in an empty
+ * slot, whatever the number of games: with two columns an odd last tile takes the whole row; with
+ * three (six tracks, two each) a last row of two shares it in halves and a last row of one takes it.
+ * Five games are 2 + 2 + 1 at md and 3 + 2 at lg.
+ */
+export function minigameTileSpan(index: number, total: number, layout: MinigameLayout): string {
+    const oddLast = total % 2 === 1 && index === total - 1;
+    if (layout === "dialog") return oddLast ? "sm:col-span-2" : "";
+    const rest = total % 3;
+    const inShortRow = rest > 0 && index >= total - rest;
+    const lg = !inShortRow ? "lg:col-span-2" : rest === 2 ? "lg:col-span-3" : "lg:col-span-6";
+    return oddLast ? `md:col-span-2 ${lg}` : lg;
 }
 
 /**
@@ -15,6 +45,8 @@ interface MinigameGridProps {
  * Only the accent changes, and it follows the Git legend rather than taste — the colour
  * names the Git concept the game teaches.
  */
+export type MinigameAccent = "grape" | "cyan" | "lime" | "coral";
+
 const TILE_ACCENTS = {
     grape: {
         border: "border-gm-grape-edge",
@@ -38,29 +70,37 @@ const TILE_ACCENTS = {
     },
 } as const;
 
-// cyan = feature branch, grape = main history, lime = commit, coral = conflict / fix.
-const GAME_ACCENTS: Record<string, keyof typeof TILE_ACCENTS> = {
+// cyan = feature branch, grape = main history, lime = commit, coral = conflict / fix. Rescuing a
+// lost commit is a fix, so Reflog Rescue shares coral with Merge Master rather than borrowing a
+// colour that means something else. Every screen that shows a game colours it from here.
+const GAME_ACCENTS: Record<string, MinigameAccent> = {
     "branch-master": "cyan",
     "graph-puzzle": "grape",
     "commit-champion": "lime",
     "merge-master": "coral",
+    "reflog-rescue": "coral",
 };
 
-export function MinigameGrid({ completedMinigames, onPlay, className = "" }: MinigameGridProps) {
+export const gameAccent = (gameId: string): MinigameAccent => GAME_ACCENTS[gameId] ?? "grape";
+
+export function MinigameGrid({ completedMinigames, onPlay, className = "", layout = "page" }: MinigameGridProps) {
     const { t } = useLanguage();
+    // The tile promises what the game will actually pay, so during a seasonal event (or Double XP)
+    // it shows the doubled amount, with a 2× mark that says why the number is not the usual one.
+    const multiplier = useCoinMultiplier();
 
     return (
-        <div className={`grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3 ${className}`}>
-            {MINIGAMES.map(game => {
+        <div className={`grid gap-4 sm:gap-5 ${MINIGAME_GRID_COLUMNS[layout]} ${className}`}>
+            {MINIGAMES.map((game, index) => {
                 const isCompleted = completedMinigames.includes(game.id);
-                const accent = TILE_ACCENTS[GAME_ACCENTS[game.id] ?? "grape"];
+                const accent = TILE_ACCENTS[gameAccent(game.id)];
 
                 return (
                     <button
                         key={game.id}
                         type="button"
                         onClick={() => onPlay(game.id)}
-                        className={`group bg-gm-night focus-visible:outline-gm-cyan flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-2xl border-2 p-4 text-start transition-[transform,box-shadow,filter] duration-150 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-3 focus-visible:outline-offset-4 active:translate-y-[3px] motion-reduce:transition-[filter] motion-reduce:hover:translate-y-0 ${accent.border} ${accent.edge}`}>
+                        className={`group bg-gm-night focus-visible:outline-gm-cyan flex h-full min-w-0 cursor-pointer flex-col gap-3 rounded-2xl border-2 p-4 text-start transition-[transform,box-shadow,filter] duration-150 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline-3 focus-visible:outline-offset-4 active:translate-y-[3px] motion-reduce:transition-[filter] motion-reduce:hover:translate-y-0 ${minigameTileSpan(index, MINIGAMES.length, layout)} ${accent.border} ${accent.edge}`}>
                         <span className="flex items-start gap-3">
                             <span
                                 className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[0.85rem] ${accent.icon}`}
@@ -86,10 +126,25 @@ export function MinigameGrid({ completedMinigames, onPlay, className = "" }: Min
                         <span className="text-gm-ink-soft block text-sm leading-relaxed">{t(game.descriptionKey)}</span>
 
                         <span className="border-gm-line mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t-2 pt-3">
-                            <span className="text-gm-gold flex items-center gap-1.5 text-sm font-semibold tabular-nums">
-                                <Coins className="h-4 w-4" aria-hidden="true" />+{game.coins}
-                                <span className="text-gm-ink-dim font-normal">{t("shop.coins")}</span>
-                            </span>
+                            {/* A game pays its coins once. Once they are in, the tile says so instead
+                                of advertising a reward (doubled or not) that a replay will not pay. */}
+                            {isCompleted ? (
+                                <span className="text-gm-ink-dim flex items-center gap-1.5 text-sm font-semibold">
+                                    <Check className="text-gm-lime h-4 w-4" strokeWidth={3} aria-hidden="true" />
+                                    {t("minigame.rewardClaimed")}
+                                </span>
+                            ) : (
+                                <span className="text-gm-gold flex items-center gap-1.5 text-sm font-semibold tabular-nums">
+                                    <Coins className="h-4 w-4" aria-hidden="true" />+{game.coins * multiplier}
+                                    <span className="text-gm-ink-dim font-normal">{t("shop.coins")}</span>
+                                    {multiplier > 1 && (
+                                        <CoinMultiplierMark
+                                            multiplier={multiplier}
+                                            label={t("season.doubledFrom").replace("{base}", String(game.coins))}
+                                        />
+                                    )}
+                                </span>
+                            )}
                             <span className="text-gm-ink flex items-center gap-1.5 text-sm font-semibold">
                                 {isCompleted ? (
                                     <Trophy className="text-gm-lime h-4 w-4" aria-hidden="true" />

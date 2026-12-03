@@ -1,4 +1,5 @@
 import type { FileSystem } from "./FileSystem";
+import { engineNow } from "./engineClock";
 import type { GitRepository } from "./GitRepository";
 import type {
     StageType,
@@ -9,6 +10,7 @@ import type {
     FileChange,
     MergeConflict,
     DifficultyLevel,
+    LevelInitialState,
 } from "~/types";
 import { allStages } from "../levels";
 import { getAvailableStagesForDifficulty } from "~/config/difficulties";
@@ -40,6 +42,10 @@ const FLAG_SYNONYMS: Record<string, string[]> = {
     "--patch": ["-p"],
     "-q": ["--quiet"],
     "--quiet": ["-q"],
+    "-l": ["--list"],
+    "--list": ["-l"],
+    "-n": ["--dry-run"],
+    "--dry-run": ["-n"],
 };
 export class LevelManager {
     private stages: Record<string, StageType>;
@@ -54,31 +60,11 @@ export class LevelManager {
             const level = this.getLevel(stageId, levelId);
             if (!level) return false;
 
-            // Reset the file system to a clean state
-            this.resetFileSystem(fileSystem);
-            this.resetGitRepository(gitRepository);
             this.resetLevelState(level);
 
-            // Set up initial file structure based on the level configuration
-            if (level.initialState?.files !== undefined) {
-                // If files array is provided (even if empty)
-                if (level.initialState.files.length > 0) {
-                    // Set up the specified files
-                    this.setupFileStructure(fileSystem, level.initialState.files);
-                }
-                // If files is an empty array, don't create any files
-            } else {
-                // Default file structure if files property is not specified
-                this.setupDefaultFileStructure(fileSystem);
-            }
-
-            // Set up git state if provided - check for success
-            if (level.initialState?.git) {
-                const gitSetupSuccess = this.setupGitState(gitRepository, fileSystem, level.initialState.git);
-                if (!gitSetupSuccess) {
-                    console.error(`Failed to setup git state for level ${stageId}-${levelId}`);
-                    return false;
-                }
+            if (!this.applyInitialState(level.initialState, fileSystem, gitRepository)) {
+                console.error(`Failed to setup git state for level ${stageId}-${levelId}`);
+                return false;
             }
 
             return true;
@@ -86,6 +72,45 @@ export class LevelManager {
             console.error(`Error setting up level ${stageId}-${levelId}:`, error);
             return false;
         }
+    }
+
+    /**
+     * Build a starting state from scratch: wipe the file system and the repository, then write the
+     * files and replay the Git history the state describes.
+     *
+     * This is the half of `setupLevel` that does not need a level from the stage table, so anything
+     * that owns its own engine — the final exam runs every task in a repository of its own — can
+     * start from the same declarative `initialState` shape without registering a level (which would
+     * change the course's level count) or touching the shared requirement state on `allStages`.
+     */
+    public applyInitialState(
+        initialState: LevelInitialState | undefined,
+        fileSystem: FileSystem,
+        gitRepository: GitRepository,
+    ): boolean {
+        // Reset the file system to a clean state
+        this.resetFileSystem(fileSystem);
+        this.resetGitRepository(gitRepository);
+
+        // Set up initial file structure based on the level configuration
+        if (initialState?.files !== undefined) {
+            // If files array is provided (even if empty)
+            if (initialState.files.length > 0) {
+                // Set up the specified files
+                this.setupFileStructure(fileSystem, initialState.files);
+            }
+            // If files is an empty array, don't create any files
+        } else {
+            // Default file structure if files property is not specified
+            this.setupDefaultFileStructure(fileSystem);
+        }
+
+        // Set up git state if provided - check for success
+        if (initialState?.git) {
+            return this.setupGitState(gitRepository, fileSystem, initialState.git);
+        }
+
+        return true;
     }
 
     /**
@@ -107,6 +132,10 @@ export class LevelManager {
 
     private resetLevelState(level: LevelType): void {
         level.completedRequirements = [];
+        // Levels that group requirements by objectiveId check their list off here instead, so it
+        // has to start empty too, or a reset level shows (and reports) objectives the fresh
+        // repository has not done.
+        level.completedObjectives = [];
     }
 
     // Set up the file structure based on configuration
@@ -210,7 +239,7 @@ export class LevelManager {
                 commitIndex++;
                 const commitId = gitRepository.commit(commit.message, true, {
                     author: commit.author ? this.parseAuthor(commit.author) : undefined,
-                    date: new Date(Date.now() - (realCommits - commitIndex + 1) * 86_400_000),
+                    date: new Date(engineNow() - (realCommits - commitIndex + 1) * 86_400_000),
                 });
                 if (!commitId) {
                     console.warn(`Failed to create commit: ${commit.message}`);
@@ -526,6 +555,17 @@ export class LevelManager {
             if (!hasContent) return false;
         }
 
+        if (requirement.checkConfigSet !== undefined) {
+            const value = gitRepository.getConfig(requirement.checkConfigSet);
+            if (value === undefined || value.trim() === "") return false;
+        }
+
+        if (requirement.checkFileNotContains !== undefined) {
+            const { path, text } = requirement.checkFileNotContains;
+            const content = gitRepository.readFile(path);
+            if (content !== null && content.includes(text)) return false;
+        }
+
         return true;
     }
 
@@ -551,7 +591,8 @@ export class LevelManager {
 
         for (const [file, fileStatus] of Object.entries(status)) {
             // Skip .git files
-            if (file.startsWith("/.git") || file.includes("/.git/") || file.startsWith(".git")) {
+            // (only the .git directory itself — `.gitignore` is a file like any other)
+            if (/^\/?\.git(\/|$)/.test(file) || file.includes("/.git/")) {
                 continue;
             }
 
@@ -624,6 +665,14 @@ export class LevelManager {
                 const filePath = requirement.checkFileExists;
                 const content = fileSystem.getFileContents(filePath);
                 if (content !== null) {
+                    stateCheckPassed = true;
+                }
+            }
+
+            // Check that .gitignore keeps all of these paths out of Git's sight
+            if (requirement.checkPathsIgnored && requirement.checkPathsIgnored.length > 0) {
+                const paths = requirement.checkPathsIgnored.map(path => path.replace(/^\/+/, ""));
+                if (gitRepository.isInitialized() && paths.every(path => gitRepository.isIgnored(path))) {
                     stateCheckPassed = true;
                 }
             }

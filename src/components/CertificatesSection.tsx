@@ -1,23 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Award, Copy, Download, Linkedin, Lock, Printer, Share2 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowRight, Award, Check, Download, GraduationCap, Linkedin, Lock, Printer } from "lucide-react";
+import { fill } from "~/components/exam/text";
 import { useGameContext } from "~/contexts/GameContext";
+import { useLanguage } from "~/contexts/LanguageContext";
+import { ShareTrigger } from "~/components/share/ShareButtons";
+import { buildCertificateCard } from "~/lib/share/buildCards";
 import {
+    CERTIFICATE_ISSUED_STORAGE_KEY,
     canvasToBlob,
     getCertificateFilename,
     getCertificateId,
     getCertificates,
     getLinkedInAddToProfileUrl,
-    getLinkedInShareUrl,
-    getShareCaption,
     renderCertificate,
     type Certificate,
 } from "~/lib/certificate";
+import { getCertificateExamStatus } from "~/lib/exam/status";
+import { ProgressManager } from "~/models/ProgressManager";
 import type { DifficultyLevel } from "~/types";
 
 export const NAME_KEY = "gitmastery-certificate-name";
-export const ISSUED_KEY = "gitmastery-certificate-issued";
+export const ISSUED_KEY = CERTIFICATE_ISSUED_STORAGE_KEY;
 export const LOCKED_NAME_KEY = "gitmastery-certificate-locked-name";
 
 export function readStored(key: string): string | null {
@@ -121,21 +127,33 @@ function printCertificateBlob(blob: Blob, title: string) {
     document.body.appendChild(frame);
 }
 
-/** The date a course certificate was first issued, remembered so re-downloading never changes it. */
-function getIssuedAt(difficultyId: DifficultyLevel): Date {
-    let stored: Record<string, string> = {};
+function readIssuedDates(): Record<string, string> {
     try {
-        stored = JSON.parse(readStored(ISSUED_KEY) ?? "{}") as Record<string, string>;
+        return JSON.parse(readStored(ISSUED_KEY) ?? "{}") as Record<string, string>;
     } catch {
-        stored = {};
+        return {};
     }
-    const existing = stored[difficultyId] ? new Date(stored[difficultyId]) : null;
-    if (existing && !Number.isNaN(existing.getTime())) return existing;
+}
 
-    const now = new Date();
-    stored[difficultyId] = now.toISOString();
+/** The date a course certificate was first issued, or null if it has not been issued yet. Writes nothing. */
+function readIssuedAt(difficultyId: DifficultyLevel): Date | null {
+    const value = readIssuedDates()[difficultyId];
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
+/**
+ * The date a course certificate was first issued, remembered so re-downloading never changes it.
+ * On the first issue it records `when`: the moment the player saw in a preview, if there was one.
+ */
+function getIssuedAt(difficultyId: DifficultyLevel, when: Date = new Date()): Date {
+    const existing = readIssuedAt(difficultyId);
+    if (existing) return existing;
+
+    const stored = readIssuedDates();
+    stored[difficultyId] = when.toISOString();
     writeStored(ISSUED_KEY, JSON.stringify(stored));
-    return now;
+    return when;
 }
 
 function CertificateCard({
@@ -147,8 +165,8 @@ function CertificateCard({
     name: string;
     onIssued?: () => void;
 }) {
-    const [notice, setNotice] = useState<string | null>(null);
-    const canShareFiles = typeof navigator !== "undefined" && typeof navigator.canShare === "function";
+    const { t } = useLanguage();
+    const { progressManager } = useGameContext();
     const finalName = (getLockedName() ?? name).trim();
     const ready = certificate.earned && finalName.length > 0;
 
@@ -183,53 +201,65 @@ function CertificateCard({
         printCertificateBlob(result.blob, `${certificate.title} – ${result.issuedName}`);
     };
 
-    const share = async () => {
-        if (!ready) return;
-        const result = await build();
-        if (!result) return;
-        const { blob, issuedName } = result;
-        const file = new File([blob], getCertificateFilename(issuedName, certificate), { type: "image/png" });
-        if (navigator.canShare?.({ files: [file] })) {
-            try {
-                await navigator.share({ files: [file], text: getShareCaption(certificate) });
-            } catch {
-                // Sheet dismissed by the player.
-            }
-        } else {
-            await download();
-        }
-    };
-
-    const copyCaption = async () => {
-        try {
-            await navigator.clipboard.writeText(getShareCaption(certificate));
-            setNotice("Caption copied — paste it into your post.");
-        } catch {
-            setNotice("Could not copy. Select the text manually from the LinkedIn dialog.");
-        }
-    };
-
-    const openLinkedIn = (kind: "profile" | "share") => {
-        if (!ready) return;
+    /** Locks the name (issuing the certificate, like a download does) and returns what was issued. */
+    const issue = (previewedAt?: Date) => {
+        if (!ready) return null;
         const issuedName = lockCertificateName(finalName);
-        if (!issuedName) return;
+        if (!issuedName) return null;
         onIssued?.();
-        const issuedAt = getIssuedAt(certificate.difficultyId);
+        const issuedAt = getIssuedAt(certificate.difficultyId, previewedAt);
         const certId = getCertificateId(issuedName, certificate.difficultyId, issuedAt);
-        const url =
-            kind === "profile" ? getLinkedInAddToProfileUrl(certificate, certId, issuedAt) : getLinkedInShareUrl();
-        if (kind === "share") void copyCaption();
+        return { issuedName, issuedAt, certId };
+    };
+
+    const addToLinkedInProfile = () => {
+        const issued = issue();
+        if (!issued) return;
+        const url = getLinkedInAddToProfileUrl(certificate, issued.certId, issued.issuedAt);
         window.open(url, "_blank", "noopener,noreferrer");
+    };
+
+    // The certificate itself and the social cards share one dialog: preview, format, every network.
+    const shareCard = (holderName: string, issuedAt: Date) =>
+        buildCertificateCard({
+            certificate,
+            holderName,
+            certId: getCertificateId(holderName, certificate.difficultyId, issuedAt),
+            issuedAt,
+            completedLevels: progressManager.getProgress().completedLevels,
+            t,
+        });
+
+    // Opening the dialog only previews: nothing is locked until the image is actually shared. A
+    // certificate not issued yet previews with today's date and an ID made from that moment, so
+    // issuing must reuse the same moment, or the shared image would differ from the preview.
+    const previewedAt = useRef<Date | null>(null);
+    const previewShareCard = () => {
+        if (!ready) return null;
+        previewedAt.current = readIssuedAt(certificate.difficultyId) ?? new Date();
+        return shareCard(finalName, previewedAt.current);
+    };
+
+    // The first download, copy or post issues the certificate, exactly like the PNG download does.
+    const issueShareCard = () => {
+        const issued = issue(previewedAt.current ?? undefined);
+        return issued ? shareCard(issued.issuedName, issued.issuedAt) : null;
     };
 
     return (
         <li
             className={`flex flex-col gap-4 rounded-[1.2rem] border-2 p-6 ${
-                certificate.earned ? "border-gm-lime-edge bg-gm-night" : "border-gm-line bg-gm-void opacity-80"
+                certificate.earned
+                    ? "border-gm-lime-edge bg-gm-night"
+                    : certificate.examPending
+                      ? "border-gm-line bg-gm-night"
+                      : "border-gm-line bg-gm-void opacity-80"
             }`}>
             <div className="flex items-center gap-3">
                 {certificate.earned ? (
                     <Award className="text-gm-gold h-8 w-8 shrink-0" aria-hidden="true" />
+                ) : certificate.examPending ? (
+                    <GraduationCap className="text-gm-grape-hi h-8 w-8 shrink-0" aria-hidden="true" />
                 ) : (
                     <Lock className="text-gm-ink-dim h-8 w-8 shrink-0" aria-hidden="true" />
                 )}
@@ -240,6 +270,16 @@ function CertificateCard({
                     </p>
                 </div>
             </div>
+
+            {certificate.exam && (
+                <p className="gm-chip border-gm-lime-edge text-gm-lime self-start">
+                    <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                    {fill(t("exam.certificate.passed"), {
+                        solved: certificate.exam.solved,
+                        total: certificate.exam.total,
+                    })}
+                </p>
+            )}
 
             {certificate.earned ? (
                 <div className="flex flex-col gap-2">
@@ -260,43 +300,35 @@ function CertificateCard({
                     <button
                         type="button"
                         disabled={!ready}
-                        onClick={() => openLinkedIn("profile")}
+                        onClick={addToLinkedInProfile}
                         className="btn-arcade btn-arcade-cyan btn-arcade-sm">
                         <Linkedin className="h-4 w-4" aria-hidden="true" /> Add to LinkedIn profile
                     </button>
-                    <button
-                        type="button"
+                    <ShareTrigger
+                        label={t("share.button")}
                         disabled={!ready}
-                        onClick={() => openLinkedIn("share")}
-                        className="btn-arcade btn-arcade-night btn-arcade-sm">
-                        <Linkedin className="h-4 w-4" aria-hidden="true" /> Share post on LinkedIn
-                    </button>
-                    {canShareFiles && (
-                        <button
-                            type="button"
-                            disabled={!ready}
-                            onClick={() => void share()}
-                            className="btn-arcade btn-arcade-grape btn-arcade-sm">
-                            <Share2 className="h-4 w-4" aria-hidden="true" /> Share to Instagram &amp; more
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        disabled={!ready}
-                        onClick={() => void copyCaption()}
-                        className="btn-arcade btn-arcade-night btn-arcade-sm">
-                        <Copy className="h-4 w-4" aria-hidden="true" /> Copy caption
-                    </button>
+                        build={previewShareCard}
+                        commit={issueShareCard}
+                        variant="secondary"
+                    />
                     {!name.trim() && (
                         <p className="text-gm-ink-dim text-xs">
                             Enter your full name above first — it is printed on the certificate.
                         </p>
                     )}
-                    {notice && (
-                        <p role="status" className="text-gm-ink-soft text-xs">
-                            {notice}
-                        </p>
-                    )}
+                </div>
+            ) : certificate.examPending ? (
+                <div className="flex flex-col gap-3">
+                    <p className="text-gm-ink-soft text-sm leading-relaxed">
+                        <span className="text-gm-ink block font-semibold">{t("exam.certificate.pending")}</span>
+                        {t("exam.certificate.pendingBody")}
+                    </p>
+                    <Link
+                        href={`/exam/${certificate.difficultyId}`}
+                        className="btn-arcade btn-arcade-lime btn-arcade-sm">
+                        {t("exam.certificate.take")}
+                        <ArrowRight className="h-4 w-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                    </Link>
                 </div>
             ) : (
                 <p className="text-gm-ink-dim text-sm">
@@ -313,12 +345,23 @@ export function CertificatesSection() {
     const [name, setName] = useState("");
     const [lockedName, setLockedName] = useState<string | null>(null);
     const [completed, setCompleted] = useState(progressManager.getProgress().completedLevels);
+    const [examStatus, setExamStatus] = useState(() => getCertificateExamStatus(progressManager));
 
     useEffect(() => {
         const locked = getLockedName();
         setLockedName(locked);
         setName(locked ?? readStored(NAME_KEY) ?? "");
-        setCompleted(progressManager.getProgress().completedLevels);
+    }, []);
+
+    // A passed exam or a cleared level changes what can be issued, so follow progress as it changes.
+    useEffect(() => {
+        const read = () => {
+            setCompleted(progressManager.getProgress().completedLevels);
+            setExamStatus(getCertificateExamStatus(progressManager));
+        };
+        read();
+        window.addEventListener(ProgressManager.CHANGE_EVENT, read);
+        return () => window.removeEventListener(ProgressManager.CHANGE_EVENT, read);
     }, [progressManager]);
 
     const isLocked = Boolean(lockedName);
@@ -330,11 +373,26 @@ export function CertificatesSection() {
         }
     };
 
-    const certificates = useMemo(() => getCertificates(completed), [completed]);
-    if (!certificates.some(c => c.earned)) return null;
+    const certificates = useMemo(() => getCertificates(completed, examStatus), [completed, examStatus]);
+    // A course whose levels are all done is worth showing even before its exam: it says what is left.
+    const visible = certificates.some(c => c.levelsComplete);
+
+    // Arriving from the exam's "Get your certificate": the section only exists once the client has
+    // rendered it, after the browser has already given up on the #certificates anchor. The jump is
+    // instant: the home page's scroll animations measure the page right after mount and put back the
+    // position they read, which would cut a smooth scroll short at the top of the page.
+    useEffect(() => {
+        if (!visible || window.location.hash !== "#certificates") return;
+        document.getElementById("certificates")?.scrollIntoView({ block: "start", behavior: "instant" });
+    }, [visible]);
+
+    if (!visible) return null;
 
     return (
-        <section className="container mx-auto px-4 pb-20" aria-labelledby="certificates-heading">
+        <section
+            id="certificates"
+            className="scroll-mt-header container mx-auto px-4 pb-20"
+            aria-labelledby="certificates-heading">
             <div className="mx-auto max-w-5xl">
                 <h2 id="certificates-heading" className="font-display text-gm-ink text-2xl sm:text-3xl">
                     Your certificates

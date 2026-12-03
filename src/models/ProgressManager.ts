@@ -1,6 +1,7 @@
-import type { UserProgress } from "../types";
+import type { DifficultyLevel, ExamRecord, UserProgress } from "../types";
 import { foldCompletedLevels, toStageId, toStageKey } from "../lib/stageIds";
 import { MAX_STARS, starKey } from "../lib/stars";
+import { activeEventAt, coinMultiplier, type LiveEvent } from "../lib/seasonalEvents";
 
 /**
  * One thing the player did, queued for an account that may or may not exist yet.
@@ -35,7 +36,16 @@ export class ProgressManager {
     private readonly STORAGE_KEY = "git-game-progress";
     private readonly OUTBOX_KEY = "git-game-outbox";
 
-    constructor() {
+    /**
+     * Where "now" comes from. Injectable because rewards depend on it — a seasonal event doubles
+     * coins, the Double XP item expires — and a test that read the wall clock would pass in June and
+     * fail in December. The same clock stamps every queued fact, so the account Worker, which prices
+     * a fact by its timestamp, sees exactly the instant this class priced it at.
+     */
+    private readonly clock: () => Date;
+
+    constructor(clock: () => Date = () => new Date()) {
+        this.clock = clock;
         const savedProgress = this.loadProgress();
 
         if (savedProgress) {
@@ -47,12 +57,13 @@ export class ProgressManager {
                 currentLevel: 1,
                 score: 0,
                 coins: 0,
-                lastSavedAt: new Date().toISOString(),
+                lastSavedAt: this.now().toISOString(),
                 purchasedItems: [],
                 completedMinigames: [],
                 minigameScores: {},
                 doubleXpUntil: null,
                 levelStars: {},
+                examResults: {},
             };
             this.saveProgress();
         }
@@ -81,8 +92,13 @@ export class ProgressManager {
         if (!this.progress.levelStars) {
             this.progress.levelStars = {};
         }
-        if (!this.progress.coins) {
-            // Migration: existing users get coins equal to their score
+        if (!this.progress.examResults || typeof this.progress.examResults !== "object") {
+            this.progress.examResults = {};
+        }
+        if (typeof this.progress.coins !== "number" || !Number.isFinite(this.progress.coins)) {
+            // Migration: a save from before coins existed gets coins equal to its score. Only a
+            // missing field counts: a balance spent down to exactly 0 is real and must stay 0,
+            // or every reload after buying something at its full price would mint the score again.
             this.progress.coins = this.progress.score || 0;
         }
     }
@@ -90,6 +106,11 @@ export class ProgressManager {
     // Get current progress
     public getProgress(): UserProgress {
         return { ...this.progress };
+    }
+
+    /** A fresh Date from the injected clock, safe to mutate. */
+    private now(): Date {
+        return new Date(this.clock().getTime());
     }
 
     /**
@@ -107,21 +128,17 @@ export class ProgressManager {
         if (!this.progress.completedLevels[stage].includes(level)) {
             this.progress.completedLevels[stage].push(level);
 
-            // Apply double XP if active
-            const finalScore = this.isDoubleXpActive() ? score * 2 : score;
+            // Score (progress points, never decreases) follows Double XP only. Coins (the shop
+            // currency) also follow a seasonal event, which doubles coins and nothing else.
+            this.progress.score += score * this.scoreMultiplier();
+            this.progress.coins += score * this.getCoinMultiplier();
 
-            // Add to score (progress points - never decreases)
-            this.progress.score += finalScore;
-
-            // Add to coins (shop currency - can be spent)
-            this.progress.coins += finalScore;
-
-            this.enqueue({ kind: "level", stage: toStageId(stage), level, at: new Date().toISOString() });
+            this.enqueue({ kind: "level", stage: toStageId(stage), level, at: this.now().toISOString() });
         }
 
         if (stars !== undefined) this.recordStars(stage, level, stars, false);
 
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -141,7 +158,7 @@ export class ProgressManager {
 
         store[key] = clamped;
         if (save) {
-            this.progress.lastSavedAt = new Date().toISOString();
+            this.progress.lastSavedAt = this.now().toISOString();
             this.saveProgress();
         }
         return true;
@@ -172,7 +189,7 @@ export class ProgressManager {
     public setCurrentLevel(stage: string, level: number): void {
         this.progress.currentStage = stage;
         this.progress.currentLevel = level;
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -197,7 +214,7 @@ export class ProgressManager {
             currentLevel: 1,
             score: 0,
             coins: 0,
-            lastSavedAt: new Date().toISOString(),
+            lastSavedAt: this.now().toISOString(),
             purchasedItems: [],
             completedMinigames: [],
             minigameScores: {},
@@ -206,8 +223,11 @@ export class ProgressManager {
             doubleXpUntil: null,
             gitGudActivated: false,
             levelStars: {},
+            // An exam pass vouches for levels that a reset just threw away.
+            examResults: {},
         };
         this.clearOutbox();
+        this.replacingExamResults = true;
         this.saveProgress();
     }
 
@@ -215,18 +235,26 @@ export class ProgressManager {
     public spendPoints(amount: number): boolean {
         if (this.progress.coins >= amount) {
             this.progress.coins -= amount;
-            this.progress.lastSavedAt = new Date().toISOString();
+            this.progress.lastSavedAt = this.now().toISOString();
             this.saveProgress();
             return true;
         }
         return false;
     }
 
+    /** Pay an earned coin reward, at the current coin multiplier (Double XP or a seasonal event). */
     public addCoins(amount: number): void {
-        // Apply double XP to coin rewards if active
-        const finalAmount = this.isDoubleXpActive() ? amount * 2 : amount;
-        this.progress.coins += finalAmount;
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.grantCoins(amount * this.getCoinMultiplier());
+    }
+
+    /**
+     * Hand over exactly `amount` coins: a gift, not something earned, so no multiplier applies. The
+     * reflog's coffee egg and the debug panel pay through here, because both print the amount they
+     * give, and a December brew paying 100 under a "+50 coins" line would be a broken promise.
+     */
+    public grantCoins(amount: number): void {
+        this.progress.coins += amount;
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -237,8 +265,8 @@ export class ProgressManager {
     public purchaseItem(itemId: string): boolean {
         if (!this.progress.purchasedItems.includes(itemId)) {
             this.progress.purchasedItems.push(itemId);
-            this.enqueue({ kind: "purchase", itemId, at: new Date().toISOString() });
-            this.progress.lastSavedAt = new Date().toISOString();
+            this.enqueue({ kind: "purchase", itemId, at: this.now().toISOString() });
+            this.progress.lastSavedAt = this.now().toISOString();
             this.saveProgress();
             return true;
         }
@@ -266,9 +294,9 @@ export class ProgressManager {
         if (!this.progress.completedMinigames.includes(gameId)) {
             this.progress.completedMinigames.push(gameId);
 
-            // Minigames only give coins (with double XP if active)
+            // Minigames only give coins, at the current coin multiplier
             this.addCoins(coinReward);
-            this.enqueue({ kind: "minigame", gameId, at: new Date().toISOString() });
+            this.enqueue({ kind: "minigame", gameId, at: this.now().toISOString() });
         }
 
         // Update high score if better
@@ -277,7 +305,7 @@ export class ProgressManager {
             this.progress.minigameScores[gameId] = gameplayScore;
         }
 
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -301,10 +329,17 @@ export class ProgressManager {
      */
     public static readonly CHANGE_EVENT = "gitmastery:progress";
 
+    /** Set for the one save that is meant to throw exam results away (a reset). */
+    private replacingExamResults = false;
+
     // Save progress to localStorage
     private saveProgress(): void {
         if (typeof window !== "undefined") {
             try {
+                // Exam results exist nowhere but here, so a tab that loaded before an exam was passed
+                // in another one must not write them away with its older copy.
+                if (this.replacingExamResults) this.replacingExamResults = false;
+                else this.syncExamResults();
                 localStorage.setItem(this.STORAGE_KEY, JSON.stringify(this.progress));
                 window.dispatchEvent(new Event(ProgressManager.CHANGE_EVENT));
             } catch (error) {
@@ -354,14 +389,34 @@ export class ProgressManager {
         if (!this.progress.doubleXpUntil) return false;
 
         const expiryDate = new Date(this.progress.doubleXpUntil);
-        const now = new Date();
+        const now = this.now();
 
         return now < expiryDate;
     }
 
+    /** The seasonal event running right now, if any, by this manager's clock. */
+    public getActiveSeasonalEvent(): LiveEvent | null {
+        return activeEventAt(this.now().getTime());
+    }
+
+    /**
+     * What an earned coin is worth right now: 2 under Double XP or during a seasonal event, never
+     * more. The two do not stack — see `coinMultiplier` — and the account Worker prices a synced
+     * fact with the same rule, so an ordinary sync leaves a signed-in balance where it was (the
+     * exceptions are spelled out next to `coinMultiplierAt` in `worker/src/ledger.ts`).
+     */
+    public getCoinMultiplier(): 1 | 2 {
+        return coinMultiplier(this.isDoubleXpActive(), this.getActiveSeasonalEvent() !== null);
+    }
+
+    /** Score only ever follows Double XP. An event leaves it alone: XP is what the leaderboard ranks. */
+    private scoreMultiplier(): 1 | 2 {
+        return this.isDoubleXpActive() ? 2 : 1;
+    }
+
     // Activate double XP for 7 days
     public activateDoubleXp(): void {
-        const expiryDate = new Date();
+        const expiryDate = this.now();
         expiryDate.setDate(expiryDate.getDate() + 7); // 7 days from now
 
         this.progress.doubleXpUntil = expiryDate.toISOString();
@@ -373,7 +428,7 @@ export class ProgressManager {
         if (!this.isDoubleXpActive()) return 0;
 
         const expiryDate = new Date(this.progress.doubleXpUntil!);
-        const now = new Date();
+        const now = this.now();
         const diffMs = expiryDate.getTime() - now.getTime();
 
         return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60))); // Convert to hours
@@ -384,6 +439,16 @@ export class ProgressManager {
         return this.progress.gitGudActivated || false;
     }
 
+    /**
+     * What the `git gud` egg pays if it is found right now. Score and coins can differ: a seasonal
+     * event doubles the coins only. The command prints this, so the box never promises one number
+     * and pays another.
+     */
+    public eggReward(): { score: number; coins: number } {
+        const bonus = 50;
+        return { score: bonus * this.scoreMultiplier(), coins: bonus * this.getCoinMultiplier() };
+    }
+
     public activateGitGud(): boolean {
         if (this.progress.gitGudActivated) {
             return false; // Already activated
@@ -392,12 +457,12 @@ export class ProgressManager {
         this.progress.gitGudActivated = true;
 
         // Secret bonus: score + coins!
-        const bonus = this.isDoubleXpActive() ? 100 : 50;
-        this.progress.score += bonus;
-        this.progress.coins += bonus;
+        const reward = this.eggReward();
+        this.progress.score += reward.score;
+        this.progress.coins += reward.coins;
 
-        this.enqueue({ kind: "egg", at: new Date().toISOString() });
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.enqueue({ kind: "egg", at: this.now().toISOString() });
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
         return true; // First time activation
     }
@@ -411,9 +476,9 @@ export class ProgressManager {
     /**
      * A safety valve, not a real limit.
      *
-     * Only 69 distinct events exist in the whole game and the queue is deduplicated by key, so
-     * this ceiling is unreachable in normal play. It is here so that a bug elsewhere cannot grow
-     * localStorage without bound.
+     * The game has one distinct event per level, minigame, shop item and egg (well under a
+     * hundred) and the queue is deduplicated by key, so this ceiling is unreachable in normal play.
+     * It is here so that a bug elsewhere cannot grow localStorage without bound.
      */
     private readonly MAX_OUTBOX = 300;
 
@@ -497,7 +562,7 @@ export class ProgressManager {
      * both "Intro" and "intro" and the server would treat those as different stages.
      */
     public snapshotForMerge(): OutboxEvent[] {
-        const at = this.progress.lastSavedAt || new Date().toISOString();
+        const at = this.progress.lastSavedAt || this.now().toISOString();
         const events: OutboxEvent[] = [];
 
         for (const [stage, levels] of Object.entries(foldCompletedLevels(this.progress.completedLevels))) {
@@ -558,7 +623,7 @@ export class ProgressManager {
             if (value > (merged[key] ?? 1)) merged[key] = value;
         }
         this.progress.levelStars = merged;
-        this.progress.lastSavedAt = new Date().toISOString();
+        this.progress.lastSavedAt = this.now().toISOString();
         this.saveProgress();
     }
 
@@ -570,7 +635,7 @@ export class ProgressManager {
      * localStorage key away.
      */
     public backupLocal(): string {
-        const key = `${this.STORAGE_KEY}.backup.${new Date().toISOString()}`;
+        const key = `${this.STORAGE_KEY}.backup.${this.now().toISOString()}`;
         if (typeof window !== "undefined") {
             try {
                 localStorage.setItem(key, JSON.stringify(this.progress));
@@ -579,6 +644,90 @@ export class ProgressManager {
             }
         }
         return key;
+    }
+
+    // =============================================================================================
+    // Final exam
+    // =============================================================================================
+
+    /**
+     * Record a finished exam attempt and return the course's updated record.
+     *
+     * A pass is permanent and keeps the date it first happened; the best score and the fastest pass
+     * only ever improve. Exam results stay on this device for now: they are not part of the account
+     * sync (the server could not verify them any more than it can verify a level's stars), and the
+     * certificate gate also requires every level of the course, so a stale record grants nothing on
+     * its own.
+     */
+    public recordExamResult(result: {
+        course: DifficultyLevel;
+        solved: number;
+        total: number;
+        passed: boolean;
+        durationMs: number;
+        finishedAt: number;
+        taskIds: string[];
+    }): ExamRecord {
+        this.syncExamResults();
+        const results = (this.progress.examResults ??= {});
+        const previous = results[result.course];
+        const passedAt = previous?.passedAt ?? (result.passed ? new Date(result.finishedAt).toISOString() : null);
+        const bestPass =
+            result.passed && (previous?.bestPassDurationMs == null || result.durationMs < previous.bestPassDurationMs)
+                ? result.durationMs
+                : (previous?.bestPassDurationMs ?? null);
+
+        const record: ExamRecord = {
+            passed: Boolean(previous?.passed) || result.passed,
+            passedAt,
+            bestSolved: Math.max(previous?.bestSolved ?? 0, result.solved),
+            total: result.total,
+            bestPassDurationMs: bestPass,
+            attempts: (previous?.attempts ?? 0) + 1,
+            lastTaskIds: [...result.taskIds],
+            lastSolved: result.solved,
+            lastPassed: result.passed,
+        };
+        results[result.course] = record;
+        this.saveProgress();
+        return { ...record, lastTaskIds: [...record.lastTaskIds] };
+    }
+
+    /**
+     * Take in exam results another tab saved since this one loaded. They only ever improve, so
+     * combining the two copies loses nothing either tab recorded.
+     */
+    public syncExamResults(): void {
+        if (typeof window === "undefined") return;
+        try {
+            const raw = localStorage.getItem(this.STORAGE_KEY);
+            const stored = raw ? (JSON.parse(raw) as Partial<UserProgress>).examResults : undefined;
+            if (!stored || typeof stored !== "object") return;
+            const mine = (this.progress.examResults ??= {});
+            for (const [course, record] of Object.entries(stored) as [DifficultyLevel, unknown][]) {
+                if (!isExamRecord(record)) continue;
+                mine[course] = mergeExamRecords(mine[course], record);
+            }
+        } catch {
+            // Unreadable storage: keep what this tab has.
+        }
+    }
+
+    /** Forget every exam result, here and in storage (a reset of the progress the exams vouch for). */
+    public clearExamResults(): void {
+        this.progress.examResults = {};
+        this.replacingExamResults = true;
+        this.saveProgress();
+    }
+
+    /** The course's exam record, or null if it was never taken. A copy: changing it changes nothing. */
+    public getExamRecord(course: DifficultyLevel): ExamRecord | null {
+        const record = this.progress.examResults?.[course];
+        return record ? { ...record, lastTaskIds: [...record.lastTaskIds] } : null;
+    }
+
+    public hasPassedExam(course: DifficultyLevel): boolean {
+        return this.progress.examResults?.[course]?.passed === true;
     }
 
     /** True when nothing has been played yet, so signing in can adopt the cloud save silently. */
@@ -592,4 +741,40 @@ export class ProgressManager {
             !this.progress.gitGudActivated
         );
     }
+}
+
+function isExamRecord(value: unknown): value is ExamRecord {
+    if (!value || typeof value !== "object") return false;
+    const record = value as Partial<ExamRecord>;
+    return (
+        typeof record.passed === "boolean" &&
+        typeof record.bestSolved === "number" &&
+        typeof record.total === "number" &&
+        typeof record.attempts === "number" &&
+        Array.isArray(record.lastTaskIds)
+    );
+}
+
+/**
+ * Two copies of a course's exam record combined: a pass, its first date, the best score and the
+ * fastest pass only ever improve; the last attempt is taken from the copy that has seen more of them.
+ */
+export function mergeExamRecords(mine: ExamRecord | undefined, theirs: ExamRecord): ExamRecord {
+    if (!mine) return { ...theirs, lastTaskIds: [...theirs.lastTaskIds] };
+    const latest = theirs.attempts > mine.attempts ? theirs : mine;
+    const passedAt = [mine.passedAt, theirs.passedAt].filter((date): date is string => Boolean(date)).sort()[0];
+    const passTimes = [mine.bestPassDurationMs, theirs.bestPassDurationMs].filter(
+        (ms): ms is number => typeof ms === "number",
+    );
+    return {
+        passed: mine.passed || theirs.passed,
+        passedAt: passedAt ?? null,
+        bestSolved: Math.max(mine.bestSolved, theirs.bestSolved),
+        total: latest.total,
+        bestPassDurationMs: passTimes.length > 0 ? Math.min(...passTimes) : null,
+        attempts: Math.max(mine.attempts, theirs.attempts),
+        lastTaskIds: [...latest.lastTaskIds],
+        lastSolved: latest.lastSolved,
+        lastPassed: latest.lastPassed,
+    };
 }

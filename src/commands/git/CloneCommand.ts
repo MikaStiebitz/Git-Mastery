@@ -85,6 +85,17 @@ export class CloneCommand implements Command {
               ? `/${targetDir}`
               : `${currentDirectory}/${targetDir}`;
 
+        // `-o <name>`: what the remote is called here. Checked before anything is created, as Git does.
+        const remoteName =
+            typeof args.flags.o === "string"
+                ? args.flags.o
+                : typeof args.flags.origin === "string"
+                  ? args.flags.origin
+                  : "origin";
+        if (!/^[^\s/~^:?*[\\]+$/.test(remoteName) || remoteName.startsWith("-") || remoteName.includes("..")) {
+            return [`fatal: '${remoteName}' is not a valid remote name`];
+        }
+
         const contents = fileSystem.getDirectoryContents(fullPath);
         if (fileSystem.getFileContents(fullPath) !== null || (contents !== null && Object.keys(contents).length > 0)) {
             return [`fatal: destination path '${targetDir}' already exists and is not an empty directory.`];
@@ -138,12 +149,6 @@ export class CloneCommand implements Command {
             repo.commit(message);
         }
         repo.setSetupMode(false);
-        const remoteName =
-            typeof args.flags.o === "string"
-                ? args.flags.o
-                : typeof args.flags.origin === "string"
-                  ? args.flags.origin
-                  : "origin";
         repo.finishClone(remoteName, repoUrl);
 
         if (quiet) return [];

@@ -7,6 +7,19 @@ import homeEn from "~/translations/en/home";
 import playgroundEn from "~/translations/en/playground";
 import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
+import graphEn from "~/translations/en/graph";
+import graphExplainEn from "~/translations/en/graphExplain";
+import graphActionsEn from "~/translations/en/graphActions";
+import classroomEn from "~/translations/en/classroom";
+import classroomTeacherEn from "~/translations/en/classroomTeacher";
+import simulationEn from "~/translations/en/simulation";
+import simulationUiEn from "~/translations/en/simulation/ui";
+import examEn from "~/translations/en/exam";
+import rescueEn from "~/translations/en/rescue";
+import pwaEn from "~/translations/en/pwa";
+import graphTextEn from "~/translations/en/graphText";
+import reflogRescueEn from "~/translations/en/reflogRescue";
+import seasonalEn from "~/translations/en/seasonal";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -15,6 +28,19 @@ import homeDe from "~/translations/de/home";
 import playgroundDe from "~/translations/de/playground";
 import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
+import graphDe from "~/translations/de/graph";
+import graphExplainDe from "~/translations/de/graphExplain";
+import graphActionsDe from "~/translations/de/graphActions";
+import classroomDe from "~/translations/de/classroom";
+import classroomTeacherDe from "~/translations/de/classroomTeacher";
+import simulationDe from "~/translations/de/simulation";
+import simulationUiDe from "~/translations/de/simulation/ui";
+import examDe from "~/translations/de/exam";
+import rescueDe from "~/translations/de/rescue";
+import pwaDe from "~/translations/de/pwa";
+import graphTextDe from "~/translations/de/graphText";
+import reflogRescueDe from "~/translations/de/reflogRescue";
+import seasonalDe from "~/translations/de/seasonal";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -23,6 +49,19 @@ import homeEs from "~/translations/es/home";
 import playgroundEs from "~/translations/es/playground";
 import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
+import graphEs from "~/translations/es/graph";
+import graphExplainEs from "~/translations/es/graphExplain";
+import graphActionsEs from "~/translations/es/graphActions";
+import classroomEs from "~/translations/es/classroom";
+import classroomTeacherEs from "~/translations/es/classroomTeacher";
+import simulationEs from "~/translations/es/simulation";
+import simulationUiEs from "~/translations/es/simulation/ui";
+import examEs from "~/translations/es/exam";
+import rescueEs from "~/translations/es/rescue";
+import pwaEs from "~/translations/es/pwa";
+import graphTextEs from "~/translations/es/graphText";
+import reflogRescueEs from "~/translations/es/reflogRescue";
+import seasonalEs from "~/translations/es/seasonal";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -31,6 +70,19 @@ import homeFa from "~/translations/fa/home";
 import playgroundFa from "~/translations/fa/playground";
 import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
+import graphFa from "~/translations/fa/graph";
+import graphExplainFa from "~/translations/fa/graphExplain";
+import graphActionsFa from "~/translations/fa/graphActions";
+import classroomFa from "~/translations/fa/classroom";
+import classroomTeacherFa from "~/translations/fa/classroomTeacher";
+import simulationFa from "~/translations/fa/simulation";
+import simulationUiFa from "~/translations/fa/simulation/ui";
+import examFa from "~/translations/fa/exam";
+import rescueFa from "~/translations/fa/rescue";
+import pwaFa from "~/translations/fa/pwa";
+import graphTextFa from "~/translations/fa/graphText";
+import reflogRescueFa from "~/translations/fa/reflogRescue";
+import seasonalFa from "~/translations/fa/seasonal";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -39,6 +91,19 @@ import homeHi from "~/translations/hi/home";
 import playgroundHi from "~/translations/hi/playground";
 import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
+import graphHi from "~/translations/hi/graph";
+import graphExplainHi from "~/translations/hi/graphExplain";
+import graphActionsHi from "~/translations/hi/graphActions";
+import classroomHi from "~/translations/hi/classroom";
+import classroomTeacherHi from "~/translations/hi/classroomTeacher";
+import simulationHi from "~/translations/hi/simulation";
+import simulationUiHi from "~/translations/hi/simulation/ui";
+import examHi from "~/translations/hi/exam";
+import rescueHi from "~/translations/hi/rescue";
+import pwaHi from "~/translations/hi/pwa";
+import graphTextHi from "~/translations/hi/graphText";
+import reflogRescueHi from "~/translations/hi/reflogRescue";
+import seasonalHi from "~/translations/hi/seasonal";
 
 import commonPtBR from "~/translations/pt-BR/common";
 import levelsPtBR from "~/translations/pt-BR/levels";
@@ -55,6 +120,19 @@ import homeTr from "~/translations/tr/home";
 import playgroundTr from "~/translations/tr/playground";
 import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
+import graphTr from "~/translations/tr/graph";
+import graphExplainTr from "~/translations/tr/graphExplain";
+import graphActionsTr from "~/translations/tr/graphActions";
+import classroomTr from "~/translations/tr/classroom";
+import classroomTeacherTr from "~/translations/tr/classroomTeacher";
+import simulationTr from "~/translations/tr/simulation";
+import simulationUiTr from "~/translations/tr/simulation/ui";
+import examTr from "~/translations/tr/exam";
+import rescueTr from "~/translations/tr/rescue";
+import pwaTr from "~/translations/tr/pwa";
+import graphTextTr from "~/translations/tr/graphText";
+import reflogRescueTr from "~/translations/tr/reflogRescue";
+import seasonalTr from "~/translations/tr/seasonal";
 
 type TranslationMap = Record<string, string>;
 
@@ -105,7 +183,62 @@ const files: Record<string, Record<string, TranslationMap>> = {
         "pt-BR": installationPtBR,
         tr: installationTr,
     },
-    faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, "pt-BR": faqPtBR, tr: faqTr },
+    faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
+    graph: { en: graphEn, de: graphDe, es: graphEs, fa: graphFa, hi: graphHi, tr: graphTr },
+    graphExplain: {
+        en: graphExplainEn,
+        de: graphExplainDe,
+        es: graphExplainEs,
+        fa: graphExplainFa,
+        hi: graphExplainHi,
+        tr: graphExplainTr,
+    },
+    graphActions: {
+        en: graphActionsEn,
+        de: graphActionsDe,
+        es: graphActionsEs,
+        fa: graphActionsFa,
+        hi: graphActionsHi,
+        tr: graphActionsTr,
+    },
+    classroom: { en: classroomEn, de: classroomDe, es: classroomEs, fa: classroomFa, hi: classroomHi, tr: classroomTr },
+    classroomTeacher: {
+        en: classroomTeacherEn,
+        de: classroomTeacherDe,
+        es: classroomTeacherEs,
+        fa: classroomTeacherFa,
+        hi: classroomTeacherHi,
+        tr: classroomTeacherTr,
+    },
+    "simulation/ui": {
+        en: simulationUiEn,
+        de: simulationUiDe,
+        es: simulationUiEs,
+        fa: simulationUiFa,
+        hi: simulationUiHi,
+        tr: simulationUiTr,
+    },
+    simulation: {
+        en: simulationEn,
+        de: simulationDe,
+        es: simulationEs,
+        fa: simulationFa,
+        hi: simulationHi,
+        tr: simulationTr,
+    },
+    exam: { en: examEn, de: examDe, es: examEs, fa: examFa, hi: examHi, tr: examTr },
+    rescue: { en: rescueEn, de: rescueDe, es: rescueEs, fa: rescueFa, hi: rescueHi, tr: rescueTr },
+    pwa: { en: pwaEn, de: pwaDe, es: pwaEs, fa: pwaFa, hi: pwaHi, tr: pwaTr },
+    graphText: { en: graphTextEn, de: graphTextDe, es: graphTextEs, fa: graphTextFa, hi: graphTextHi, tr: graphTextTr },
+    reflogRescue: {
+        en: reflogRescueEn,
+        de: reflogRescueDe,
+        es: reflogRescueEs,
+        fa: reflogRescueFa,
+        hi: reflogRescueHi,
+        tr: reflogRescueTr,
+    },
+    seasonal: { en: seasonalEn, de: seasonalDe, es: seasonalEs, fa: seasonalFa, hi: seasonalHi, tr: seasonalTr },
 };
 
 // Long strings (multi-sentence prose, story narratives, FAQ answers) that are still byte-identical

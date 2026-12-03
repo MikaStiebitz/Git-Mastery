@@ -2,7 +2,9 @@ import type { CommandProcessor } from "~/models/CommandProcessor";
 import type { FileSystem } from "~/models/FileSystem";
 import type { LevelManager } from "~/models/LevelManager";
 import type { ProgressManager } from "~/models/ProgressManager";
-import type { GitRepository } from "~/models/GitRepository";
+import type { GitRepository, PatchSession } from "~/models/GitRepository";
+import type { PatchAnswer } from "~/models/git/patch";
+import type { GraphStep } from "~/lib/graph/types";
 
 // Difficulty levels
 export type DifficultyLevel = "beginner" | "advanced" | "pro";
@@ -154,6 +156,12 @@ export type LevelRequirement = {
     checkCurrentBranchNot?: string; // HEAD must have moved off this branch
     checkAllFilesStaged?: boolean; // Nothing in the working tree may be left unstaged
     checkDiffHasContent?: boolean; // The diff this command would show is non-empty
+    checkConfigSet?: string; // `git config` has a non-empty value for this key ("user.name")
+    checkFileNotContains?: { path: string; text: string }; // This working-tree file must not contain the text
+
+    // State-based check: every one of these paths is ignored by .gitignore (completes on its own,
+    // like checkFileChanged, as soon as the player has written the patterns).
+    checkPathsIgnored?: string[];
 };
 
 export type StoryContext = {
@@ -223,6 +231,26 @@ export type UserProgress = {
     gitGudActivated?: boolean; // Easter egg - has the player discovered "git gud"?
     /** Two- and three-star results by "stage/level" (lowercase stage). One star is implied by completion. */
     levelStars?: Record<string, number>;
+    /** Final exam results per course. See ProgressManager.recordExamResult. */
+    examResults?: Partial<Record<DifficultyLevel, ExamRecord>>;
+};
+
+/** What the game remembers about a course's final exam. */
+export type ExamRecord = {
+    /** Passed at least once. Never goes back to false. */
+    passed: boolean;
+    /** ISO date of the first pass, or null. */
+    passedAt: string | null;
+    /** Most tasks ever solved in one attempt, and out of how many. */
+    bestSolved: number;
+    total: number;
+    /** Fastest passing attempt, in ms, or null if never passed. */
+    bestPassDurationMs: number | null;
+    attempts: number;
+    /** The most recent attempt, so a retake can draw a different set of tasks. */
+    lastTaskIds: string[];
+    lastSolved: number;
+    lastPassed: boolean;
 };
 
 // Git commit definition with better types
@@ -255,11 +283,27 @@ export interface GameContextProps {
     isVisualMode: boolean;
     shouldShowStoryDialog: boolean;
     currentDifficulty: DifficultyLevel;
-    currentFile: { name: string; content: string };
+    /** The file in the editor. `mergetool`: opened by `git mergetool`, which stages it on save. */
+    currentFile: { name: string; content: string; mergetool?: boolean };
     isCommitDialogOpen: boolean;
+    /**
+     * The last command the player ran, with the repository before and after it. The commit graph
+     * animates and explains it ("Was ist passiert?"). A typed line (`a && b`) is one step. A
+     * command that leaves the repository as it was does not replace a change the graph has not
+     * shown yet. Null after a level (re)starts.
+     */
+    graphStep: GraphStep | null;
+    /** The id of the newest step the graph has shown the player. */
+    seenGraphStep: number;
+    /** A `git add -p` / `git reset -p` / `git restore -p` session waiting for the hunk picker. */
+    patchSession: PatchSession | null;
 
     // Functions
     handleCommand: (command: string, isPlaygroundMode?: boolean) => void;
+    /** Run a typed line: each command of `a && b` / `a; b` on its own, recorded as one graph step. */
+    handleCommandLine: (line: string, isPlaygroundMode?: boolean) => void;
+    /** The graph has shown the player the step with this id. */
+    markGraphStepSeen: (id: number) => void;
     handleNextLevel: () => { stageId?: string; levelId: number } | null;
     handleFileEdit: (path: string, content: string) => void;
     resetCurrentLevel: () => void;
@@ -278,6 +322,15 @@ export interface GameContextProps {
     setCurrentDifficulty: (difficulty: DifficultyLevel) => void;
     handleCommit: (message: string) => void;
     closeCommitDialog: () => void;
+    /** Answer the hunk picker with the keys a terminal session would have typed. */
+    finishPatchSession: (answers: PatchAnswer[]) => void;
+    /**
+     * The conflict editor `git mergetool` opened on `fileName` was saved with every conflict
+     * resolved. Ignored unless that file is the one mergetool is waiting for.
+     */
+    resolveMergetoolFile: (fileName: string, content: string) => void;
+    /** The conflict editor `git mergetool` opened on `fileName` was closed without saving. */
+    abortMergetool: (fileName: string) => void;
 
     // Debug functions
     debugGiveMoney: (amount: number) => void;

@@ -9,9 +9,11 @@ import {
     ArrowRightLeft,
     ArrowRightIcon,
     ArrowUp,
+    BrushCleaning,
     Bug,
     Check,
     Cherry,
+    CloudDownload,
     Copy,
     Download,
     Eraser,
@@ -39,6 +41,7 @@ import {
     RotateCcw,
     ScrollText,
     Search,
+    Settings2,
     SquarePen,
     Tag,
     Target,
@@ -53,6 +56,7 @@ import {
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { LevelVisualizer, type GraphPickTargets } from "~/components/LevelVisualizer";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
 import { Button } from "~/components/ui/button";
 import { CommandLog } from "~/components/visual/CommandLog";
 import { didCommandFail } from "~/models/commandOutcome";
@@ -71,6 +75,7 @@ import {
     type CardTone,
     type GitCard,
 } from "~/lib/visualCards";
+import { ShareLevelButton } from "~/components/share/ShareButtons";
 import type { FileStatus } from "~/types";
 
 const CARD_ICONS: Record<CardIcon, LucideIcon> = {
@@ -107,6 +112,9 @@ const CARD_ICONS: Record<CardIcon, LucideIcon> = {
     remote: Globe,
     push: Upload,
     pull: Download,
+    config: Settings2,
+    clean: BrushCleaning,
+    fetch: CloudDownload,
 };
 
 /**
@@ -254,6 +262,11 @@ interface VisualBoardProps {
     className?: string;
     onResetClick: () => void;
     onNextLevel: () => void;
+    /**
+     * Whether the commit graph beside the cards can run commands itself (tap menus, drag and
+     * drop, quick actions). Playing cards onto the graph works either way.
+     */
+    graphInteractive?: boolean;
 }
 
 /**
@@ -266,7 +279,7 @@ interface VisualBoardProps {
  * handler the terminal uses, and the command is printed underneath, so the player learns the
  * syntax by watching rather than by reading.
  */
-export function VisualBoard({ className = "", onResetClick, onNextLevel }: VisualBoardProps) {
+export function VisualBoard({ className = "", onResetClick, onNextLevel, graphInteractive = true }: VisualBoardProps) {
     const {
         currentStage,
         currentLevel,
@@ -587,6 +600,7 @@ export function VisualBoard({ className = "", onResetClick, onNextLevel }: Visua
                                 <span className="truncate">{t("level.nextLevel")}</span>
                             </Button>
                         )}
+                        {isLevelCompleted && <ShareLevelButton variant="ghost" iconOnly />}
                         <Button
                             variant="ghost"
                             size="icon"
@@ -845,9 +859,23 @@ export function VisualBoard({ className = "", onResetClick, onNextLevel }: Visua
                     )}
                 </div>
 
-                <div className="flex min-h-[300px] min-w-0 flex-col md:min-h-0">
-                    <LevelVisualizer className="min-h-0 flex-1" pickTargets={graphPick} hideHint />
-                </div>
+                {/* The graph and its text twin. From md the board's columns share a height, so the
+                    open text takes the graph's place there; while a card waits for a commit or a
+                    branch, the graph has to be there to pick from. */}
+                <GraphTextDescription
+                    className="md:min-h-0"
+                    graphClassName="min-h-[300px] md:min-h-48"
+                    swapFrom="md"
+                    holdGraph={graphPick !== null}
+                    graph={
+                        <LevelVisualizer
+                            className="min-h-0 flex-1"
+                            pickTargets={graphPick}
+                            hideHint
+                            interactive={graphInteractive}
+                        />
+                    }
+                />
             </div>
 
             <CommandLog
