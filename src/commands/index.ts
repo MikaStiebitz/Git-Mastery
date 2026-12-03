@@ -41,6 +41,8 @@ import { TagCommand } from "./git/TagCommand";
 import { BlameCommand } from "./git/BlameCommand";
 import { ReflogCommand } from "./git/ReflogCommand";
 import { GudCommand } from "./git/GudCommand";
+import { ConfigCommand } from "./git/ConfigCommand";
+import { CleanCommand } from "./git/CleanCommand";
 
 // File System Commands
 import { LsCommand } from "./filesystem/LsCommand";
@@ -107,6 +109,8 @@ registry.register(new BisectCommand());
 registry.register(new TagCommand());
 registry.register(new BlameCommand());
 registry.register(new ReflogCommand());
+registry.register(new ConfigCommand());
+registry.register(new CleanCommand());
 registry.register(new GudCommand()); // Easter egg! 🎮
 
 // Register File System Commands

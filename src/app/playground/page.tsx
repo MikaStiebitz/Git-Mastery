@@ -297,6 +297,15 @@ export default function Playground() {
                         "Creates a new commit that undoes the changes made by an earlier commit. Safer than reset for shared branches.",
                     ),
                 },
+                {
+                    name: "git clean",
+                    description: t("Remove untracked files"),
+                    usage: "git clean [-n | -f] [-d] [-x]",
+                    example: "git clean -n",
+                    explanation: t(
+                        "Deletes files Git does not track, such as build output and logs. Always preview with -n first: -f really deletes, -d includes untracked folders and -x ignored files too. Deleted files cannot be recovered.",
+                    ),
+                },
             ],
         },
         {

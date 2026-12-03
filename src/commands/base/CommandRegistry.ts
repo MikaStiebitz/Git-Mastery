@@ -1,5 +1,5 @@
 import type { Command, CommandContext } from "./Command";
-import { parseCommand } from "./CommandParser";
+import { parseCommand, splitCommandRespectingQuotes } from "./CommandParser";
 import { unknownGitSubcommand, unknownShellCommand } from "./GitErrors";
 import { GIT_OVERVIEW } from "../git/HelpCommand";
 
@@ -58,6 +58,31 @@ export class CommandRegistry {
 
         // Führe den Befehl aus
         return cmd.execute(args, context);
+    }
+
+    /**
+     * Replace a Git alias with what it stands for: with `alias.st = status` configured,
+     * `git st -s` runs as `git status -s`. As in Git, a built-in command always wins over an alias
+     * of the same name, aliases may refer to other aliases, and shell aliases (`!cmd`) are not run.
+     */
+    expandAlias(commandStr: string, lookup: (key: string) => string | undefined): string {
+        let current = commandStr;
+        const seen = new Set<string>();
+        for (let depth = 0; depth < 10; depth++) {
+            const tokens = splitCommandRespectingQuotes(current.trim());
+            if (tokens[0]?.toLowerCase() !== "git" || tokens.length < 2) return current;
+            const name = tokens[1]!;
+            if (name.startsWith("-") || this.resolve(`git ${name.toLowerCase()}`)) return current;
+            const expansion = lookup(`alias.${name}`);
+            if (expansion === undefined || expansion.trim() === "" || expansion.startsWith("!")) return current;
+            if (seen.has(name)) return current;
+            seen.add(name);
+            const rest = tokens
+                .slice(2)
+                .map(token => (/[\s"'$`\\]/.test(token) ? `"${token.replace(/[\\"$`]/g, c => `\\${c}`)}"` : token));
+            current = ["git", expansion.trim(), ...rest].join(" ");
+        }
+        return current;
     }
 
     /** A registered command by its full name ("git status"), if any. */

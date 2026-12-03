@@ -310,7 +310,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // "Git status" and "Clear" mean what "git status" and "clear" mean. Normalise once here, so
         // clear/next/nano, the level checks and the mascot all see the same command; the terminal
         // still echoes what the player typed.
-        const command = normalizeCommandLine(typedCommand);
+        // A Git alias (`git config --global alias.st status`) counts as the command it stands for.
+        const command = commandProcessor.expandAlias(normalizeCommandLine(typedCommand));
 
         // Special case for clearing the terminal
         if (command.trim() === "clear") {

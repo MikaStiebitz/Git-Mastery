@@ -112,38 +112,40 @@ const masteryLevel1 = createLevel({
     }),
 });
 
+// Level 2: Git hooks — read the pre-commit hook and fix what it would reject.
+// The simulator does not execute hooks, so the level never pretends it does: the player reads the
+// hook, reviews the change it would block, and makes the commit the hook would let through.
 const masteryLevel2 = createLevel({
     id: 2,
     name: "mastery.level2.name",
     description: "mastery.level2.description",
-    objectives: [
-        "mastery.level2.objective1",
-        "mastery.level2.objective2",
-        "mastery.level2.objective3",
-        "mastery.level2.objective4",
-    ],
+    objectives: ["mastery.level2.objective1", "mastery.level2.objective2", "mastery.level2.objective3"],
     hints: ["mastery.level2.hint1", "mastery.level2.hint2", "mastery.level2.hint3", "mastery.level2.hint4"],
     requirementLogic: "all",
     requirements: [
         createRequirement({
-            command: "git status",
+            command: "git diff",
+            checkDiffHasContent: true,
             description: "mastery.level2.requirement1.description",
             successMessage: "mastery.level2.requirement1.success",
-            id: "git-status-hooks",
+            id: "review-change-for-hook",
         }),
         createRequirement({
             command: "git add",
             requiresArgs: ["any"],
+            // The hook blocks hardcoded keys; staging only counts once the key is gone.
+            checkFileNotContains: { path: "/src/main.js", text: "sk-test-" },
             description: "mastery.level2.requirement2.description",
             successMessage: "mastery.level2.requirement2.success",
-            id: "git-add-2",
+            id: "stage-without-secret",
         }),
         createRequirement({
             command: "git commit",
             requiresArgs: ["-m"],
+            checkFileNotContains: { path: "/src/main.js", text: "sk-test-" },
             description: "mastery.level2.requirement3.description",
             successMessage: "mastery.level2.requirement3.success",
-            id: "git-commit-2",
+            id: "commit-passing-hook",
         }),
     ],
     story: createStory({
@@ -157,40 +159,24 @@ const masteryLevel2 = createLevel({
             createFileStructure(
                 "/.git/hooks/pre-commit",
                 `#!/bin/sh
-# Pre-commit hook for quality assurance
+# pre-commit hook: Git runs this before every commit.
+# If it exits with a non-zero code, the commit is cancelled.
 
-echo "🔍 Running pre-commit quality checks..."
+echo "Running pre-commit checks..."
 
-# Check for code style
-echo "Checking code style..."
-npm run lint
-if [ $? -ne 0 ]; then
-    echo "❌ Linting failed. Please fix code style issues."
+npm run lint || exit 1
+npm test || exit 1
+
+# Block hardcoded API keys in the changes about to be committed
+if git diff --cached | grep -E "sk-(test|live)-"; then
+    echo "API key found in staged changes. Read it from an environment variable instead."
     exit 1
 fi
 
-# Run tests
-echo "Running tests..."
-npm test
-if [ $? -ne 0 ]; then
-    echo "❌ Tests failed. Please fix failing tests."
-    exit 1
-fi
-
-# Check for secrets
-echo "Checking for secrets..."
-if grep -r "password\|secret\|api_key" src/; then
-    echo "❌ Potential secrets detected. Please remove them."
-    exit 1
-fi
-
-echo "✅ All quality checks passed!"
+echo "All checks passed!"
 exit 0`,
             ),
-            createFileStructure(
-                "/src/main.js",
-                "// Main application\n// TODO: Remove this secret before commit\nconst apiKey = 'sk-test-123';\n\nconsole.log('App starting...');",
-            ),
+            createFileStructure("/src/main.js", "// Main application\nconsole.log('App starting...');"),
             createFileStructure(
                 "/package.json",
                 '{\n  "name": "quality-app",\n  "scripts": {\n    "test": "echo \\"Running tests...\\" && exit 0",\n    "lint": "echo \\"Checking code style...\\" && exit 0"\n  }\n}',
@@ -202,9 +188,18 @@ exit 0`,
             branches: ["main"],
             commits: [
                 {
-                    // Hooks live inside .git, which Git never tracks: only package.json is committed.
+                    // Hooks live inside .git, which Git never tracks: only the code is committed.
                     message: "Set up quality automation infrastructure",
-                    files: ["/package.json"],
+                    files: ["/package.json", "/src/main.js"],
+                },
+            ],
+            // Your unfinished change: the price feature works, but the key is pasted straight in.
+            fileChanges: [
+                {
+                    path: "/src/main.js",
+                    status: "modified",
+                    content:
+                        "// Main application\nconst apiKey = 'sk-test-51Hx9f2';\n\nconsole.log('App starting...');\nfetchPrices(apiKey);",
                 },
             ],
         }),

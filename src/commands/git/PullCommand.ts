@@ -130,7 +130,10 @@ export class PullCommand implements Command {
 
         const theirs = repo.getRemoteBranches(remote)[remoteBranch]!;
         const url = repo.getRemotes()[remote]!.replace(/\.git$/, "");
-        const useRebase = (flags.rebase !== undefined || flags.r !== undefined) && flags["no-rebase"] === undefined;
+        // `--rebase`, or `pull.rebase = true` in the config (what many teams set once with git config).
+        const rebaseByConfig = repo.getConfig("pull.rebase")?.toLowerCase() === "true";
+        const useRebase =
+            (flags.rebase !== undefined || flags.r !== undefined || rebaseByConfig) && flags["no-rebase"] === undefined;
 
         if (useRebase) {
             return [...lines, ...this.pullRebase(context, theirs, `${remote}/${remoteBranch}`)];

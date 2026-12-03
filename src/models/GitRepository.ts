@@ -156,6 +156,15 @@ function revertSubject(subject: string): string {
     return `Revert "${subject}"`;
 }
 const DEFAULT_BRANCH = "main";
+/** Who commits are by until the player sets `user.name` / `user.email` with `git config`. */
+const DEFAULT_USER = { name: "You", email: "you@example.com" };
+/** The `[core]` section `git init` writes into `.git/config`. */
+const CORE_CONFIG: [string, string][] = [
+    ["core.repositoryformatversion", "0"],
+    ["core.filemode", "true"],
+    ["core.bare", "false"],
+    ["core.logallrefupdates", "true"],
+];
 const DEFAULT_REMOTE_URL = "https://github.com/user/repo.git";
 
 /** Authors used for commits a level sets up, so `git log` shows a team rather than one person. */
@@ -190,7 +199,13 @@ export class GitRepository {
     private stash: StashEntry[] = [];
     private seq = 0;
     private setupAuthorCursor = 0;
-    private user = { name: "You", email: "you@example.com" };
+    /**
+     * `git config` values. Global settings stand in for `~/.gitconfig`: they belong to the player,
+     * not to a repository, so they survive `reset()` and carry over from level to level. Local
+     * settings live in this repository's `.git/config` and go when the repository does.
+     */
+    private globalConfig: Record<string, string> = {};
+    private localConfig: Record<string, string> = {};
     /** When set, new commits are attributed to a rotating cast (level setup), not to the player. */
     private setupMode = false;
     /** A file the UI should open in the editor, and the command to run once it is saved. */
@@ -272,6 +287,7 @@ export class GitRepository {
         this.editorRequest = null;
         this.patchSession = null;
         this.mergetoolQueue = null;
+        this.localConfig = {};
     }
 
     /** Clear history but stay initialized in place. */
@@ -287,13 +303,100 @@ export class GitRepository {
         this.setupMode = on;
     }
 
+    /** Who new commits are by: `user.name` / `user.email` from the config, local before global. */
     public getUser(): { name: string; email: string } {
-        return { ...this.user };
+        return {
+            name: this.getConfig("user.name") ?? DEFAULT_USER.name,
+            email: this.getConfig("user.email") ?? DEFAULT_USER.email,
+        };
     }
 
     public setUser(name?: string, email?: string): void {
-        if (name) this.user.name = name;
-        if (email) this.user.email = email;
+        if (name) this.setConfig("global", "user.name", name);
+        if (email) this.setConfig("global", "user.email", email);
+    }
+
+    // ------------------------------------------------------------------------------------------ config
+
+    /**
+     * Git compares section and variable names case-insensitively but keeps a subsection's case:
+     * `User.Name` is `user.name`, while `remote.Origin.url` keeps "Origin". Returns null for a key
+     * without a section ("name"), which Git rejects.
+     */
+    public static normalizeConfigKey(key: string): string | null {
+        const first = key.indexOf(".");
+        const last = key.lastIndexOf(".");
+        if (first <= 0 || last === key.length - 1) return null;
+        const section = key.substring(0, first).toLowerCase();
+        const variable = key.substring(last + 1).toLowerCase();
+        const subsection = first === last ? null : key.substring(first + 1, last);
+        return subsection === null ? `${section}.${variable}` : `${section}.${subsection}.${variable}`;
+    }
+
+    /** A config value, from one scope or (without a scope) the way Git resolves it: local wins. */
+    public getConfig(key: string, scope?: "global" | "local"): string | undefined {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        if (normalized === null) return undefined;
+        if (scope === "global") return this.globalConfig[normalized];
+        if (scope === "local") return this.localConfig[normalized];
+        return this.localConfig[normalized] ?? this.globalConfig[normalized];
+    }
+
+    /** Set a config value. Returns false for a key Git would reject. */
+    public setConfig(scope: "global" | "local", key: string, value: string): boolean {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        if (normalized === null) return false;
+        if (scope === "global") this.globalConfig[normalized] = value;
+        else {
+            this.localConfig[normalized] = value;
+            this.writeConfigFile();
+        }
+        return true;
+    }
+
+    /** Remove a config value. Returns false if it was not set. */
+    public unsetConfig(scope: "global" | "local", key: string): boolean {
+        const normalized = GitRepository.normalizeConfigKey(key);
+        const store = scope === "global" ? this.globalConfig : this.localConfig;
+        if (normalized === null || !(normalized in store)) return false;
+        delete store[normalized];
+        if (scope === "local") this.writeConfigFile();
+        return true;
+    }
+
+    /**
+     * Every config entry in the order `git config --list` prints them: global first, then the
+     * repository's own file, which starts with the `[core]` section `git init` writes.
+     */
+    public listConfig(scope?: "global" | "local"): [string, string][] {
+        const global = Object.entries(this.globalConfig);
+        const local: [string, string][] = this.initialized ? [...CORE_CONFIG, ...Object.entries(this.localConfig)] : [];
+        if (scope === "global") return global;
+        if (scope === "local") return local;
+        return [...global, ...local];
+    }
+
+    /** Mirror the local config into `.git/config`, in Git's file format. */
+    private writeConfigFile(): void {
+        if (!this.initialized) return;
+        const root = this.repositoryRoot ?? "/";
+        const gitDir = root === "/" ? "/.git" : `${root}/.git`;
+        if (this.fileSystem.getDirectoryContents(gitDir) === null) return;
+
+        const sections = new Map<string, string[]>();
+        for (const [key, value] of [...CORE_CONFIG, ...Object.entries(this.localConfig)]) {
+            const first = key.indexOf(".");
+            const last = key.lastIndexOf(".");
+            const header =
+                first === last
+                    ? `[${key.substring(0, first)}]`
+                    : `[${key.substring(0, first)} "${key.substring(first + 1, last)}"]`;
+            const lines = sections.get(header) ?? [];
+            lines.push(`\t${key.substring(last + 1)} = ${value}`);
+            sections.set(header, lines);
+        }
+        const text = [...sections.entries()].map(([header, lines]) => [header, ...lines].join("\n")).join("\n");
+        this.fileSystem.writeFile(`${gitDir}/config`, `${text}\n`);
     }
 
     // =================================================================================================
@@ -364,6 +467,11 @@ export class GitRepository {
         };
         walk(root, "");
         return tree;
+    }
+
+    /** A working-tree file's content (path as levels write it, "/src/a.js"), or null if missing. */
+    public readFile(path: string): string | null {
+        return this.readWorkingFile(this.normalizeInputPath(path)) ?? null;
     }
 
     private readWorkingFile(path: string): string | undefined {
@@ -529,10 +637,7 @@ export class GitRepository {
         if (fresh || this.fileSystem.getFileContents(`${gitDir}/HEAD`) === null) {
             this.fileSystem.writeFile(`${gitDir}/HEAD`, `ref: refs/heads/${this.getCurrentBranch()}\n`);
         }
-        this.fileSystem.writeFile(
-            `${gitDir}/config`,
-            "[core]\n\trepositoryformatversion = 0\n\tfilemode = true\n\tbare = false\n\tlogallrefupdates = true\n",
-        );
+        this.writeConfigFile();
         this.fileSystem.writeFile(
             `${gitDir}/description`,
             "Unnamed repository; edit this file 'description' to name the repository.\n",
@@ -890,6 +995,16 @@ export class GitRepository {
         return this.getStatus();
     }
 
+    /** Every path in the index (staging area), repository-relative. */
+    public getIndexPaths(): string[] {
+        return Object.keys(this.index).sort();
+    }
+
+    /** Delete a working-tree file and any directories that leaves empty (`git clean`). */
+    public removeWorkingFile(path: string): void {
+        this.deleteWorkingFile(path);
+    }
+
     public isFileTracked(path: string): boolean {
         return this.normalizeInputPath(path) in this.index;
     }
@@ -1026,7 +1141,7 @@ export class GitRepository {
     // =================================================================================================
 
     private nextAuthor(): { name: string; email: string } {
-        if (!this.setupMode) return this.user;
+        if (!this.setupMode) return this.getUser();
         const author = SETUP_AUTHORS[this.setupAuthorCursor % SETUP_AUTHORS.length]!;
         this.setupAuthorCursor++;
         return author;
@@ -2113,7 +2228,7 @@ export class GitRepository {
         const author =
             mode === "cherry-pick"
                 ? { name: commit.author, email: commit.email, date: commit.timestamp }
-                : { name: this.user.name, email: this.user.email, date: new Date() };
+                : { ...this.getUser(), date: new Date() };
 
         if (result.conflicts.length > 0) {
             this.sequencer = {
@@ -2990,7 +3105,11 @@ export class GitRepository {
             target,
             annotation:
                 options.message !== undefined
-                    ? { message: options.message, tagger: `${this.user.name} <${this.user.email}>`, date: new Date() }
+                    ? {
+                          message: options.message,
+                          tagger: `${this.getUser().name} <${this.getUser().email}>`,
+                          date: new Date(),
+                      }
                     : undefined,
         });
         this.syncGitDirectory();

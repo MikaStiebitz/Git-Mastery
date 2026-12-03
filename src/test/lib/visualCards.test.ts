@@ -68,6 +68,8 @@ describe("card deck", () => {
             path: "src/config.js",
             pattern: "two words",
             author: "Sarah",
+            value: "Ada Lovelace",
+            alias: "st",
         };
         for (const card of CARD_DECK) {
             const values = card.slots.map(slot => samples[slot.kind]);
