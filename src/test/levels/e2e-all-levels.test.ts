@@ -40,6 +40,14 @@ type StageSolutions = Record<number, LevelSolution>;
 const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
     // ========== INTRO STAGE ==========
     intro: {
+        5: {
+            commands: [
+                'git config --global user.name "Ada Lovelace"',
+                "git config --global user.email ada@example.com",
+                "git config --list",
+            ],
+            description: "Set your name and email, then check them",
+        },
         4: {
             commands: ["git status", "git diff"],
             description: "Find the modified file with status, then inspect the change with diff",
@@ -60,6 +68,13 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
 
     // ========== FILES STAGE ==========
     files: {
+        5: {
+            preActions: fs => {
+                fs.writeFile("/.gitignore", "node_modules/\n.env\n*.log\n");
+            },
+            commands: ["git status", "git add .", "git commit -m 'Add .gitignore'"],
+            description: "Ignore dependencies, secrets and logs, then commit the .gitignore",
+        },
         4: {
             commands: ["git mv src/app-config.js src/config.js", "git commit -m 'Rename app-config.js to config.js'"],
             description: "Rename a file with git mv and commit the rename",
@@ -160,6 +175,10 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
 
     // ========== REMOTE STAGE ==========
     remote: {
+        5: {
+            commands: ["git fetch", "git status", "git pull"],
+            description: "Fetch, see you are behind, then pull",
+        },
         4: {
             commands: [
                 "git push -u origin login-form",
@@ -186,6 +205,10 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
 
     // ========== RESET STAGE ==========
     reset: {
+        5: {
+            commands: ["git clean -n -d", "git clean -fd", "git status"],
+            description: "Preview, then delete untracked clutter",
+        },
         4: {
             commands: ["git log --oneline", "git revert HEAD"],
             description: "Safely undo a public commit with revert",
@@ -242,6 +265,15 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
 
     // ========== WORKFLOW STAGE ==========
     workflow: {
+        5: {
+            commands: [
+                "git config --global alias.st status",
+                "git st",
+                'git config --global alias.lg "log --oneline --graph --all"',
+                "git lg",
+            ],
+            description: "Create and use two aliases",
+        },
         4: {
             commands: ["git add .", "git commit --amend -m 'Fix login timeout'", "git push origin main"],
             description:
@@ -296,6 +328,15 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
 
     // ========== TEAMWORK STAGE ==========
     teamwork: {
+        5: {
+            commands: [
+                "git commit -m 'Make search case-insensitive'",
+                "git pull --rebase",
+                "git log --oneline",
+                "git push",
+            ],
+            description: "Commit, pull with rebase, check the history and push",
+        },
         4: {
             commands: ["git diff", "git add .", "git diff --staged", "git commit -m 'Add email validation to profile'"],
             description: "Self-review workflow with git diff before committing",
@@ -356,6 +397,16 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
 
     // ========== ADVANCED STAGE ==========
     advanced: {
+        5: {
+            preActions: (_fs, git) => {
+                const fix = Object.entries(git.getAllCommits()).find(([, c]) =>
+                    c.message.startsWith("Fix rounding in order total"),
+                );
+                (git as any)._fixHash = fix?.[0];
+            },
+            commands: ["git log --oneline feature/redesign", "git cherry-pick FIX", "git push origin main"],
+            description: "Cherry-pick one fix onto main and push it",
+        },
         4: {
             // HEAD is broken, the first commit worked; Git checks out the commit in between to test.
             commands: [
@@ -434,13 +485,16 @@ const LEVEL_SOLUTIONS: Record<string, StageSolutions> = {
             description: "Multi-branch merge with conflict resolution",
         },
         2: {
-            preActions: (fs, git, cmd) => {
-                // Remove the secret from the file
-                fs.writeFile("/src/main.js", "// Main application\nconsole.log('App starting safely...');");
-                git.updateFileStatus("src/main.js", "modified");
+            commands: ["git diff"],
+            postCommandAction: fs => {
+                // Do what the hook asks: read the key from the environment instead
+                fs.writeFile(
+                    "/src/main.js",
+                    "// Main application\nconst apiKey = process.env.PRICES_API_KEY;\n\nconsole.log('App starting...');\nfetchPrices(apiKey);",
+                );
             },
-            commands: ["git status", "git add .", "git commit -m 'Clean code for quality checks'"],
-            description: "Git hooks and quality automation",
+            commandsAfterStateCheck: ["git add .", "git commit -m 'Fetch prices with key from environment'"],
+            description: "Git hooks: fix what the pre-commit hook would reject",
         },
         3: {
             preActions: (fs, git, cmd) => {
@@ -496,12 +550,9 @@ function executeCommandAndCheckCompletion(
         throw new Error(`"${command}" failed:\n${output.join("\n")}`);
     }
 
-    // Parse the command to check completion
-    const parts = splitCommandRespectingQuotes(command.trim());
-    const baseCommand = parts[0] || "";
-    const args = parts.slice(1);
-
-    // Check if this command completes any requirement
+    // Check if this command completes any requirement. An alias counts as the command it stands
+    // for, exactly as in the game (GameContext expands it before the check).
+    const [baseCommand = "", ...args] = splitCommandRespectingQuotes(commandProcessor.expandAlias(command).trim());
     const isCompleted = levelManager.checkLevelCompletion(stageId, levelId, baseCommand, args, gitRepository);
 
     // Also check state-based requirements
@@ -605,6 +656,10 @@ describe("E2E Level Tests - Full User Simulation", () => {
                         }
                     }
                 }
+
+                // The cherry-pick level picks its commit by hash, which only exists once the level is set up
+                const fixHash = (env.gitRepository as any)._fixHash as string | undefined;
+                if (fixHash) commands = commands.map(c => c.replace(" FIX", ` ${fixHash.substring(0, 7)}`));
 
                 // Execute all commands
                 const executionResults: string[] = [];

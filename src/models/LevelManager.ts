@@ -42,6 +42,10 @@ const FLAG_SYNONYMS: Record<string, string[]> = {
     "--patch": ["-p"],
     "-q": ["--quiet"],
     "--quiet": ["-q"],
+    "-l": ["--list"],
+    "--list": ["-l"],
+    "-n": ["--dry-run"],
+    "--dry-run": ["-n"],
 };
 export class LevelManager {
     private stages: Record<string, StageType>;
@@ -547,6 +551,17 @@ export class LevelManager {
             if (!hasContent) return false;
         }
 
+        if (requirement.checkConfigSet !== undefined) {
+            const value = gitRepository.getConfig(requirement.checkConfigSet);
+            if (value === undefined || value.trim() === "") return false;
+        }
+
+        if (requirement.checkFileNotContains !== undefined) {
+            const { path, text } = requirement.checkFileNotContains;
+            const content = gitRepository.readFile(path);
+            if (content !== null && content.includes(text)) return false;
+        }
+
         return true;
     }
 
@@ -572,7 +587,8 @@ export class LevelManager {
 
         for (const [file, fileStatus] of Object.entries(status)) {
             // Skip .git files
-            if (file.startsWith("/.git") || file.includes("/.git/") || file.startsWith(".git")) {
+            // (only the .git directory itself — `.gitignore` is a file like any other)
+            if (/^\/?\.git(\/|$)/.test(file) || file.includes("/.git/")) {
                 continue;
             }
 
@@ -645,6 +661,14 @@ export class LevelManager {
                 const filePath = requirement.checkFileExists;
                 const content = fileSystem.getFileContents(filePath);
                 if (content !== null) {
+                    stateCheckPassed = true;
+                }
+            }
+
+            // Check that .gitignore keeps all of these paths out of Git's sight
+            if (requirement.checkPathsIgnored && requirement.checkPathsIgnored.length > 0) {
+                const paths = requirement.checkPathsIgnored.map(path => path.replace(/^\/+/, ""));
+                if (gitRepository.isInitialized() && paths.every(path => gitRepository.isIgnored(path))) {
                     stateCheckPassed = true;
                 }
             }
