@@ -3,8 +3,8 @@ const classroomTeacher = {
     // Allgemein
     "classroom.teacher.cancel": "Abbrechen",
     "classroom.teacher.close": "Schließen",
-    "classroom.teacher.students.one": "{count} Lernende:r",
-    "classroom.teacher.students.other": "{count} Lernende",
+    "classroom.teacher.students.one": "{count} Mitglied",
+    "classroom.teacher.students.other": "{count} Mitglieder",
     "classroom.teacher.levels.one": "{count} Level",
     "classroom.teacher.levels.other": "{count} Level",
     "classroom.teacher.joinOpen": "Beitritt offen",
@@ -117,7 +117,7 @@ const classroomTeacher = {
     "classroom.teacher.matrix.cellOpen": "noch nicht geschafft",
     "classroom.teacher.matrix.cellHead": "spielt es gerade (HEAD)",
 
-    // Ein:e Lernende:r
+    // Einzelne Lernende
     "classroom.teacher.student.joined": "Beigetreten am {date}",
     "classroom.teacher.student.done": "{done} von {total} Level geschafft",
     "classroom.teacher.student.stars": "{stars} von {max} Sternen",
@@ -218,7 +218,7 @@ const classroomTeacher = {
     "classroom.teacher.settings.graphVisible": "Commit-Graphen anzeigen",
     "classroom.teacher.settings.graphVisibleHint":
         "Aus: Deine Lernenden spielen die Level dieser Klasse nur mit dem Terminal.",
-    "classroom.teacher.settings.graphInteractive": "Lernende können per Klicken und Ziehen am Graphen arbeiten",
+    "classroom.teacher.settings.graphInteractive": "Klicken und Ziehen im Graphen erlauben",
     "classroom.teacher.settings.graphInteractiveHint":
         "Aus: Der Graph bleibt ein Bild, das jedem Befehl folgt. Die Befehle müssen deine Lernenden dann selbst eintippen.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":

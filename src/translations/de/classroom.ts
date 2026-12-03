@@ -17,8 +17,8 @@ const classroom = {
     "classroom.role.teacherHint":
         "Stell eine Klasse aus beliebigen Leveln zusammen und verfolge den Fortschritt aller.",
     "classroom.role.required": "Wähle aus, ob du lernst oder unterrichtest.",
-    "classroom.role.nameStudent": "Lernende:r",
-    "classroom.role.nameTeacher": "Lehrkraft",
+    "classroom.role.nameStudent": "Lernkonto",
+    "classroom.role.nameTeacher": "Lehrkraft-Konto",
 
     // Fehler der Klassenraum-API
     "classroom.error.not_teacher": "Nur Lehrkraft-Konten können Klassen anlegen und verwalten.",
@@ -37,7 +37,7 @@ const classroom = {
     "classroom.error.class_full": "Diese Klasse ist voll.",
     "classroom.error.invalid_code": "Ein Klassencode hat 8 Buchstaben und Ziffern, zum Beispiel ABCD-EF23.",
     "classroom.error.member_not_found": "Diese Person ist nicht mehr in der Klasse.",
-    "classroom.error.owns_classes": "Lösche zuerst deine Klassen, bevor du zu einem Lernenden-Konto wechselst.",
+    "classroom.error.owns_classes": "Lösche zuerst deine Klassen, bevor du zu einem Lernkonto wechselst.",
     "classroom.error.member_of_classes": "Verlass zuerst deine Klassen, bevor du zu einem Lehrkraft-Konto wechselst.",
     "classroom.error.rate_limited": "Zu viele Versuche. Warte eine Minute und versuch es noch einmal.",
     "classroom.error.network_error":
@@ -54,7 +54,7 @@ const classroom = {
     "classroom.hub.title": "Klassenraum",
     "classroom.disabled": "Klassenräume brauchen Konten, und Konten gibt es in dieser Version der Seite nicht.",
     "classroom.loading": "Wird geladen…",
-    "classroom.retry": "Nochmal versuchen",
+    "classroom.retry": "Noch einmal versuchen",
     "classroom.signIn": "Anmelden",
     "classroom.levelCount.one": "{count} Level",
     "classroom.levelCount.other": "{count} Level",
@@ -63,7 +63,7 @@ const classroom = {
     "classroom.hub.leadSignedOut":
         "Unterrichte Git mit dem echten Spiel: Level auswählen, Code teilen und sehen, wie weit alle gekommen sind.",
     "classroom.hub.leadTeacher": "Deine Klassen und wie weit deine Lernenden darin gekommen sind.",
-    "classroom.hub.leadStudent": "Deine Klassen und das Feld für deinen nächsten Klassencode.",
+    "classroom.hub.leadStudent": "Deine Klassen. Mit einem neuen Code trittst du weiteren bei.",
 
     // Erklärung für Abgemeldete
     "classroom.intro.title": "So funktioniert eine Klasse",
@@ -122,12 +122,12 @@ const classroom = {
     "classroom.join.signIn": "Anmelden & beitreten",
     "classroom.join.accountNote":
         "Konten sind kostenlos und brauchen keine E-Mail-Adresse. Sobald du angemeldet bist, trittst du der Klasse bei.",
-    "classroom.join.joinClass": "Klasse beitreten",
+    "classroom.join.joinClass": "Der Klasse beitreten",
     "classroom.join.asUser": "Du trittst als {name} bei.",
     "classroom.join.notYou": "Nicht du?",
     "classroom.join.teacherTitle": "Lehrkraft-Konten können keiner Klasse beitreten",
     "classroom.join.teacherBody":
-        "Du bist mit einem Lehrkraft-Konto angemeldet. Um als Lernende:r beizutreten, melde dich mit einem Lernkonto an oder stell die Rolle dieses Kontos in den Kontoeinstellungen um.",
+        "Du bist mit einem Lehrkraft-Konto angemeldet. Um einer Klasse beizutreten, melde dich mit einem Lernkonto an oder stell dieses Konto in den Kontoeinstellungen auf „Ich lerne“ um.",
     "classroom.join.accountSettings": "Kontoeinstellungen",
     "classroom.join.toClasses": "Zu deinen Klassen",
     "classroom.join.unknownTitle": "Keine Klasse mit diesem Code",
@@ -198,15 +198,15 @@ const classroom = {
     "classroom.due.overdue": "War fällig am {date}",
 
     // Rolle in den Kontoeinstellungen
-    "classroom.role.title": "Rolle",
-    "classroom.role.switchToTeacher": "Auf Lehrkraft umstellen",
-    "classroom.role.switchToStudent": "Auf Lernende:r umstellen",
+    "classroom.role.title": "Kontoart",
+    "classroom.role.switchToTeacher": "Auf Lehrkraft-Konto umstellen",
+    "classroom.role.switchToStudent": "Auf Lernkonto umstellen",
     "classroom.role.confirmTeacher":
-        "Als Lehrkraft kannst du Klassen anlegen und den Fortschritt deiner Lernenden verfolgen. Selbst beitreten kannst du dann keiner Klasse. Zurückwechseln geht jederzeit.",
+        "Mit einem Lehrkraft-Konto kannst du Klassen anlegen und den Fortschritt deiner Lernenden verfolgen. Selbst beitreten kannst du dann keiner Klasse. Zurückwechseln geht jederzeit.",
     "classroom.role.confirmStudent":
-        "Als Lernende:r kannst du mit einem Code Klassen beitreten. Zurückwechseln geht jederzeit.",
+        "Mit einem Lernkonto trittst du Klassen mit einem Code bei. Zurückwechseln geht jederzeit.",
     "classroom.role.confirmAction": "Ja, umstellen",
-    "classroom.role.switched": "Rolle geändert: {role}.",
+    "classroom.role.switched": "Kontoart geändert: {role}.",
     "classroom.role.openClasses": "Zu deinen Klassen",
 };
 
