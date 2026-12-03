@@ -5,6 +5,8 @@ import homeEn from "./en/home";
 import playgroundEn from "./en/playground";
 import installationEn from "./en/installation";
 import faqEn from "./en/faq";
+import classroomEn from "./en/classroom";
+import classroomTeacherEn from "./en/classroomTeacher";
 import simulationEn from "./en/simulation/ui";
 import examEn from "./en/exam";
 import rescueEn from "./en/rescue";
@@ -17,6 +19,8 @@ import homeDe from "./de/home";
 import playgroundDe from "./de/playground";
 import installationDe from "./de/installation";
 import faqDe from "./de/faq";
+import classroomDe from "./de/classroom";
+import classroomTeacherDe from "./de/classroomTeacher";
 import simulationDe from "./de/simulation/ui";
 import examDe from "./de/exam";
 import rescueDe from "./de/rescue";
@@ -29,6 +33,8 @@ import homeFa from "./fa/home";
 import playgroundFa from "./fa/playground";
 import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
+import classroomFa from "./fa/classroom";
+import classroomTeacherFa from "./fa/classroomTeacher";
 import simulationFa from "./fa/simulation/ui";
 import examFa from "./fa/exam";
 import rescueFa from "./fa/rescue";
@@ -41,6 +47,8 @@ import homeHi from "./hi/home";
 import playgroundHi from "./hi/playground";
 import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
+import classroomHi from "./hi/classroom";
+import classroomTeacherHi from "./hi/classroomTeacher";
 import simulationHi from "./hi/simulation/ui";
 import examHi from "./hi/exam";
 import rescueHi from "./hi/rescue";
@@ -53,6 +61,8 @@ import homeTr from "./tr/home";
 import playgroundTr from "./tr/playground";
 import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
+import classroomTr from "./tr/classroom";
+import classroomTeacherTr from "./tr/classroomTeacher";
 import simulationTr from "./tr/simulation/ui";
 import examTr from "./tr/exam";
 import rescueTr from "./tr/rescue";
@@ -65,6 +75,8 @@ import homeEs from "./es/home";
 import playgroundEs from "./es/playground";
 import installationEs from "./es/installation";
 import faqEs from "./es/faq";
+import classroomEs from "./es/classroom";
+import classroomTeacherEs from "./es/classroomTeacher";
 import simulationEs from "./es/simulation/ui";
 import examEs from "./es/exam";
 import rescueEs from "./es/rescue";
@@ -79,6 +91,8 @@ export const translations = {
         ...playgroundEn,
         ...installationEn,
         ...faqEn,
+        ...classroomEn,
+        ...classroomTeacherEn,
         ...simulationEn,
         ...examEn,
         ...rescueEn,
@@ -92,6 +106,8 @@ export const translations = {
         ...playgroundDe,
         ...installationDe,
         ...faqDe,
+        ...classroomDe,
+        ...classroomTeacherDe,
         ...simulationDe,
         ...examDe,
         ...rescueDe,
@@ -105,6 +121,8 @@ export const translations = {
         ...playgroundFa,
         ...installationFa,
         ...faqFa,
+        ...classroomFa,
+        ...classroomTeacherFa,
         ...simulationFa,
         ...examFa,
         ...rescueFa,
@@ -118,6 +136,8 @@ export const translations = {
         ...playgroundHi,
         ...installationHi,
         ...faqHi,
+        ...classroomHi,
+        ...classroomTeacherHi,
         ...simulationHi,
         ...examHi,
         ...rescueHi,
@@ -131,6 +151,8 @@ export const translations = {
         ...playgroundTr,
         ...installationTr,
         ...faqTr,
+        ...classroomTr,
+        ...classroomTeacherTr,
         ...simulationTr,
         ...examTr,
         ...rescueTr,
@@ -144,6 +166,8 @@ export const translations = {
         ...playgroundEs,
         ...installationEs,
         ...faqEs,
+        ...classroomEs,
+        ...classroomTeacherEs,
         ...simulationEs,
         ...examEs,
         ...rescueEs,
