@@ -107,6 +107,16 @@ function LevelPageContent() {
     // the build has the account Worker and the browser does not ask not to be tracked.
     const { noteReset } = useLevelTelemetry({ ready: urlParamsProcessed, hintsOpen: showHints });
 
+    // The reset dialog opens from the terminal's (or the board's) own reset button, which Radix never
+    // sees as its trigger, so on closing it would drop focus on <body> and send a keyboard player to
+    // the top of the page. Remember what had focus and hand it back.
+    const resetReturnFocus = useRef<HTMLElement | null>(null);
+    const openResetDialog = useCallback(() => {
+        const active = document.activeElement;
+        resetReturnFocus.current = active instanceof HTMLElement && active !== document.body ? active : null;
+        setShowResetModal(true);
+    }, []);
+
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {
         const root: FileTreeNode = {
@@ -782,13 +792,13 @@ function LevelPageContent() {
                     ) : isVisualMode ? (
                         <VisualBoard
                             className="order-2 lg:order-1 lg:h-[760px]"
-                            onResetClick={() => setShowResetModal(true)}
+                            onResetClick={openResetDialog}
                             onNextLevel={handleNextLevelWithStory}
                         />
                     ) : (
                         <Terminal
                             className="order-2 h-[450px] min-w-0 sm:h-[500px] lg:order-1 lg:h-[580px]"
-                            onResetClick={() => setShowResetModal(true)}
+                            onResetClick={openResetDialog}
                         />
                     )}
                 </div>
@@ -817,7 +827,14 @@ function LevelPageContent() {
 
             {/* Reset Modal */}
             <Dialog open={showResetModal} onOpenChange={setShowResetModal}>
-                <DialogContent>
+                <DialogContent
+                    onCloseAutoFocus={event => {
+                        const target = resetReturnFocus.current;
+                        resetReturnFocus.current = null;
+                        if (!target?.isConnected) return;
+                        event.preventDefault();
+                        target.focus();
+                    }}>
                     <DialogHeader>
                         <DialogTitle>{t("level.resetOptions")}</DialogTitle>
                         <DialogDescription>{t("level.resetDescription")}</DialogDescription>
