@@ -552,6 +552,7 @@ export function ExamRunner({
                 fileName={editor?.path ?? ""}
                 initialContent={editor?.content ?? ""}
                 onSave={handleEditorSave}
+                repository={session.gitRepository}
             />
 
             <CommitDialog
