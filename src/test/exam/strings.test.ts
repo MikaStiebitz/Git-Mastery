@@ -45,7 +45,8 @@ describe("exam task strings", () => {
                 .filter(key => key in strings)
                 .filter(
                     key =>
-                        codeSpans(strings[key]!).join("\u0000") !== codeSpans(en[key as keyof typeof en]).join("\u0000") ||
+                        codeSpans(strings[key]!).join("\u0000") !==
+                            codeSpans(en[key as keyof typeof en]).join("\u0000") ||
                         placeholders(strings[key]!).join() !== placeholders(en[key as keyof typeof en]).join(),
                 );
             expect(drift).toEqual([]);

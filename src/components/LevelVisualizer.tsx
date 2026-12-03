@@ -59,7 +59,7 @@ interface LevelVisualizerProps {
     hideHint?: boolean;
     /**
      * Draw this repository instead of the game's current level. `refreshKey` must change whenever
-     * the repository may have changed (the exam passes its task id plus the output length).
+     * the repository may have changed (the exam passes its task id plus a revision counter).
      */
     source?: { gitRepository: GitRepository; refreshKey: string };
 }

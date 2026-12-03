@@ -132,8 +132,12 @@ describe("ProgressManager exam records", () => {
     it("keeps the first pass, the best score and the fastest pass", () => {
         const pm = new ProgressManager();
         pm.recordExamResult(result());
-        pm.recordExamResult(result({ solved: 3, passed: true, durationMs: 800_000, finishedAt: Date.UTC(2026, 11, 4) }));
-        pm.recordExamResult(result({ solved: 4, passed: true, durationMs: 500_000, finishedAt: Date.UTC(2026, 11, 5) }));
+        pm.recordExamResult(
+            result({ solved: 3, passed: true, durationMs: 800_000, finishedAt: Date.UTC(2026, 11, 4) }),
+        );
+        pm.recordExamResult(
+            result({ solved: 4, passed: true, durationMs: 500_000, finishedAt: Date.UTC(2026, 11, 5) }),
+        );
         pm.recordExamResult(result({ solved: 1, passed: false, durationMs: 900_000, taskIds: ["x1", "x2"] }));
 
         expect(pm.getExamRecord("advanced")).toEqual({

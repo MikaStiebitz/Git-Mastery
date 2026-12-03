@@ -92,7 +92,7 @@ const exam = {
     "exam.map.open": "Open the exam",
     "exam.map.passedChip": "Passed",
 
-    // Exam tasks (generated from the task pool; keep in sync with src/levels/exams)
+    // Exam tasks, in pool order (src/levels/exams): title, brief and one line per goal
     // beginner-first-commit
     "exam.task.beginner-first-commit.title": "Your first commit",
     "exam.task.beginner-first-commit.brief":
