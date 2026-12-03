@@ -27,6 +27,7 @@ import {
     ListOrdered,
     LifeBuoy,
     School,
+    MessagesSquare,
 } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -84,6 +85,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const isLeaderboardPage = normalizedPathname === "/leaderboard";
     // The hub and everything under it: a class page or an invite is still "in the classroom".
     const isClassroomPage = normalizedPathname === "/classroom" || normalizedPathname.startsWith("/classroom/");
+    const isSimulationPage = normalizedPathname === "/simulation" || normalizedPathname.startsWith("/simulation/");
     const isExamPage = normalizedPathname.startsWith("/exam/");
 
     const handleLanguageSelect = (langCode: Language) => {
@@ -225,9 +227,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                   ? t("nav.leaderboard")
                   : isClassroomPage
                     ? t("classroom.nav")
-                    : isExamPage
-                      ? t("exam.title")
-                      : null;
+                    : isSimulationPage
+                      ? t("nav.simulation")
+                      : isExamPage
+                        ? t("exam.title")
+                        : null;
 
     // One definition per destination, so the desktop bar and the mobile drawer can never
     // drift apart.
@@ -240,6 +244,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
         { href: "/", label: t("nav.home"), icon: Home, current: isHomePage },
         { href: "/playground", label: t("nav.playground"), icon: BookCopy, current: isPlaygroundPage },
         { href: "/arcade", label: t("nav.arcade"), icon: Gamepad2, current: isArcadePage },
+        { href: "/simulation", label: t("nav.simulation"), icon: MessagesSquare, current: isSimulationPage },
     ];
 
     const referenceLinks = [
@@ -396,20 +401,23 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                     </div>
 
                     {/* Where you can go. Labelled as soon as they fit (measured: the full set needs
-                        more room than 1280px leaves, these three fit from xl), and the page you're
-                        on stays in the bar as a pressed key instead of disappearing. */}
+                        more room than 1280px leaves, three fit from xl), and the page you're on stays
+                        in the bar as a pressed key instead of disappearing. Home is the logo here, so
+                        the bar keeps its three places to play; the mobile menu still lists Home. */}
                     <ul className="hidden items-center gap-1 lg:flex">
-                        {primaryLinks.map(({ href, label, icon: Icon, current }) => (
-                            <li key={href}>
-                                <Button variant={current ? "secondary" : "ghost"} className="px-3 xl:px-4" asChild>
-                                    <Link href={href} aria-current={current ? "page" : undefined} title={label}>
-                                        <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                                        <span className="hidden xl:inline">{label}</span>
-                                        <span className="sr-only xl:hidden">{label}</span>
-                                    </Link>
-                                </Button>
-                            </li>
-                        ))}
+                        {primaryLinks
+                            .filter(link => link.href !== "/")
+                            .map(({ href, label, icon: Icon, current }) => (
+                                <li key={href}>
+                                    <Button variant={current ? "secondary" : "ghost"} className="px-3 xl:px-4" asChild>
+                                        <Link href={href} aria-current={current ? "page" : undefined} title={label}>
+                                            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                            <span className="hidden xl:inline">{label}</span>
+                                            <span className="sr-only xl:hidden">{label}</span>
+                                        </Link>
+                                    </Button>
+                                </li>
+                            ))}
                     </ul>
 
                     {/* Reference pages and settings. Deliberately quieter than the destinations

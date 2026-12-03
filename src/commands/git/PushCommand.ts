@@ -6,8 +6,32 @@ import { requireRepository } from "../helpers/gitFormat";
 type RefUpdate = {
     line: string;
     ok: boolean;
-    rejected?: "fetch first" | "non-fast-forward" | "stale info" | "already exists";
+    /** Lines the remote printed about this ref ("remote: error: …"), shown before the table. */
+    remoteLines?: string[];
+    rejected?: "fetch first" | "non-fast-forward" | "stale info" | "already exists" | "protected branch hook declined";
 };
+
+/** What GitHub's pre-receive hook prints when a protected branch declines a push. */
+function protectedBranchLines(branch: string): string[] {
+    return [
+        `remote: error: GH006: Protected branch update failed for refs/heads/${branch}.`,
+        "remote: error: Changes must be made through a pull request.",
+    ];
+}
+
+/** The table row for `git push --delete` / `git push origin :branch`. */
+function deletionUpdate(result: ReturnType<GitRepository["pushRef"]>, name: string): RefUpdate {
+    if (result.kind === "rejected") {
+        const branch = name.replace(/^refs\/heads\//, "");
+        return {
+            line: ` ! [remote rejected] ${name} (${result.reason})`,
+            ok: false,
+            rejected: result.reason,
+            remoteLines: result.reason === "protected branch hook declined" ? protectedBranchLines(branch) : undefined,
+        };
+    }
+    return { line: ` - [deleted]         ${name}`, ok: true };
+}
 
 export class PushCommand implements Command {
     name = "git push";
@@ -119,16 +143,19 @@ export class PushCommand implements Command {
         const updates: RefUpdate[] = [];
         const tracked: string[] = [];
         let objects = 0;
+        /** The local commits this push names, whether the server took them or not (for `--follow-tags`). */
+        const pushedTips: string[] = [];
+
+        const noSuchSource = (src: string): string[] => [
+            `error: src refspec ${src} does not match any`,
+            `error: failed to push some refs to '${url}'`,
+            ...refSuggestionHints(src, repo.getBornBranches()),
+        ];
 
         const pushBranch = (src: string, dst: string, forced: boolean): string[] | null => {
             const localId = repo.resolveCommit(src);
-            if (!localId) {
-                return [
-                    `error: src refspec ${src} does not match any`,
-                    `error: failed to push some refs to '${url}'`,
-                    ...refSuggestionHints(src, repo.getBornBranches()),
-                ];
-            }
+            if (!localId) return noSuchSource(src);
+            pushedTips.push(localId);
             if (dryRun) {
                 updates.push({ line: ` * [new branch]      ${src} -> ${dst}`, ok: true });
                 return null;
@@ -156,9 +183,16 @@ export class PushCommand implements Command {
                     break;
                 case "rejected":
                     updates.push({
-                        line: ` ! [rejected]        ${label} (${result.reason})`,
+                        // The server itself said no, after receiving the push: Git reports that as
+                        // "remote rejected", unlike a rejection it can already make locally.
+                        line:
+                            result.reason === "protected branch hook declined"
+                                ? ` ! [remote rejected] ${label} (${result.reason})`
+                                : ` ! [rejected]        ${label} (${result.reason})`,
                         ok: false,
                         rejected: result.reason,
+                        remoteLines:
+                            result.reason === "protected branch hook declined" ? protectedBranchLines(dst) : undefined,
                     });
                     break;
                 case "error":
@@ -171,50 +205,9 @@ export class PushCommand implements Command {
             return null;
         };
 
-        if (flags.tags !== undefined || flags["follow-tags"] !== undefined) {
-            for (const tag of repo.getTagsList()) {
-                const result = dryRun ? "new" : repo.pushTag(remote, tag, force);
-                if (result === "new") updates.push({ line: ` * [new tag]         ${tag} -> ${tag}`, ok: true });
-                if (result === "rejected")
-                    updates.push({
-                        line: ` ! [rejected]        ${tag} -> ${tag} (already exists)`,
-                        ok: false,
-                        rejected: "already exists",
-                    });
-            }
-            if (flags.tags !== undefined && refspecs.length === 0)
-                return this.report(repo, url, updates, tracked, objects, quiet);
-        }
-
-        if (deleteMode) {
-            if (refspecs.length === 0) return ["fatal: --delete doesn't make sense without any refs"];
-            for (const name of refspecs) {
-                if (repo.hasTag(name) && !(name in repo.getRemoteBranches(remote))) {
-                    if (repo.deleteRemoteTag(remote, name))
-                        updates.push({ line: ` - [deleted]         ${name}`, ok: true });
-                    else
-                        return [
-                            `error: unable to delete '${name}': remote ref does not exist`,
-                            `error: failed to push some refs to '${url}'`,
-                        ];
-                    continue;
-                }
-                const result = repo.pushRef(remote, null, name);
-                if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
-                updates.push({ line: ` - [deleted]         ${name}`, ok: true });
-            }
-            return this.report(repo, url, updates, tracked, objects, quiet);
-        }
-
-        if (flags.all !== undefined || flags.branches !== undefined) {
-            for (const name of repo.getBornBranches()) {
-                const error = pushBranch(name, name, false);
-                if (error) return error;
-            }
-            return this.report(repo, url, updates, tracked, objects, quiet);
-        }
-
-        if (refspecs.length === 0) {
+        // A bare `git push` (no refspec) sends the current branch to its upstream. Checked before
+        // anything is sent, `--follow-tags` included: real Git refuses the whole push, tags too.
+        const barePushProblem = (): string[] | null => {
             if (!branch) {
                 return [
                     "fatal: You are not currently on a branch.",
@@ -244,9 +237,106 @@ export class PushCommand implements Command {
                     `error: failed to push some refs to '${url}'`,
                 ];
             }
-            const error = pushBranch(branch, upstream?.branch ?? branch, false);
-            if (error) return error;
+            // push.default=simple: a bare push only goes to an upstream of the same name. A branch
+            // renamed from main still tracks origin/main, and Git will not guess which one you mean.
+            if (upstream && upstream.remote === remote && upstream.branch !== branch) {
+                return [
+                    "fatal: The upstream branch of your current branch does not match",
+                    "the name of your current branch.  To push to the upstream branch",
+                    "on the remote, use",
+                    "",
+                    `    git push ${remote} HEAD:${upstream.branch}`,
+                    "",
+                    "To push to the branch of the same name on the remote, use",
+                    "",
+                    `    git push ${remote} HEAD`,
+                    "",
+                ];
+            }
+            return null;
+        };
+        const barePush =
+            refspecs.length === 0 &&
+            !deleteMode &&
+            flags.tags === undefined &&
+            flags.all === undefined &&
+            flags.branches === undefined;
+        if (barePush) {
+            const problem = barePushProblem();
+            if (problem) return problem;
+        }
+
+        // Tags go out with the branches, so they are sent only once every branch ref got through
+        // without an error: when Git aborts the push (a refspec that matches nothing), no tag leaves
+        // either. `--tags` sends every tag; `--follow-tags` only the annotated ones that point into
+        // the history this push names.
+        const pushTags = (): void => {
+            if (flags.tags === undefined && flags["follow-tags"] === undefined) return;
+            const followed = flags.tags === undefined ? new Set(repo.revList(pushedTips)) : null;
+            for (const tag of repo.getTagsList()) {
+                if (followed) {
+                    const object = repo.getTagObject(tag);
+                    if (!object?.annotation || !followed.has(object.target)) continue;
+                }
+                const result = dryRun ? "new" : repo.pushTag(remote, tag, force);
+                if (result === "new") updates.push({ line: ` * [new tag]         ${tag} -> ${tag}`, ok: true });
+                if (result === "rejected")
+                    updates.push({
+                        line: ` ! [rejected]        ${tag} -> ${tag} (already exists)`,
+                        ok: false,
+                        rejected: "already exists",
+                    });
+            }
+        };
+
+        if (flags.tags !== undefined && refspecs.length === 0) {
+            pushTags();
             return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        if (deleteMode) {
+            if (refspecs.length === 0) return ["fatal: --delete doesn't make sense without any refs"];
+            for (const name of refspecs) {
+                if (repo.hasTag(name) && !(name in repo.getRemoteBranches(remote))) {
+                    if (repo.deleteRemoteTag(remote, name))
+                        updates.push({ line: ` - [deleted]         ${name}`, ok: true });
+                    else
+                        return [
+                            `error: unable to delete '${name}': remote ref does not exist`,
+                            `error: failed to push some refs to '${url}'`,
+                        ];
+                    continue;
+                }
+                const result = repo.pushRef(remote, null, name);
+                if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
+                updates.push(deletionUpdate(result, name));
+            }
+            return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        if (flags.all !== undefined || flags.branches !== undefined) {
+            for (const name of repo.getBornBranches()) {
+                const error = pushBranch(name, name, false);
+                if (error) return error;
+            }
+            pushTags();
+            return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        if (refspecs.length === 0) {
+            // Only a bare push gets here, and barePushProblem() already refused one without a branch.
+            if (!branch) return barePushProblem() ?? [];
+            const error = pushBranch(branch, branch, false);
+            if (error) return error;
+            pushTags();
+            return this.report(repo, url, updates, tracked, objects, quiet);
+        }
+
+        // Git matches every refspec before it sends anything: one that names nothing aborts the push.
+        for (const spec of refspecs) {
+            const src = spec.replace(/^\+/, "").split(":")[0] ?? "";
+            const resolved = src === "HEAD" ? (branch ?? "HEAD") : src;
+            if (src !== "" && !repo.resolveCommit(resolved)) return noSuchSource(resolved);
         }
 
         for (const spec of refspecs) {
@@ -258,7 +348,7 @@ export class PushCommand implements Command {
                 // ":branch" deletes it.
                 const result = repo.pushRef(remote, null, (dstRaw ?? "").replace(/^refs\/heads\//, ""));
                 if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
-                updates.push({ line: ` - [deleted]         ${dstRaw}`, ok: true });
+                updates.push(deletionUpdate(result, dstRaw ?? ""));
                 continue;
             }
             // A tag name pushes the tag.
@@ -274,13 +364,12 @@ export class PushCommand implements Command {
                 continue;
             }
             const resolvedSrc = src === "HEAD" ? (branch ?? "HEAD") : src;
-            const dst = (dstRaw ?? (src === "HEAD" ? (upstream?.branch ?? branch ?? "HEAD") : src)).replace(
-                /^refs\/heads\//,
-                "",
-            );
+            // `git push origin HEAD` is "this branch, under the same name there" — never the upstream's.
+            const dst = (dstRaw ?? (src === "HEAD" ? (branch ?? "HEAD") : src)).replace(/^refs\/heads\//, "");
             const error = pushBranch(resolvedSrc, dst, forced);
             if (error) return error;
         }
+        pushTags();
         return this.report(repo, url, updates, tracked, objects, quiet);
     }
 
@@ -326,6 +415,7 @@ export class PushCommand implements Command {
             );
         }
 
+        lines.push(...updates.flatMap(u => u.remoteLines ?? []));
         lines.push(`To ${url}`, ...updates.map(u => u.line));
         if (!quiet) lines.push(...tracked);
 

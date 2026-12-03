@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allStages } from "~/levels";
+import { SCENARIOS } from "~/simulation/scenarios";
 import { EXAM_COURSES } from "~/lib/exam/rules";
 import { getPageUrl } from "~/lib/site";
 import { RESCUE_SITUATIONS } from "~/lib/rescue/situations";
@@ -63,6 +64,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
             changeFrequency: "monthly" as const,
             priority: 0.6,
         },
+        {
+            url: page("/simulation"),
+            lastModified: new Date(),
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+        },
+        ...SCENARIOS.map(scenario => ({
+            url: page(`/simulation/${scenario.id}`),
+            lastModified: new Date(),
+            changeFrequency: "monthly" as const,
+            priority: 0.7,
+        })),
         // Impressum is excluded from sitemap (has noindex)
     ];
 

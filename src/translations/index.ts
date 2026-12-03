@@ -7,6 +7,7 @@ import installationEn from "./en/installation";
 import faqEn from "./en/faq";
 import classroomEn from "./en/classroom";
 import classroomTeacherEn from "./en/classroomTeacher";
+import simulationEn from "./en/simulation/ui";
 import examEn from "./en/exam";
 import rescueEn from "./en/rescue";
 import shareEn from "./en/share";
@@ -20,6 +21,7 @@ import installationDe from "./de/installation";
 import faqDe from "./de/faq";
 import classroomDe from "./de/classroom";
 import classroomTeacherDe from "./de/classroomTeacher";
+import simulationDe from "./de/simulation/ui";
 import examDe from "./de/exam";
 import rescueDe from "./de/rescue";
 import shareDe from "./de/share";
@@ -33,6 +35,7 @@ import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
 import classroomFa from "./fa/classroom";
 import classroomTeacherFa from "./fa/classroomTeacher";
+import simulationFa from "./fa/simulation/ui";
 import examFa from "./fa/exam";
 import rescueFa from "./fa/rescue";
 import shareFa from "./fa/share";
@@ -46,6 +49,7 @@ import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
 import classroomHi from "./hi/classroom";
 import classroomTeacherHi from "./hi/classroomTeacher";
+import simulationHi from "./hi/simulation/ui";
 import examHi from "./hi/exam";
 import rescueHi from "./hi/rescue";
 import shareHi from "./hi/share";
@@ -59,6 +63,7 @@ import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
 import classroomTr from "./tr/classroom";
 import classroomTeacherTr from "./tr/classroomTeacher";
+import simulationTr from "./tr/simulation/ui";
 import examTr from "./tr/exam";
 import rescueTr from "./tr/rescue";
 import shareTr from "./tr/share";
@@ -72,6 +77,7 @@ import installationEs from "./es/installation";
 import faqEs from "./es/faq";
 import classroomEs from "./es/classroom";
 import classroomTeacherEs from "./es/classroomTeacher";
+import simulationEs from "./es/simulation/ui";
 import examEs from "./es/exam";
 import rescueEs from "./es/rescue";
 import shareEs from "./es/share";
@@ -87,6 +93,7 @@ export const translations = {
         ...faqEn,
         ...classroomEn,
         ...classroomTeacherEn,
+        ...simulationEn,
         ...examEn,
         ...rescueEn,
         ...shareEn,
@@ -101,6 +108,7 @@ export const translations = {
         ...faqDe,
         ...classroomDe,
         ...classroomTeacherDe,
+        ...simulationDe,
         ...examDe,
         ...rescueDe,
         ...shareDe,
@@ -115,6 +123,7 @@ export const translations = {
         ...faqFa,
         ...classroomFa,
         ...classroomTeacherFa,
+        ...simulationFa,
         ...examFa,
         ...rescueFa,
         ...shareFa,
@@ -129,6 +138,7 @@ export const translations = {
         ...faqHi,
         ...classroomHi,
         ...classroomTeacherHi,
+        ...simulationHi,
         ...examHi,
         ...rescueHi,
         ...shareHi,
@@ -143,6 +153,7 @@ export const translations = {
         ...faqTr,
         ...classroomTr,
         ...classroomTeacherTr,
+        ...simulationTr,
         ...examTr,
         ...rescueTr,
         ...shareTr,
@@ -157,6 +168,7 @@ export const translations = {
         ...faqEs,
         ...classroomEs,
         ...classroomTeacherEs,
+        ...simulationEs,
         ...examEs,
         ...rescueEs,
         ...shareEs,

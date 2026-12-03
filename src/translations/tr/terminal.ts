@@ -6,6 +6,7 @@ const terminal = {
         "Playground modu açıldı. Git komutlarını özgürce deneyebilirsin. Yardım için 'help' yaz.",
     "terminal.levelCompleted": "Seviye tamamlandı! 🎉 'next' yaz ya da \"Sonraki Seviye\" düğmesine tıkla.",
     "terminal.enterCommand": "Bir komut gir...",
+    "terminal.help": "Yardım",
     "terminal.typeNext": "Devam etmek için 'next' yaz ya da \"Sonraki Seviye\" düğmesine tıkla.",
     "terminal.fileSaved": "Dosya kaydedildi: {path}",
     "terminal.fileRemoved": "Dosya silindi: {path}",

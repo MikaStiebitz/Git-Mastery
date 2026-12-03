@@ -171,6 +171,8 @@ export function FileEditor({
                 // draws no ring of its own.
                 className="h-[88svh] focus-visible:outline-none sm:max-w-4xl"
                 onKeyDown={handleKeyDown}
+                // Only a conflict has a description; without one, say so, or Radix warns about it.
+                {...(conflicted ? {} : { "aria-describedby": undefined })}
                 onOpenAutoFocus={event => {
                     // The conflict view starts on the dialog itself rather than lighting up its first
                     // tab; Tab goes on from there. The text view focuses its editor (CodeField).

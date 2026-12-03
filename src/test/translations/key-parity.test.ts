@@ -9,6 +9,8 @@ import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
 import classroomEn from "~/translations/en/classroom";
 import classroomTeacherEn from "~/translations/en/classroomTeacher";
+import simulationEn from "~/translations/en/simulation";
+import simulationUiEn from "~/translations/en/simulation/ui";
 import examEn from "~/translations/en/exam";
 import rescueEn from "~/translations/en/rescue";
 
@@ -21,6 +23,8 @@ import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
 import classroomDe from "~/translations/de/classroom";
 import classroomTeacherDe from "~/translations/de/classroomTeacher";
+import simulationDe from "~/translations/de/simulation";
+import simulationUiDe from "~/translations/de/simulation/ui";
 import examDe from "~/translations/de/exam";
 import rescueDe from "~/translations/de/rescue";
 
@@ -33,6 +37,8 @@ import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
 import classroomEs from "~/translations/es/classroom";
 import classroomTeacherEs from "~/translations/es/classroomTeacher";
+import simulationEs from "~/translations/es/simulation";
+import simulationUiEs from "~/translations/es/simulation/ui";
 import examEs from "~/translations/es/exam";
 import rescueEs from "~/translations/es/rescue";
 
@@ -45,6 +51,8 @@ import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
 import classroomFa from "~/translations/fa/classroom";
 import classroomTeacherFa from "~/translations/fa/classroomTeacher";
+import simulationFa from "~/translations/fa/simulation";
+import simulationUiFa from "~/translations/fa/simulation/ui";
 import examFa from "~/translations/fa/exam";
 import rescueFa from "~/translations/fa/rescue";
 
@@ -57,6 +65,8 @@ import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
 import classroomHi from "~/translations/hi/classroom";
 import classroomTeacherHi from "~/translations/hi/classroomTeacher";
+import simulationHi from "~/translations/hi/simulation";
+import simulationUiHi from "~/translations/hi/simulation/ui";
 import examHi from "~/translations/hi/exam";
 import rescueHi from "~/translations/hi/rescue";
 
@@ -69,6 +79,8 @@ import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
 import classroomTr from "~/translations/tr/classroom";
 import classroomTeacherTr from "~/translations/tr/classroomTeacher";
+import simulationTr from "~/translations/tr/simulation";
+import simulationUiTr from "~/translations/tr/simulation/ui";
 import examTr from "~/translations/tr/exam";
 import rescueTr from "~/translations/tr/rescue";
 
@@ -104,6 +116,22 @@ const files: Record<string, Record<string, TranslationMap>> = {
         fa: classroomTeacherFa,
         hi: classroomTeacherHi,
         tr: classroomTeacherTr,
+    },
+    "simulation/ui": {
+        en: simulationUiEn,
+        de: simulationUiDe,
+        es: simulationUiEs,
+        fa: simulationUiFa,
+        hi: simulationUiHi,
+        tr: simulationUiTr,
+    },
+    simulation: {
+        en: simulationEn,
+        de: simulationDe,
+        es: simulationEs,
+        fa: simulationFa,
+        hi: simulationHi,
+        tr: simulationTr,
     },
     exam: { en: examEn, de: examDe, es: examEs, fa: examFa, hi: examHi, tr: examTr },
     rescue: { en: rescueEn, de: rescueDe, es: rescueEs, fa: rescueFa, hi: rescueHi, tr: rescueTr },

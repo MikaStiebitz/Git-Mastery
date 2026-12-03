@@ -10,6 +10,21 @@ export interface TerminalProps {
     isPlaygroundMode?: boolean;
     onResetClick?: () => void;
     /**
+     * The session shown in the title bar, when it is neither a level nor the playground. The status
+     * bar then shows paths under it too (`~/lumo-web/src`), the way a shell prompt would.
+     */
+    sessionPath?: string;
+    /**
+     * Where the ↑/↓ counts in the status bar come from. "server" (levels) compares with what the
+     * remote has right now; "tracking" compares with `origin/<branch>` as last fetched, like
+     * `git status` does — so a teammate's push stays invisible until you fetch.
+     */
+    syncCounts?: "server" | "tracking";
+    /** Focus the input when the terminal mounts (default on desktop-sized screens). */
+    autoFocus?: boolean;
+    /** Tooltip and label of the reset button in the title bar. */
+    resetLabel?: string;
+    /**
      * Run the terminal against an engine of its own instead of the game's.
      *
      * Without it the terminal drives GameContext: every command is graded against the current level.
@@ -53,6 +68,8 @@ export interface TerminalHeaderProps {
     handleShowHelp: () => void;
     handleReset: () => void;
     handleShowThemes?: () => void;
+    /** Overrides the reset button's label ("Reset level"). */
+    resetLabel?: string;
     t: (key: string) => string;
 }
 

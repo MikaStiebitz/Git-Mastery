@@ -29,6 +29,10 @@ export function Terminal({
     showResetButton = true,
     isPlaygroundMode = false,
     onResetClick,
+    sessionPath: sessionPathOverride,
+    syncCounts = "server",
+    autoFocus = true,
+    resetLabel,
     session,
 }: TerminalProps) {
     const game = useGameContext();
@@ -118,11 +122,13 @@ export function Terminal({
         }
     }, []);
 
-    // Focus input field on mount (not on mobile devices)
+    // Focus input field on mount (not on mobile devices, and not when the page asks otherwise)
     useEffect(() => {
-        if (inputRef.current && !isMobileDevice()) {
+        if (autoFocus && inputRef.current && !isMobileDevice()) {
             inputRef.current.focus();
         }
+        // Only on mount: focusing again later would steal focus from wherever the player went.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Check if device is likely mobile
@@ -287,6 +293,9 @@ export function Terminal({
                 setInput("");
             }
         } else if (e.key === "Tab") {
+            // With nothing typed and no list open, Tab has nothing to complete: let it move focus
+            // on, so a keyboard user can always leave the terminal (Shift+Tab goes back).
+            if (!menuOpen && input.trim() === "") return;
             e.preventDefault();
 
             // If we have a command suggestion, use it
@@ -334,18 +343,36 @@ export function Terminal({
         // A file can be staged and modified at once ("MM"); it counts in both.
         const entries = isInRepository ? gitRepository.statusEntries() : [];
 
+        // `git status`'s view: ahead/behind the remote-tracking branch as last fetched.
+        const branchName = isInRepository && !gitRepository.isDetached() ? gitRepository.getCurrentBranch() : null;
+        const tracking = syncCounts === "tracking" && branchName ? gitRepository.aheadBehind(branchName) : null;
+
         return {
-            path: currentDir === "/" ? "~/" : `~${currentDir}`,
+            path: sessionPathOverride
+                ? currentDir === "/"
+                    ? sessionPathOverride
+                    : `${sessionPathOverride}${currentDir}`
+                : currentDir === "/"
+                  ? "~/"
+                  : `~${currentDir}`,
             isGitInitialized: isInRepository,
             branch: isInRepository ? gitRepository.getCurrentBranch() : "",
             stagedCount: entries.filter(e => e.index !== " " && e.index !== "U").length,
             modifiedCount: entries.filter(e => e.worktree === "M" || e.worktree === "D" || e.index === "U").length,
             untrackedCount: entries.filter(e => e.worktree === "?").length,
-            unpushedCommitsCount: isInRepository ? gitRepository.getUnpushedCommitCount() : 0,
-            unpulledCommitsCount: isInRepository ? gitRepository.getUnpulledCommitCount() : 0,
+            unpushedCommitsCount: !isInRepository
+                ? 0
+                : syncCounts === "tracking"
+                  ? (tracking?.ahead ?? 0)
+                  : gitRepository.getUnpushedCommitCount(),
+            unpulledCommitsCount: !isInRepository
+                ? 0
+                : syncCounts === "tracking"
+                  ? (tracking?.behind ?? 0)
+                  : gitRepository.getUnpulledCommitCount(),
         };
         // terminalOutput is the signal that a command ran and the repository may have moved on.
-    }, [commandProcessor, gitRepository, terminalOutput]);
+    }, [commandProcessor, gitRepository, terminalOutput, syncCounts, sessionPathOverride]);
 
     // The branch pill keeps the Git legend on the default theme (grape is `main`, cyan is any
     // other line of history) and hands the choice to a purchased theme, which owns its own
@@ -362,7 +389,9 @@ export function Terminal({
 
     // The title bar shows the session you are in, the way a real shell shows its cwd.
     const sessionPath =
-        session?.path ?? (isPlaygroundMode ? "~/playground" : `~/${currentStage.toLowerCase()}/level-${currentLevel}`);
+        sessionPathOverride ??
+        session?.path ??
+        (isPlaygroundMode ? "~/playground" : `~/${currentStage.toLowerCase()}/level-${currentLevel}`);
 
     return (
         <>
@@ -414,6 +443,7 @@ export function Terminal({
                     handleShowHelp={handleShowHelp}
                     handleReset={handleReset}
                     handleShowThemes={handleShowThemes}
+                    resetLabel={resetLabel}
                     t={t}
                 />
 

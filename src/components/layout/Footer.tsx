@@ -8,6 +8,7 @@ import {
     HelpCircle,
     Home,
     LifeBuoy,
+    MessagesSquare,
     Scale,
     School,
 } from "lucide-react";
@@ -35,6 +36,7 @@ export function Footer({ className = "", hideProTips = false }: FooterProps) {
         { href: "/", label: t("nav.home"), icon: Home },
         { href: "/playground", label: t("nav.playground"), icon: BookCopy },
         { href: "/arcade", label: t("nav.arcade"), icon: Gamepad2 },
+        { href: "/simulation", label: t("nav.simulation"), icon: MessagesSquare },
         { href: "/installation", label: t("nav.installation"), icon: Download },
         { href: "/faq", label: t("nav.faq"), icon: HelpCircle },
         { href: "/rescue", label: t("nav.rescue"), icon: LifeBuoy },
