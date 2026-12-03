@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allStages } from "~/levels";
+import { EXAM_COURSES } from "~/lib/exam/rules";
 import { getPageUrl } from "~/lib/site";
 
 export const dynamic = "force-static";
@@ -60,5 +61,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
         }
     });
 
-    return [...staticPages, ...levelPages];
+    // One final exam per course
+    const examPages: MetadataRoute.Sitemap = EXAM_COURSES.map(course => ({
+        url: `${baseUrl}/exam/${course}`,
+        lastModified: new Date(),
+        changeFrequency: "monthly" as const,
+        priority: 0.6,
+    }));
+
+    return [...staticPages, ...levelPages, ...examPages];
 }

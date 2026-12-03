@@ -4,6 +4,7 @@ import type { TerminalOutputProps } from "../types";
 export function TerminalOutput({
     terminalOutput,
     isLevelCompleted,
+    completedLabel,
     isPlaygroundMode,
     scrollAreaRef,
     outputContainerRef,
@@ -24,7 +25,7 @@ export function TerminalOutput({
 
                     {isLevelCompleted && !isPlaygroundMode && (
                         <div className="mt-3 rounded-[0.85rem] border-2 border-[var(--term-success)] bg-[var(--term-success)] px-3 py-2 text-center font-sans text-sm font-semibold text-[var(--term-bg)]">
-                            {t("terminal.levelCompleted")}
+                            {completedLabel ?? t("terminal.levelCompleted")}
                         </div>
                     )}
                 </div>

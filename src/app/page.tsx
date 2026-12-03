@@ -35,6 +35,7 @@ import { getStageProgress } from "~/lib/courseProgress";
 import { Minigames } from "~/components/Minigames";
 import { CertificatesSection } from "~/components/CertificatesSection";
 import { AchievementsSection } from "~/components/AchievementsSection";
+import { ExamStation } from "~/components/exam/ExamStation";
 import { HeroDemo } from "~/components/home/HeroDemo";
 import { FeaturedReels } from "~/components/home/FeaturedReels";
 import { useSponsor } from "~/components/SponsorDialog";
@@ -942,6 +943,8 @@ export default function Home() {
                                         </li>
                                     );
                                 })}
+
+                                <ExamStation course={currentDifficulty} />
                             </ol>
                         </ClientOnly>
                     </div>

@@ -1,4 +1,5 @@
 import type { FileStatus, GitStatus } from "../types";
+import { engineDate } from "./engineClock";
 import { type FileSystem } from "~/models/FileSystem";
 import { sha1 } from "./git/sha1";
 import { diffLines, diffStat, mergeFile, toLines } from "./git/diff";
@@ -558,7 +559,7 @@ export class GitRepository {
 
     private logRef(fullRef: string, oldId: string | null, newId: string, message: string): void {
         const log = (this.reflogs[fullRef] ??= []);
-        log.unshift({ oldId: oldId ?? ZERO_ID, newId, message, timestamp: new Date() });
+        log.unshift({ oldId: oldId ?? ZERO_ID, newId, message, timestamp: engineDate() });
     }
 
     /**
@@ -1033,7 +1034,7 @@ export class GitRepository {
     }): string {
         this.seq++;
         const author = params.author ?? this.nextAuthor();
-        const date = params.date ?? new Date();
+        const date = params.date ?? engineDate();
         const parentTree = params.parents[0] ? this.objects[params.parents[0]]!.tree : {};
         const treeHash = GitRepository.treeId(params.tree);
         const id = sha1(
@@ -2098,7 +2099,7 @@ export class GitRepository {
         const author =
             mode === "cherry-pick"
                 ? { name: commit.author, email: commit.email, date: commit.timestamp }
-                : { name: this.user.name, email: this.user.email, date: new Date() };
+                : { name: this.user.name, email: this.user.email, date: engineDate() };
 
         if (result.conflicts.length > 0) {
             this.sequencer = {
@@ -2783,7 +2784,7 @@ export class GitRepository {
 
         this.stash.unshift({
             message: stashMessage,
-            timestamp: new Date(),
+            timestamp: engineDate(),
             base: headId,
             index: stashIndex,
             worktree: stashWork,
@@ -2975,7 +2976,7 @@ export class GitRepository {
             target,
             annotation:
                 options.message !== undefined
-                    ? { message: options.message, tagger: `${this.user.name} <${this.user.email}>`, date: new Date() }
+                    ? { message: options.message, tagger: `${this.user.name} <${this.user.email}>`, date: engineDate() }
                     : undefined,
         });
         this.syncGitDirectory();
@@ -3062,6 +3063,11 @@ export class GitRepository {
     /** What the remote repository itself has (branch → commit). */
     public getRemoteBranches(remote: string): Record<string, string> {
         return { ...(this.remoteServers[remote]?.branches ?? {}) };
+    }
+
+    /** Tags the remote repository itself has (tag → commit). */
+    public getRemoteTags(remote: string): Record<string, string> {
+        return { ...(this.remoteServers[remote]?.tags ?? {}) };
     }
 
     public getUpstream(branch: string): { remote: string; branch: string } | null {

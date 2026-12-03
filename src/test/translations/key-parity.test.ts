@@ -7,6 +7,7 @@ import homeEn from "~/translations/en/home";
 import playgroundEn from "~/translations/en/playground";
 import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
+import examEn from "~/translations/en/exam";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -15,6 +16,7 @@ import homeDe from "~/translations/de/home";
 import playgroundDe from "~/translations/de/playground";
 import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
+import examDe from "~/translations/de/exam";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -23,6 +25,7 @@ import homeEs from "~/translations/es/home";
 import playgroundEs from "~/translations/es/playground";
 import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
+import examEs from "~/translations/es/exam";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -31,6 +34,7 @@ import homeFa from "~/translations/fa/home";
 import playgroundFa from "~/translations/fa/playground";
 import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
+import examFa from "~/translations/fa/exam";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -39,6 +43,7 @@ import homeHi from "~/translations/hi/home";
 import playgroundHi from "~/translations/hi/playground";
 import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
+import examHi from "~/translations/hi/exam";
 
 import commonTr from "~/translations/tr/common";
 import levelsTr from "~/translations/tr/levels";
@@ -47,6 +52,7 @@ import homeTr from "~/translations/tr/home";
 import playgroundTr from "~/translations/tr/playground";
 import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
+import examTr from "~/translations/tr/exam";
 
 type TranslationMap = Record<string, string>;
 
@@ -72,6 +78,7 @@ const files: Record<string, Record<string, TranslationMap>> = {
         tr: installationTr,
     },
     faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
+    exam: { en: examEn, de: examDe, es: examEs, fa: examFa, hi: examHi, tr: examTr },
 };
 
 // Long strings (multi-sentence prose, story narratives, FAQ answers) that are still byte-identical

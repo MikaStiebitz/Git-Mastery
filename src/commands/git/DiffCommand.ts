@@ -172,19 +172,25 @@ export class DiffCommand implements Command {
         stat.files = stat.files.filter(f => paths.includes(f.path));
 
         const output: string[] = [];
+        // --diff-filter: upper-case letters pick statuses, lower-case ones leave them out. `U` is how a
+        // conflict is listed, so `--name-only --diff-filter=U` prints just the conflicted paths.
+        const keep = statusFilter(args.flags["diff-filter"]);
         if (args.flags["name-only"] !== undefined) {
             // Paths from the top of the repository, as Git prints them without --relative. A conflicted
             // path is listed for the conflict and again if it also differs from our side.
             const listed = nameOnlyLines(paths, oldTree, newTree);
+            const statusOf = new Map(
+                nameStatusLines(stat, oldTree, newTree).map(line => [line.split("\t").pop()!, line[0]!]),
+            );
             for (const path of allPaths) {
-                if (conflicted.has(path)) output.push(path);
-                if (listed.includes(path)) output.push(path);
+                if (conflicted.has(path) && keep("U")) output.push(path);
+                if (listed.includes(path) && keep(statusOf.get(path) ?? "M")) output.push(path);
             }
         } else if (args.flags["name-status"] !== undefined) {
             const statusLines = nameStatusLines(stat, oldTree, newTree);
             for (const path of allPaths) {
-                if (conflicted.has(path)) output.push(`U\t${path}`);
-                output.push(...statusLines.filter(l => l.split("\t").pop() === path));
+                if (conflicted.has(path) && keep("U")) output.push(`U\t${path}`);
+                output.push(...statusLines.filter(l => l.split("\t").pop() === path && keep(l[0]!)));
             }
         } else if (args.flags.numstat !== undefined) {
             output.push(...stat.files.map(f => `${f.insertions}\t${f.deletions}\t${f.path}`));
@@ -266,4 +272,15 @@ function sectionOf(patch: string[], path: string): string[] {
     let end = start + 1;
     while (end < patch.length && !patch[end]!.startsWith("diff --git ")) end++;
     return patch.slice(start, end);
+}
+
+/**
+ * Git's `--diff-filter`: a status letter is kept when it is listed in upper case, or when only
+ * lower-case letters are given and it is not one of them. Without the flag every status is kept.
+ */
+function statusFilter(spec: string | boolean | undefined): (status: string) => boolean {
+    if (typeof spec !== "string" || spec === "") return () => true;
+    const include = new Set([...spec].filter(c => c >= "A" && c <= "Z"));
+    const exclude = new Set([...spec].filter(c => c >= "a" && c <= "z").map(c => c.toUpperCase()));
+    return status => !exclude.has(status) && (include.size === 0 || include.has(status));
 }

@@ -1,4 +1,4 @@
-import type { UserProgress } from "../types";
+import type { DifficultyLevel, ExamRecord, UserProgress } from "../types";
 import { foldCompletedLevels, toStageId, toStageKey } from "../lib/stageIds";
 import { MAX_STARS, starKey } from "../lib/stars";
 
@@ -53,6 +53,7 @@ export class ProgressManager {
                 minigameScores: {},
                 doubleXpUntil: null,
                 levelStars: {},
+                examResults: {},
             };
             this.saveProgress();
         }
@@ -80,6 +81,9 @@ export class ProgressManager {
         }
         if (!this.progress.levelStars) {
             this.progress.levelStars = {};
+        }
+        if (!this.progress.examResults || typeof this.progress.examResults !== "object") {
+            this.progress.examResults = {};
         }
         if (!this.progress.coins) {
             // Migration: existing users get coins equal to their score
@@ -206,6 +210,8 @@ export class ProgressManager {
             doubleXpUntil: null,
             gitGudActivated: false,
             levelStars: {},
+            // An exam pass vouches for levels that a reset just threw away.
+            examResults: {},
         };
         this.clearOutbox();
         this.saveProgress();
@@ -579,6 +585,62 @@ export class ProgressManager {
             }
         }
         return key;
+    }
+
+    // =============================================================================================
+    // Final exam
+    // =============================================================================================
+
+    /**
+     * Record a finished exam attempt and return the course's updated record.
+     *
+     * A pass is permanent and keeps the date it first happened; the best score and the fastest pass
+     * only ever improve. Exam results stay on this device for now: they are not part of the account
+     * sync (the server could not verify them any more than it can verify a level's stars), and the
+     * certificate gate also requires every level of the course, so a stale record grants nothing on
+     * its own.
+     */
+    public recordExamResult(result: {
+        course: DifficultyLevel;
+        solved: number;
+        total: number;
+        passed: boolean;
+        durationMs: number;
+        finishedAt: number;
+        taskIds: string[];
+    }): ExamRecord {
+        const results = (this.progress.examResults ??= {});
+        const previous = results[result.course];
+        const passedAt = previous?.passedAt ?? (result.passed ? new Date(result.finishedAt).toISOString() : null);
+        const bestPass =
+            result.passed && (previous?.bestPassDurationMs == null || result.durationMs < previous.bestPassDurationMs)
+                ? result.durationMs
+                : (previous?.bestPassDurationMs ?? null);
+
+        const record: ExamRecord = {
+            passed: Boolean(previous?.passed) || result.passed,
+            passedAt,
+            bestSolved: Math.max(previous?.bestSolved ?? 0, result.solved),
+            total: result.total,
+            bestPassDurationMs: bestPass,
+            attempts: (previous?.attempts ?? 0) + 1,
+            lastTaskIds: [...result.taskIds],
+            lastSolved: result.solved,
+            lastPassed: result.passed,
+        };
+        results[result.course] = record;
+        this.saveProgress();
+        return { ...record, lastTaskIds: [...record.lastTaskIds] };
+    }
+
+    /** The course's exam record, or null if it was never taken. A copy: changing it changes nothing. */
+    public getExamRecord(course: DifficultyLevel): ExamRecord | null {
+        const record = this.progress.examResults?.[course];
+        return record ? { ...record, lastTaskIds: [...record.lastTaskIds] } : null;
+    }
+
+    public hasPassedExam(course: DifficultyLevel): boolean {
+        return this.progress.examResults?.[course]?.passed === true;
     }
 
     /** True when nothing has been played yet, so signing in can adopt the cloud save silently. */

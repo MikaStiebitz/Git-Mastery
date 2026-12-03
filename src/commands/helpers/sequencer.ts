@@ -1,4 +1,5 @@
 import type { CommandArgs, CommandContext } from "../base/Command";
+import { engineDate } from "~/models/engineClock";
 import { commitSummary, requireRepository, revisionError } from "./gitFormat";
 import { unknownFlagError } from "../base/GitErrors";
 import { longStatus } from "./statusFormat";
@@ -155,7 +156,7 @@ function applyAll(
                         start,
                         multi: true,
                         message: "",
-                        author: { name: "", email: "", date: new Date() },
+                        author: { name: "", email: "", date: engineDate() },
                     });
                 }
                 return [...lines, ...result.lines];

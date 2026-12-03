@@ -13,10 +13,13 @@ interface FileEditorProps {
     onClose: () => void;
     fileName: string;
     initialContent?: string;
+    /** Where a save goes. Defaults to the game's current level; the exam saves into its own task. */
+    onSave?: (fileName: string, content: string) => void;
 }
 
-export function FileEditor({ isOpen, onClose, fileName, initialContent = "" }: FileEditorProps) {
-    const { handleFileEdit } = useGameContext();
+export function FileEditor({ isOpen, onClose, fileName, initialContent = "", onSave }: FileEditorProps) {
+    const { handleFileEdit: gameHandleFileEdit } = useGameContext();
+    const handleFileEdit = onSave ?? gameHandleFileEdit;
     const { t } = useLanguage();
     const [content, setContent] = useState(initialContent);
     const [isDirty, setIsDirty] = useState(false);

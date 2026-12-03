@@ -223,6 +223,26 @@ export type UserProgress = {
     gitGudActivated?: boolean; // Easter egg - has the player discovered "git gud"?
     /** Two- and three-star results by "stage/level" (lowercase stage). One star is implied by completion. */
     levelStars?: Record<string, number>;
+    /** Final exam results per course. See ProgressManager.recordExamResult. */
+    examResults?: Partial<Record<DifficultyLevel, ExamRecord>>;
+};
+
+/** What the game remembers about a course's final exam. */
+export type ExamRecord = {
+    /** Passed at least once. Never goes back to false. */
+    passed: boolean;
+    /** ISO date of the first pass, or null. */
+    passedAt: string | null;
+    /** Most tasks ever solved in one attempt, and out of how many. */
+    bestSolved: number;
+    total: number;
+    /** Fastest passing attempt, in ms, or null if never passed. */
+    bestPassDurationMs: number | null;
+    attempts: number;
+    /** The most recent attempt, so a retake can draw a different set of tasks. */
+    lastTaskIds: string[];
+    lastSolved: number;
+    lastPassed: boolean;
 };
 
 // Git commit definition with better types

@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { buildCommitGraph, type GraphNode } from "~/lib/buildCommitGraph";
+import type { GitRepository } from "~/models/GitRepository";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { GitBranch, GitCommit, ZoomIn, ZoomOut, Maximize2, X, Sparkles } from "lucide-react";
@@ -56,6 +57,11 @@ interface LevelVisualizerProps {
     pickTargets?: GraphPickTargets | null;
     /** Drops the "tap a commit" footer, for hosts that explain the interaction themselves. */
     hideHint?: boolean;
+    /**
+     * Draw this repository instead of the game's current level. `refreshKey` must change whenever
+     * the repository may have changed (the exam passes its task id plus the output length).
+     */
+    source?: { gitRepository: GitRepository; refreshKey: string };
 }
 
 /** Drag-and-drop props for a pick target: accept the dragged card, and pick on drop. */
@@ -80,8 +86,14 @@ function dropProps(enabled: boolean, onDrop: () => void) {
  * themselves and HEAD keeps a ring around it. Nodes are tappable for details and
  * branch badges highlight their history — a visual path through the level.
  */
-export function LevelVisualizer({ className = "", pickTargets = null, hideHint = false }: LevelVisualizerProps) {
-    const { gitRepository, terminalOutput, currentStage, currentLevel } = useGameContext();
+export function LevelVisualizer({
+    className = "",
+    pickTargets = null,
+    hideHint = false,
+    source,
+}: LevelVisualizerProps) {
+    const game = useGameContext();
+    const gitRepository = source?.gitRepository ?? game.gitRepository;
     const { t } = useLanguage();
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -93,7 +105,8 @@ export function LevelVisualizer({ className = "", pickTargets = null, hideHint =
     const [zoom, setZoom] = useState(1);
 
     // Rebuild the graph whenever a command ran or the level changed
-    const refreshKey = `${currentStage}-${currentLevel}-${terminalOutput.length}`;
+    const refreshKey =
+        source?.refreshKey ?? `${game.currentStage}-${game.currentLevel}-${game.terminalOutput.length}`;
     const { graph, branchHeads, currentBranch, initialized, tagsByCommit } = useMemo(() => {
         const isInit = gitRepository.isInitialized();
         const tagMap: Record<string, string[]> = {};

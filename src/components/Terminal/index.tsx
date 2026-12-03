@@ -29,20 +29,29 @@ export function Terminal({
     showResetButton = true,
     isPlaygroundMode = false,
     onResetClick,
+    session,
 }: TerminalProps) {
-    const {
-        terminalOutput,
-        handleCommand,
-        resetCurrentLevel,
-        commandProcessor,
-        fileSystem,
-        gitRepository,
-        currentStage,
-        currentLevel,
-        isLevelCompleted,
-        openFileEditor,
-        openCommitDialog,
-    } = useGameContext();
+    const game = useGameContext();
+    const { resetCurrentLevel, currentStage, currentLevel, openCommitDialog } = game;
+
+    // A session brings its own engine; otherwise the terminal plays the game's current level.
+    const terminalOutput = session?.output ?? game.terminalOutput;
+    const commandProcessor = session?.commandProcessor ?? game.commandProcessor;
+    const fileSystem = session?.fileSystem ?? game.fileSystem;
+    const gitRepository = session?.gitRepository ?? game.gitRepository;
+    const isLevelCompleted = session ? Boolean(session.solvedLabel) : game.isLevelCompleted;
+    const sessionRun = session?.run;
+    const sessionOpenEditor = session?.openFileEditor;
+    const gameHandleCommand = game.handleCommand;
+    const gameOpenFileEditor = game.openFileEditor;
+    const handleCommand = useMemo(
+        () => (sessionRun ? (command: string) => sessionRun(command) : gameHandleCommand),
+        [sessionRun, gameHandleCommand],
+    );
+    const openFileEditor = useMemo(
+        () => (sessionOpenEditor ? (fileName: string) => sessionOpenEditor(fileName) : gameOpenFileEditor),
+        [sessionOpenEditor, gameOpenFileEditor],
+    );
 
     const { t } = useLanguage();
 
@@ -352,7 +361,8 @@ export function Terminal({
     }, [gitStatus.branch, currentTheme]);
 
     // The title bar shows the session you are in, the way a real shell shows its cwd.
-    const sessionPath = isPlaygroundMode ? "~/playground" : `~/${currentStage.toLowerCase()}/level-${currentLevel}`;
+    const sessionPath =
+        session?.path ?? (isPlaygroundMode ? "~/playground" : `~/${currentStage.toLowerCase()}/level-${currentLevel}`);
 
     return (
         <>
@@ -410,6 +420,7 @@ export function Terminal({
                 <TerminalOutput
                     terminalOutput={terminalOutput}
                     isLevelCompleted={isLevelCompleted}
+                    completedLabel={session?.solvedLabel}
                     isPlaygroundMode={isPlaygroundMode}
                     scrollAreaRef={scrollAreaRef}
                     outputContainerRef={outputContainerRef}
