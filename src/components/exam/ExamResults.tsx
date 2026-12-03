@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Award, BookOpen, Check, Clock, RotateCcw, TimerOff, X } from "lucide-react";
 import { DetachedHead } from "~/components/mascot/DetachedHead";
@@ -21,6 +22,13 @@ export function ExamResults({ outcome, tasks, onRetry }: ExamResultsProps) {
     const rules = EXAM_RULES[outcome.course];
     const solved = new Set(outcome.solvedIds);
     const time = formatClock(outcome.durationMs);
+
+    // The control that ended the exam is gone with the exam screen. The verdict takes the focus, so
+    // a screen reader reads it and the next Tab starts from here, not from the top of the page.
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    useEffect(() => {
+        headingRef.current?.focus({ preventScroll: true });
+    }, []);
 
     return (
         <div className="mx-auto max-w-3xl">
@@ -45,9 +53,11 @@ export function ExamResults({ outcome, tasks, onRetry }: ExamResultsProps) {
                             {t("exam.title")} · {t(`difficulty.${outcome.course}`)}
                         </p>
                         <h1
+                            ref={headingRef}
                             id="exam-result-heading"
+                            tabIndex={-1}
                             className={cn(
-                                "font-display mt-1 text-[clamp(2.2rem,7vw,3.6rem)] leading-[1.02] [text-wrap:balance]",
+                                "font-display mt-1 text-[clamp(2.2rem,7vw,3.6rem)] leading-[1.02] [text-wrap:balance] outline-none",
                                 outcome.passed ? "text-gm-lime" : "text-gm-ink",
                             )}>
                             {outcome.passed ? t("exam.result.passed") : t("exam.result.failed")}
@@ -108,7 +118,7 @@ export function ExamResults({ outcome, tasks, onRetry }: ExamResultsProps) {
                                     )}>
                                     {index + 1}
                                 </span>
-                                <span className="text-gm-ink min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">
+                                <span className="text-gm-ink min-w-0 flex-1 font-semibold [overflow-wrap:break-word]">
                                     {task ? t(examTaskKeys(task).title) : id}
                                 </span>
                                 <span
@@ -121,7 +131,10 @@ export function ExamResults({ outcome, tasks, onRetry }: ExamResultsProps) {
                                     ) : (
                                         <X className="h-4 w-4" strokeWidth={3} aria-hidden="true" />
                                     )}
-                                    {ok ? t("exam.result.taskSolved") : t("exam.result.taskMissed")}
+                                    {/* On a phone the icon carries it, and the title keeps its words whole. */}
+                                    <span className="sr-only sm:not-sr-only">
+                                        {ok ? t("exam.result.taskSolved") : t("exam.result.taskMissed")}
+                                    </span>
                                 </span>
                             </li>
                         );

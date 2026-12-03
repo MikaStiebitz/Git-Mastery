@@ -71,22 +71,22 @@ export function ExamBriefing({ course, courseTitle, state, record, completedLeve
                     </h2>
                     <ul className="grid gap-3 sm:grid-cols-2">
                         <Rule
-                            icon={<Timer className="text-gm-lime h-5 w-5" aria-hidden="true" />}
+                            icon={<Timer className="text-gm-grape-hi h-5 w-5" aria-hidden="true" />}
                             title={fill(t("exam.rules.time.title"), { minutes: rules.minutes })}
                             body={t("exam.rules.time.body")}
                         />
                         <Rule
-                            icon={<ListChecks className="text-gm-cyan h-5 w-5" aria-hidden="true" />}
+                            icon={<ListChecks className="text-gm-grape-hi h-5 w-5" aria-hidden="true" />}
                             title={fill(t("exam.rules.tasks.title"), { count: rules.tasks })}
                             body={t("exam.rules.tasks.body")}
                         />
                         <Rule
-                            icon={<EyeOff className="text-gm-coral h-5 w-5" aria-hidden="true" />}
+                            icon={<EyeOff className="text-gm-grape-hi h-5 w-5" aria-hidden="true" />}
                             title={t("exam.rules.hints.title")}
                             body={t("exam.rules.hints.body")}
                         />
                         <Rule
-                            icon={<Target className="text-gm-grape-hi h-5 w-5" aria-hidden="true" />}
+                            icon={<Target className="text-gm-lime h-5 w-5" aria-hidden="true" />}
                             title={fill(t("exam.rules.pass.title"), { passMark: rules.passMark, count: rules.tasks })}
                             body={t("exam.rules.pass.body")}
                         />

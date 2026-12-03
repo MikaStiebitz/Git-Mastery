@@ -242,7 +242,7 @@ function CertificateCard({
                 {certificate.earned ? (
                     <Award className="text-gm-gold h-8 w-8 shrink-0" aria-hidden="true" />
                 ) : certificate.examPending ? (
-                    <GraduationCap className="text-gm-cyan h-8 w-8 shrink-0" aria-hidden="true" />
+                    <GraduationCap className="text-gm-grape-hi h-8 w-8 shrink-0" aria-hidden="true" />
                 ) : (
                     <Lock className="text-gm-ink-dim h-8 w-8 shrink-0" aria-hidden="true" />
                 )}
@@ -382,10 +382,12 @@ export function CertificatesSection() {
     const visible = certificates.some(c => c.levelsComplete);
 
     // Arriving from the exam's "Get your certificate": the section only exists once the client has
-    // rendered it, after the browser has already given up on the #certificates anchor.
+    // rendered it, after the browser has already given up on the #certificates anchor. The jump is
+    // instant: the home page's scroll animations measure the page right after mount and put back the
+    // position they read, which would cut a smooth scroll short at the top of the page.
     useEffect(() => {
         if (!visible || window.location.hash !== "#certificates") return;
-        document.getElementById("certificates")?.scrollIntoView({ block: "start" });
+        document.getElementById("certificates")?.scrollIntoView({ block: "start", behavior: "instant" });
     }, [visible]);
 
     if (!visible) return null;

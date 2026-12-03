@@ -79,10 +79,11 @@ export const ExamHud = memo(function ExamHud({
     const fraction = limitMs > 0 ? Math.min(1, Math.max(0, remainingMs / limitMs)) : 0;
 
     return (
-        <div className="border-gm-line bg-gm-void sticky top-[66px] z-(--z-sticky) border-b-2">
-            <div className="container mx-auto flex items-center gap-3 px-3 py-2.5 sm:gap-4 sm:px-4">
-                <nav aria-label={t("exam.hud.tasks")} className="min-w-0">
-                    <ol className="flex items-center gap-1.5 sm:gap-2">
+        // One layer under the navigation: its mobile menu opens downwards over this bar, not under it.
+        <div className="border-gm-line bg-gm-void sticky top-[66px] z-[calc(var(--z-sticky)_-_1)] border-b-2">
+            <div className="container mx-auto flex items-center gap-2 px-3 py-2.5 min-[380px]:gap-3 sm:gap-4 sm:px-4">
+                <nav aria-label={t("exam.hud.tasks")} className="shrink-0">
+                    <ol className="flex items-center gap-1 min-[380px]:gap-1.5 sm:gap-2">
                         {tasks.map((task, index) => {
                             const isCurrent = index === current;
                             return (
@@ -98,7 +99,7 @@ export const ExamHud = memo(function ExamHud({
                                         })}
                                         title={task.title}
                                         className={cn(
-                                            "focus-visible:outline-gm-cyan relative flex h-11 w-11 cursor-pointer items-center justify-center rounded-[0.8rem] border-2 [font-family:var(--font-code)] text-base font-bold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-colors",
+                                            "focus-visible:outline-gm-cyan relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-[0.8rem] border-2 [font-family:var(--font-code)] text-base font-bold transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-colors min-[380px]:h-11 min-[380px]:w-11",
                                             task.solved
                                                 ? "border-gm-lime-edge bg-gm-lime text-gm-void"
                                                 : isCurrent
@@ -124,12 +125,12 @@ export const ExamHud = memo(function ExamHud({
                     {fill(t("exam.hud.progress"), { solved, total: tasks.length, passMark })}
                 </p>
 
-                <div className="ms-auto flex shrink-0 items-center gap-2 sm:gap-3">
+                <div className="ms-auto flex min-w-0 items-center gap-2 sm:gap-3">
                     <ExamClock remainingMs={remainingMs} urgency={urgency} />
                     <button
                         type="button"
                         onClick={onSubmit}
-                        className="btn-arcade btn-arcade-sm btn-arcade-night px-3 sm:px-4">
+                        className="btn-arcade btn-arcade-sm btn-arcade-night shrink-0 px-2.5 min-[380px]:px-3 sm:px-4">
                         <Flag className="h-4 w-4 shrink-0" aria-hidden="true" />
                         <span className="sr-only sm:not-sr-only">{t("exam.submit")}</span>
                     </button>
@@ -142,7 +143,7 @@ export const ExamHud = memo(function ExamHud({
                 <div
                     className={cn(
                         "h-full origin-left transition-[transform,background-color] duration-300 ease-linear motion-reduce:transition-none rtl:origin-right",
-                        urgency === "critical" ? "bg-gm-coral" : urgency === "low" ? "bg-gm-gold" : "bg-gm-lime",
+                        urgency === "ok" ? "bg-gm-grape-hi" : "bg-gm-coral",
                     )}
                     style={{ transform: `scaleX(${fraction})` }}
                 />
@@ -160,14 +161,18 @@ function ExamClock({ remainingMs, urgency }: { remainingMs: number; urgency: "ok
             role="timer"
             aria-label={`${t("exam.clock.label")}: ${clock}`}
             className={cn(
-                "flex h-11 items-center gap-2 rounded-[0.8rem] border-2 px-3 transition-colors duration-200",
+                "flex h-10 shrink-0 items-center gap-2 rounded-[0.8rem] border-2 px-2.5 transition-colors duration-200 min-[380px]:h-11 min-[380px]:px-3",
                 urgency === "critical"
                     ? "border-gm-coral-edge bg-gm-coral text-gm-void"
                     : urgency === "low"
-                      ? "border-gm-gold-edge bg-gm-night text-gm-gold"
+                      ? "border-gm-coral-edge bg-gm-night text-gm-coral"
                       : "border-gm-line bg-gm-night text-gm-ink",
             )}>
-            <Timer className={cn("h-4 w-4 shrink-0", urgency === "critical" && "gm-exam-tick")} aria-hidden="true" />
+            {/* On the narrowest phones the digits need the room; the fuse under the bar still says "clock". */}
+            <Timer
+                className={cn("hidden h-4 w-4 shrink-0 min-[380px]:block", urgency === "critical" && "gm-exam-tick")}
+                aria-hidden="true"
+            />
             <span className="[font-family:var(--font-code)] text-lg leading-none font-bold tabular-nums">{clock}</span>
             {urgency === "critical" && (
                 <span className="hidden text-xs font-bold lg:inline">{t("exam.clock.lastMinute")}</span>

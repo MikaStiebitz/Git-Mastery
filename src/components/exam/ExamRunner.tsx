@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ArrowRight, Check, GitGraph as GitGraphIcon, RotateCcw, ScrollText } from "lucide-react";
 import { ClientOnly } from "~/components/ClientOnly";
 import { CommitDialog } from "~/components/CommitDialog";
@@ -294,6 +294,34 @@ export function ExamRunner({
         [updateAttempt],
     );
 
+    // "Next task" goes away with the task it sat in. Where the new terminal doesn't take the focus
+    // (phones), the new task's heading does, so keyboard and screen reader users land on it.
+    const headingRef = useRef<HTMLHeadingElement>(null);
+    const focusHeadingRef = useRef(false);
+    useEffect(() => {
+        if (!focusHeadingRef.current) return;
+        focusHeadingRef.current = false;
+        const active = document.activeElement;
+        if (!active || active === document.body) headingRef.current?.focus();
+    }, [index]);
+    const goToNext = (position: number) => {
+        focusHeadingRef.current = true;
+        selectTask(position);
+    };
+
+    // Arrow keys move between the two tabs, as the tab pattern promises; Tab leaves the list.
+    const tabKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+        const order = ["task", "graph"] as const;
+        const step = { ArrowRight: 1, ArrowLeft: -1, Home: -2, End: 2 }[event.key];
+        if (step === undefined) return;
+        event.preventDefault();
+        const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
+        const from = order.indexOf(panel);
+        const to = Math.abs(step) === 2 ? (step > 0 ? 1 : 0) : (from + (rtl ? -step : step) + 2) % 2;
+        setPanel(order[to]!);
+        document.getElementById(`exam-tab-${order[to]}`)?.focus();
+    };
+
     const resetTask = useCallback(() => {
         session.reset();
         owedRef.current.delete(task.id);
@@ -360,7 +388,10 @@ export function ExamRunner({
                         {fill(t("exam.task.counter"), { n: index + 1, total: tasks.length })} · {t("exam.title")} ·{" "}
                         {t(`difficulty.${course}`)}
                     </p>
-                    <h1 className="font-display text-gm-ink mt-1 text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
+                    <h1
+                        ref={headingRef}
+                        tabIndex={-1}
+                        className="font-display text-gm-ink mt-1 scroll-mt-40 text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] outline-none sm:text-3xl sm:[overflow-wrap:normal]">
                         {title}
                     </h1>
                 </header>
@@ -371,13 +402,15 @@ export function ExamRunner({
                             <div
                                 role="tablist"
                                 aria-label={title}
+                                onKeyDown={tabKeys}
                                 className="gm-inset flex min-w-0 items-center gap-1 self-start p-1">
                                 <button
                                     type="button"
                                     role="tab"
                                     id="exam-tab-task"
                                     aria-selected={panel === "task"}
-                                    aria-controls="exam-panel-task"
+                                    aria-controls={panel === "task" ? "exam-panel-task" : undefined}
+                                    tabIndex={panel === "task" ? 0 : -1}
                                     onClick={() => setPanel("task")}
                                     className={tabClass(panel === "task")}>
                                     <ScrollText className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -388,7 +421,8 @@ export function ExamRunner({
                                     role="tab"
                                     id="exam-tab-graph"
                                     aria-selected={panel === "graph"}
-                                    aria-controls="exam-panel-graph"
+                                    aria-controls={panel === "graph" ? "exam-panel-graph" : undefined}
+                                    tabIndex={panel === "graph" ? 0 : -1}
                                     onClick={() => setPanel("graph")}
                                     className={tabClass(panel === "graph")}>
                                     <GitGraphIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -425,7 +459,7 @@ export function ExamRunner({
                                             {nextOpen !== null && (
                                                 <button
                                                     type="button"
-                                                    onClick={() => selectTask(nextOpen)}
+                                                    onClick={() => goToNext(nextOpen)}
                                                     className="btn-arcade btn-arcade-sm btn-arcade-lime shrink-0">
                                                     {t("exam.task.next")}
                                                     <ArrowRight
@@ -491,7 +525,7 @@ export function ExamRunner({
 
                         {/* Outside the scrolling area: however long the brief, the way back to a clean
                             start stays in reach. */}
-                        <div className="border-gm-line mx-3 flex shrink-0 items-center justify-between gap-3 border-t-2 py-3 sm:mx-5">
+                        <div className="border-gm-line mx-3 flex shrink-0 flex-col items-start gap-2 border-t-2 py-3 min-[420px]:flex-row min-[420px]:items-center min-[420px]:justify-between min-[420px]:gap-3 sm:mx-5">
                             <p className="text-gm-ink-dim min-w-0 text-xs leading-relaxed">
                                 {t("exam.task.keepsState")}
                             </p>
