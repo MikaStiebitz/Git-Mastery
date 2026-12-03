@@ -53,6 +53,11 @@ export interface WorkContext {
     cloneUrl?: string | null;
     /** The repository's folder, relative to the terminal's, when the terminal is outside of it. */
     enterPath?: string | null;
+    /**
+     * The terminal's folder relative to the repository root ("" or missing: the root itself), when
+     * the terminal is inside the repository. Per-file commands are written relative to it.
+     */
+    cwd?: string;
 }
 
 /** A path as the terminal's parser reads it: bare when safe, double-quoted otherwise. */

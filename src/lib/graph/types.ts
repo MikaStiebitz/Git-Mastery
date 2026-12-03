@@ -52,6 +52,11 @@ export interface WorkState {
     untracked: string[];
     /** Unmerged paths (conflicts). */
     conflicted: string[];
+    /**
+     * Staged paths that the next commit deletes (`git rm`, or a deleted file that was staged): a
+     * subset of `staged`. Optional so hand-built snapshots can leave it out; missing means none.
+     */
+    removed?: string[];
 }
 
 /** Everything the graph and the explanation need to know about a repository at one moment. */

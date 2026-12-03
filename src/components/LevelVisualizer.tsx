@@ -99,6 +99,11 @@ interface LevelVisualizerProps {
      * Card picking in visual mode is not affected.
      */
     interactive?: boolean;
+    /**
+     * Id of the text description of this graph (GraphTextDescription). A page with two graphs gives
+     * each its own id.
+     */
+    describedBy?: string;
 }
 
 /** What the action sheet is open for. Rebuilt from the live repository on every render. */
@@ -148,6 +153,7 @@ export function LevelVisualizer({
     pickTargets = null,
     hideHint = false,
     interactive = true,
+    describedBy = "graph-text-description",
 }: LevelVisualizerProps) {
     const {
         fileSystem,
@@ -958,7 +964,7 @@ export function LevelVisualizer({
                     ref={scrollerRef}
                     role="region"
                     aria-label={t("graph.canvas.label")}
-                    aria-describedby="graph-text-description"
+                    aria-describedby={describedBy}
                     className="gm-inset gm-scroll relative flex-1 overflow-auto [background-image:radial-gradient(var(--color-gm-grape-edge)_1px,transparent_1.1px)] [background-size:22px_22px]"
                     onClick={() => {
                         if (menu) closeMenu(false);

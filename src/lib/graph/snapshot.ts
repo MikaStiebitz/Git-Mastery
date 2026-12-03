@@ -30,13 +30,14 @@ function readOperation(repo: GitRepository): RepoOperation | null {
 }
 
 function readWork(repo: GitRepository): WorkState {
-    const work: WorkState = { staged: [], modified: [], untracked: [], conflicted: [] };
+    const work: WorkState = { staged: [], modified: [], untracked: [], conflicted: [], removed: [] };
     for (const entry of repo.statusEntries()) {
         if (entry.index === "U") {
             work.conflicted.push(entry.path);
             continue;
         }
         if (entry.index !== " ") work.staged.push(entry.path);
+        if (entry.index === "D") work.removed!.push(entry.path);
         if (entry.worktree === "?") work.untracked.push(entry.path);
         else if (entry.worktree !== " ") work.modified.push(entry.path);
     }
