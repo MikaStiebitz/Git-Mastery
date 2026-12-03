@@ -122,7 +122,8 @@ export class AutocompleteService {
                 commandName === "git add" ||
                 commandName === "git rm" ||
                 commandName === "git checkout" ||
-                commandName === "git restore"
+                commandName === "git restore" ||
+                commandName === "git mergetool"
             ) {
                 // For Git commands with subcommands, use the remaining parts as file path
                 filePart = parts.slice(2).join(" ");

@@ -334,20 +334,19 @@ const levels = {
         "git checkout, yıllarca branch işlemlerinin BAŞ komutuydu. Pek çok geliştirici ve araç hâlâ onu kullanıyor. İkisini birden bilmek, farklı proje ve takımlarda seni çok daha esnek kılar.",
     "branches.level4.story.taskIntroduction": "Klasik git checkout komutunu kullanarak başka bir branch'e geç.",
 
-    "branches.level5.name": "Switch ile Branch Oluşturma",
-    "branches.level5.description": "Tek adımda yeni bir branch oluştur ve ona geç",
-    "branches.level5.objective1": "Yeni bir branch oluştur",
-    "branches.level5.hint1": "`git switch -c <new-branch-name>` komutunu kullan",
-    "branches.level5.hint2": "-c bayrağı, switch komutuna yeni bir branch oluşturmasını söyler",
-    "branches.level5.requirement1.description": "git switch -c kullanarak yeni bir branch oluştur ve ona geç",
-    "branches.level5.requirement1.success": "Mükemmel! Artık branch oluşturmanın iki yöntemine de hâkimsin.",
-    "branches.level5.story.title": "Hızlı Branch Oluşturma",
+    "branches.level5.name": "Checkout ile Branch Oluştur",
+    "branches.level5.description": "Klasik yoldan bir branch oluştur ve ona geç",
+    "branches.level5.objective1": "git checkout -b ile yeni bir branch oluştur ve ona geç",
+    "branches.level5.hint1": "`git checkout -b <yeni-branch-adı>` komutunu kullan",
+    "branches.level5.hint2": "-b, checkout'a önce branch'i oluşturmasını söyler. `git switch -c` ile aynı işi yapar",
+    "branches.level5.requirement1.description": "git checkout -b ile yeni bir branch oluştur ve ona geç",
+    "branches.level5.requirement1.success": "Mükemmel! Artık branch oluşturup ona geçmenin iki yolunu da biliyorsun.",
+    "branches.level5.story.title": "Klasik Yol",
     "branches.level5.story.narrative":
-        "\"İşine yarayacak bir püf noktası daha,\" diyor Sarah. \"Yeni bir branch oluşturup aynı anda ona geçmek için 'git switch -c' kullanabilirsin.\"\n\nAçıklıyor: \"Bu, Git'teki modern yoldur. -c bayrağı 'create' anlamına gelir ve eski 'git checkout -b' ile tam olarak aynı işi yapar; ama daha net ve daha anlaşılırdır.\"",
+        '"Her yerde göreceğin bir komut daha," diyor Sarah. "`git switch` yokken herkes branch\'leri `git checkout -b` ile oluştururdu. Eski eğitimler, Stack Overflow cevapları ve pek çok iş arkadaşın hâlâ onu kullanıyor."\n\nAçıklıyor: "`git checkout -b yeni-ad` branch\'i oluşturur ve ona geçer, tıpkı `git switch -c yeni-ad` gibi. -b, branch demek. Hangisini istersen kullan ama ikisini de tanıman gerekir."',
     "branches.level5.story.realWorldContext":
-        "switch -c kalıbı, branch oluşturup ona geçmenin modern ve önerilen yöntemidir. Git 2.23 ile, branch işlemlerini checkout'un diğer işlevlerinden ayırmak ve onları daha anlaşılır kılmak için getirildi.",
-    "branches.level5.story.taskIntroduction":
-        "git switch -c kullanarak yeni bir branch oluştur ve otomatik olarak ona geç.",
+        "`git checkout -b` Git'in ilk günlerinden beri var ve her yerde çalışır. Git 2.23'ten beri `git switch -c` aynı işi daha anlaşılır bir adla yapar, çünkü `git checkout` dosyaları da geri yükler ve bu kolayca karıştırılır.",
+    "branches.level5.story.taskIntroduction": "`git checkout -b` ile yeni bir branch oluştur ve ona geç.",
 
     // Level Content - Merge Stage
     "merge.name": "Branch'leri Merge Etmek",
@@ -362,7 +361,7 @@ const levels = {
     "merge.level1.requirement1.success": "Harika! Özellik develop'a entegre edildi.",
     "merge.level1.story.title": "Kod İncelemesi ve Entegrasyon",
     "merge.level1.story.narrative":
-        '"Özelliğin hazır!", diyor takım lideri Sarah. "Ama main\'e push\'lamadan önce onu develop branch\'ine merge edip test etmemiz gerek."\n\nAçıklıyor: "Profesyonel takımlarda asla doğrudan main\'e merge etmeyiz. Önce test için feature → develop, sonra üretim için develop → main."',
+        '"Özelliğin hazır!", diyor kıdemli geliştirici Sarah. "Ama main\'e push\'lamadan önce onu develop branch\'ine merge edip test etmemiz gerek."\n\nAçıklıyor: "Profesyonel takımlarda asla doğrudan main\'e merge etmeyiz. Önce test için feature → develop, sonra üretim için develop → main."',
     "merge.level1.story.realWorldContext":
         "🔍 İyi Uygulama: Pull Request'ler\n\nGerçek projelerde şimdi GitHub/GitLab üzerinde bir Pull Request (PR) ya da Merge Request (MR) açardın:\n\n1️⃣ Feature branch'ini push'larsın\n\n2️⃣ Bir PR açarsın: feature/user-auth → develop\n\n3️⃣ Takım arkadaşların kodunu inceler\n\n4️⃣ Onaydan sonra PR merge edilir\n\nBöylece merge öncesinde kod incelemesi, tartışma ve otomatik testler mümkün olur! 🚀",
     "merge.level1.story.taskIntroduction":
@@ -617,11 +616,11 @@ Hadi bu üç tekniği deneyelim! 🚀`,
     "reset.level2.objective1": "Hatalı olan son commit'i tamamen at",
     "reset.level2.objective2": "Hiçbir şey yapmadığını görmek için HEAD'e reset at",
     "reset.level2.objective3": "Birden fazla commit geriye atla ve her şeyi at",
-    "reset.level2.hint1": "⚠️  UYARI: --hard YIKICIDIR! Tüm değişiklikler kalıcı olarak kaybolur!",
+    "reset.level2.hint1": "⚠️  UYARI: --hard YIKICIDIR! Commit'lenmemiş değişiklikler kalıcı olarak kaybolur!",
     "reset.level2.hint2": "Önce neyi kaybedeceğini kontrol et: git log --oneline",
     "reset.level2.hint3": "git reset --hard HEAD~1 son commit'i VE tüm değişiklikleri kaldırır",
     "reset.level2.hint4": "git reset --hard HEAD hiçbir şey yapmaz (zaten HEAD'desin)",
-    "reset.level2.hint5": "git reset --hard HEAD~3 3 commit geriye gider ve her şeyi siler",
+    "reset.level2.hint5": 'git reset --hard HEAD~2 2 commit geriye, "Add user dashboard" commit\'ine gider',
     "reset.level2.hint6": "Kötü kodu tamamen çöpe atmak istediğinde bunu kullan",
     "reset.level2.hint7": "💡 Gerçek hayatta: --hard'ı yalnızca push'lamadığın kodda kullan!",
     "reset.level2.requirement1.description": "--hard kullanarak son commit'i at",
@@ -631,86 +630,8 @@ Hadi bu üç tekniği deneyelim! 🚀`,
     "reset.level2.requirement3.description": "--hard kullanarak birden fazla commit'i at",
     "reset.level2.requirement3.success": "💥 Birden fazla commit yok oldu! Çalışma alanın yine tertemiz!",
     "reset.level2.story.title": "git reset --hard'ı Anlamak - NÜKLEER SEÇENEK",
-    "reset.level2.story.narrative": `⚠️  **git reset --hard'ı Anlamak - NÜKLEER SEÇENEK**
-
-**Durum:**
-Cuma akşamı. Bütün gün yeni bir özellik üzerinde deneme yaptın:
-- Commit 6: "Try experimental algorithm v3" - Tamamen bozuk! 💀
-- Commit 5: "Try experimental algorithm v2" - Hâlâ bozuk! 🐛
-- Commit 4: "Try experimental algorithm v1" - Yok, olmadı! ❌
-- Commit 3: "Add user dashboard" - Bu çalışıyordu! ✅
-- Commit 2: "Add user authentication" - İyi ✅
-- Commit 1: "Initial project" - İyi ✅
-
-Şunu fark ediyorsun: Bu denemeler çöp. Onların YOK olmasını istiyorsun. Sonsuza dek. 💣
-
-**git reset --hard nedir?**
-Kutu benzetmesini hatırlıyor musun? 📦📦📦
-
-\`git reset --soft\` kutuları kaldırıyor ama içindekileri hazırlık masasında bırakıyordu.
-
-\`git reset --hard\` ise kutuları kaldırır VE içindeki her şeyi çöpe atar! 🗑️
-
-**⚠️  KRİTİK: Bu işlem YIKICI ve KALICIDIR!**
-- Commit'ler geçmişten silinir
-- TÜM dosya değişiklikleri silinir
-- Çalışma dizini temizlenir
-- Staging alanı boşaltılır
-- **GERİ ALMA YOKTUR!**
-
-**git reset --hard Kullanmanın Üç Yolu:**
-
-**1. Son commit'i yok etmek (en yaygını):**
-\`git reset --hard HEAD~1\`
-- Son commit'i kaldırır
-- O commit'teki tüm değişiklikleri siler
-- Çalışma dizini bir önceki commit'teki hâline döner
-- ⚠️  Değişiklikler SONSUZA DEK GİTTİ!
-
-**2. HEAD'e reset atmak (öğretici - hiçbir şey yapmaz):**
-\`git reset --hard HEAD\`
-- "Çalışma alanımı HEAD gibi yap" demektir
-- Zaten HEAD'de olduğun için hiçbir şey değişmez
-- Şunu anlamak için iyi: HEAD = mevcut konum
-
-**3. Birden fazla commit'i yok etmek:**
-\`git reset --hard HEAD~4\`
-- 4 commit geriye gider
-- 4 commit'in tamamı geçmişten SİLİNİR
-- O commit'lerdeki tüm değişiklikler SİLİNİR
-- Sanki hiç var olmamışlar gibi! 👻
-
-**--hard Ne Zaman Kullanılır:**
-- ✅ Deneme başarısız oldu, çöpe at
-- ✅ Her şeyi bozdun, sıfırdan başlaman lazım
-- ✅ Yanlışlıkla gizli anahtar/parola commit'ledin
-- ❌ Zaten push'ladığın commit'lerde ASLA!
-- ❌ Değişikliklere ileride ihtiyacın olabilirse ASLA!
-
-**Görevin:**
-
-**1. Adım:** Bozuk olan son commit'i yok et
-\`git reset --hard HEAD~1\`
-\`git status\` ile kontrol et - çalışma alanın tertemiz! 🧹
-
-**2. Adım:** HEAD'e reset atmayı dene (güvenli pratik)
-\`git reset --hard HEAD\`
-Hiçbir şey olmaz - zaten oradasın!
-
-**3. Adım:** Başarısız denemelerin hepsini yok et
-\`git reset --hard HEAD~3\`
-3 kötü commit'in hepsi gitti! Sanki o cuma hiç yaşanmamış gibi! 😅
-
-**Unutma:**
-- 💥 Bu, NÜKLEER SEÇENEKTİR
-- 🗑️  Her şey silinir - hem commit'ler hem değişiklikler
-- ⏪ Geri alınamaz (commit hash'i elinde yoksa)
-- 🎯 Yalnızca %100 eminsen kullan
-- ⚠️  Push'lanmış commit'lerde ASLA kullanma!
-
-**Bir Bilgi:** Profesyonel geliştiriciler her şeye sıfırdan başlamak istediklerinde "buna hard reset atıyorum" derler! 🔥
-
-Güvenli yıkım pratiği yapmaya hazır mısın? Hadi başlayalım! 💪`,
+    "reset.level2.story.narrative":
+        "⚠️  **git reset --hard'ı Anlamak - NÜKLEER SEÇENEK**\n\n**Durum:**\nCuma akşamı. Bütün gün yeni bir özellik üzerinde deneme yaptın:\n- Commit 6: \"Try experimental algorithm v3\" - Tamamen bozuk! 💀\n- Commit 5: \"Try experimental algorithm v2\" - Hâlâ bozuk! 🐛\n- Commit 4: \"Try experimental algorithm v1\" - Yok, olmadı! ❌\n- Commit 3: \"Add user dashboard\" - Bu çalışıyordu! ✅\n- Commit 2: \"Add user authentication\" - İyi ✅\n- Commit 1: \"Initial project\" - İyi ✅\n\nŞunu fark ediyorsun: Bu denemeler çöp. Onların YOK olmasını istiyorsun. Sonsuza dek. 💣\n\n**git reset --hard nedir?**\nKutu benzetmesini hatırlıyor musun? 📦📦📦\n\n`git reset --soft` kutuları kaldırıyor ama içindekileri hazırlık masasında bırakıyordu.\n\n`git reset --hard` ise kutuları kaldırır VE içindeki her şeyi çöpe atar! 🗑️\n\n**⚠️  KRİTİK: Bu işlem YIKICIDIR!**\n- Commit'ler branch'inden kaybolur (yalnızca reflog onları bir süre hatırlar)\n- TÜM dosya değişiklikleri silinir\n- Çalışma dizini temizlenir\n- Staging alanı boşaltılır\n- **Commit'lenmemiş değişiklikler kalıcı olarak kaybolur: Git onları hiç kaydetmedi!**\n\n**git reset --hard Kullanmanın Üç Yolu:**\n\n**1. Son commit'i yok etmek (en yaygını):**\n`git reset --hard HEAD~1`\n- Son commit'i kaldırır\n- O commit'teki tüm değişiklikleri siler\n- Çalışma dizini bir önceki commit'teki hâline döner\n- ⚠️  Commit'lenmemiş değişiklikler SONSUZA DEK gider!\n\n**2. HEAD'e reset atmak (öğretici - hiçbir şey yapmaz):**\n`git reset --hard HEAD`\n- \"Çalışma alanımı HEAD gibi yap\" demektir\n- Zaten HEAD'de olduğun için hiçbir şey değişmez\n- Şunu anlamak için iyi: HEAD = mevcut konum\n\n**3. Birden fazla commit'i yok etmek:**\n`git reset --hard HEAD~4`\n- 4 commit geriye gider\n- 4 commit'in tamamı geçmişten SİLİNİR\n- O commit'lerdeki tüm değişiklikler SİLİNİR\n- Sanki hiç var olmamışlar gibi! 👻\n\n**--hard Ne Zaman Kullanılır:**\n- ✅ Deneme başarısız oldu, çöpe at\n- ✅ Her şeyi bozdun, sıfırdan başlaman lazım\n- ✅ Yanlışlıkla gizli anahtar/parola commit'ledin\n- ❌ Zaten push'ladığın commit'lerde ASLA!\n- ❌ Değişikliklere ileride ihtiyacın olabilirse ASLA!\n\n**Görevin:**\n\n**1. Adım:** Bozuk olan son commit'i yok et\n`git reset --hard HEAD~1`\n`git status` ile kontrol et - çalışma alanın tertemiz! 🧹\n\n**2. Adım:** HEAD'e reset atmayı dene (güvenli pratik)\n`git reset --hard HEAD`\nHiçbir şey olmaz - zaten oradasın!\n\n**3. Adım:** Başarısız denemelerin hepsini yok et\n`git reset --hard HEAD~2`\nSon iki deneme de gitti ve yeniden \"Add user dashboard\" commit'indesin. Sanki o cuma hiç yaşanmamış gibi! 😅\n\n**Unutma:**\n- 💥 Bu, NÜKLEER SEÇENEKTİR\n- 🗑️  Her şey silinir - hem commit'ler hem değişiklikler\n- ⏪ Commit'ler hâlâ `git reflog` ile kurtarılabilir, commit'lenmemiş iş kurtarılamaz\n- 🎯 Yalnızca %100 eminsen kullan\n- ⚠️  Push'lanmış commit'lerde ASLA kullanma!\n\n**Bir Bilgi:** Profesyonel geliştiriciler her şeye sıfırdan başlamak istediklerinde \"buna hard reset atıyorum\" derler! 🔥\n\nGüvenli yıkım pratiği yapmaya hazır mısın? Hadi başlayalım! 💪",
     "reset.level2.story.realWorldContext":
         "--hard reset güçlü ama tehlikeli bir araçtır. Gerçekten temiz bir sayfa açman gerektiğinde kullanılır. Takım çalışmasında push'lanmış commit'lerde reset kullanırken dikkatli ol - başkalarının kafasını karıştırabilir.",
     "reset.level2.story.taskIntroduction":
@@ -882,7 +803,7 @@ Hadi profesyonel seviyede Git pratiği yapalım! 🚀`,
     "rebase.level4.story.narrative":
         "\"Görüyorum ki sen özelliğin üzerinde çalışırken bir başkası main branch'ine değişiklikler push'lamış,\" diye belirtiyor Sarah. \"Çalışmanı merge etmeden önce bu son değişiklikleri de almalısın.\"\n\nDevam ediyor: \"main'i kendi branch'ine merge edip bir merge commit'i oluşturmak yerine, branch'ini main üzerine rebase etmeni öneririm. Böylece geçmiş daha temiz kalır.\"",
     "rebase.level4.story.realWorldContext":
-        "Birlikte çalışılan ortamlarda main branch'i sık sık güncellenir. Feature branch'lerini main üzerine rebase etmek; merge çakışmalarından kaçınmaya yardımcı olan ve feature branch'lerini güncel tutan yaygın bir iş akışıdır.",
+        "Ekiplerde main sürekli değişir. Özellik branch'ini main üzerine rebase etmek onu güncel tutar ve temiz, doğrusal bir geçmiş sağlar. Çakışmaları ortadan kaldırmaz: commit'lerin main'deki yeni commit'lerle aynı satırlara dokunuyorsa, çakışmaları rebase sırasında, commit commit, kendi branch'inde çözersin.",
     "rebase.level4.story.taskIntroduction":
         "Son değişiklikleri almak için feature branch'ini güncellenmiş main branch'i üzerine rebase et.",
 
@@ -908,7 +829,7 @@ Hadi profesyonel seviyede Git pratiği yapalım! 🚀`,
     "advanced.level1.requirement3.success": "Harika! Tag'lerin artık takımın erişimine açık.",
     "advanced.level1.story.title": "Kilometre Taşlarını İşaretlemek",
     "advanced.level1.story.narrative":
-        "\"Sürüm 1.0'ı üretime almak üzereyiz,\" diye duyuruyor takım liderin. \"Bunu yapmadan önce bu commit'i tag'lememiz gerek. Tag'ler Git geçmişindeki yer imleri gibidir - sürümler gibi önemli noktaları işaretler.\"\n\nDevam ediyor: \"Yeni commit'lerle birlikte ilerleyen branch'lerin aksine tag'ler sabit kalır. Yani yıllar sonra bile v1.0'da tam olarak neyi yayınladığımıza geri dönebiliriz.\"\n\n\"Profesyonel takımlarda her üretim sürümü tag'lenir. Hata ayıklama, geri dönüşler ve değişiklik kayıtları için vazgeçilmezdir.\"",
+        '"Hata düzeltmeleri bitti ve 1.0.1 sürümü bugün canlıya çıkıyor," diye duyuruyor Sarah. "Yayına almadan önce bu commit\'e tag koyuyoruz. Tag\'ler Git geçmişindeki yer imleri gibidir: sürümler gibi önemli noktaları işaretler."\n\nDevam ediyor: "Her yeni commit\'le ilerleyen bir branch\'in aksine tag yerinde durur. Böylece yıllar sonra bile v1.0.1 olarak yayınladığımız şeyi tam olarak checkout edebiliriz. `-a` ile annotated bir tag kullan: kimin, ne zaman koyduğunu ve bir mesajı da saklar."\n\n"Bir şey daha: normal bir `git push` tag\'leri göndermez. Ekip ve derleme sunucusu görsün diye onları `git push --tags` ile gönder."',
     "advanced.level1.story.realWorldContext":
         "Tag'ler, sürümleri işaretlemede sektör standardıdır. Anlamsal sürümlemeyi (v1.0.0) mümkün kılar, geri dönüşleri güvenli hâle getirir ve takımların belirli sürümler hakkında konuşmasını kolaylaştırır.",
     "advanced.level1.story.taskIntroduction":
@@ -952,7 +873,8 @@ Hadi profesyonel seviyede Git pratiği yapalım! 🚀`,
         '"Bu commit bir şeyi bozmuş ama neyin değiştiğini çıkaramıyorum," diyor takım arkadaşın.\n\n"git show kullan!" diye yanıtlıyorsun kendinden emin bir şekilde. "Bir commit hakkında her şeyi gösterir: mesajı, kimin ne zaman yaptığını ve en önemlisi - asıl kod değişikliklerini."\n\n"Commit\'ler için bir büyüteç gibidir. Kod incelemeleri, hata ayıklama ve iş arkadaşlarının neyi değiştirdiğini anlamak için vazgeçilmezdir."',
     "advanced.level3.story.realWorldContext":
         "git show, kod incelemesi ve hata ayıklama için temel bir araçtır. Pull request'lerde ve sorunları araştırırken sürekli kullanılır.",
-    "advanced.level3.story.taskIntroduction": "En son commit'i incele: git show",
+    "advanced.level3.story.taskIntroduction":
+        "`git log --oneline` ile bir commit hash'i bul, sonra o commit'i `git show <hash>` ile incele.",
 
     // Workflow Stage
     "workflow.name": "Git İş Akışları",
@@ -1351,59 +1273,29 @@ Hadi kodunu takım için hazırlayalım! 🚀`,
     "mastery.level1.story.taskIntroduction":
         "Değişiklikleri örtüşen üç feature branch'ini merge et ve birleşik bir kod tabanı oluşturmak için tüm çakışmaları çöz.",
 
-    "mastery.level2.name": "Git Hook'ları ve Otomasyon",
-    "mastery.level2.description":
-        "İş akışlarını otomatikleştirmek ve kalite standartlarını uygulatmak için Git hook'ları kur",
-    "mastery.level2.objective1": "Kod kalitesi için pre-commit hook'ları oluştur",
-    "mastery.level2.objective2": "Bildirimler için post-commit hook'ları ayarla",
-    "mastery.level2.objective3": "Sunucu tarafı hook'ları kur",
-    "mastery.level2.objective4": "Otomatik iş akışı hatları kur",
-    "mastery.level2.hint1": "pre-commit hook'ları, commit oluşturulmadan önce çalışır",
-    "mastery.level2.hint2": "post-commit hook'ları, başarılı commit'lerden sonra çalışır",
-    "mastery.level2.hint3": "pre-commit hook'larında commit'i engellemek için çıkış kodlarını kullan",
-    "mastery.level2.hint4": "Sunucu tarafı hook'ları neyin push'lanabileceğini denetler",
-    "mastery.level2.requirement1.description": "pre-commit hook'unu çalıştırılabilir yap",
-    "mastery.level2.requirement1.success": "pre-commit hook'u etkinleştirildi!",
-    "mastery.level2.requirement2.description": "pre-commit hook'unu test etmek için dosyaları staging'e al",
-    "mastery.level2.requirement2.success": "Dosyalar staging'e alındı!",
-    "mastery.level2.requirement3.description": "Kalite kontrollerini tetiklemek için bir commit dene",
-    "mastery.level2.requirement3.success": "Kalite kontrollerinden geçildi!",
+    "mastery.level2.name": "Git Hook'larıyla Çalışmak",
+    "mastery.level2.description": "Bir pre-commit hook'unun neyi kontrol ettiğini gör ve ondan geçen bir commit yap",
+    "mastery.level2.objective1": "Değişikliğini git diff ile hook'un göreceği şekilde incele",
+    "mastery.level2.objective2": "Koda gömülü API anahtarını kaldır ve değişikliğini stage'le",
+    "mastery.level2.objective3": "pre-commit hook'undan geçen bir değişikliği commit'le",
+    "mastery.level2.hint1": "`cat .git/hooks/pre-commit`, Git'in her commit'ten önce çalıştırdığı betiği gösterir",
+    "mastery.level2.hint2": "`git diff`, `sk-test-` içeren satırı gösterir: hook'un engelleyeceği şey tam olarak bu",
+    "mastery.level2.hint3":
+        "`src/main.js`'i düzenle ve anahtarı bir ortam değişkeninden oku, örneğin `const apiKey = process.env.PRICE_API_KEY;`",
+    "mastery.level2.hint4": 'Sonra `git add src/main.js` ve `git commit -m "Load price API key from environment"`',
+    "mastery.level2.requirement1.description": "Değişikliğini git diff ile incele",
+    "mastery.level2.requirement1.success": "Yakaladın: koda gömülü bir API anahtarı. Hook bu commit'i durdururdu.",
+    "mastery.level2.requirement2.description": "src/main.js'i API anahtarı olmadan stage'le",
+    "mastery.level2.requirement2.success": "Stage'lendi ve ortada anahtar yok. Hook'un araması boş dönerdi.",
+    "mastery.level2.requirement3.description": "Temizlenmiş değişikliği commit'le",
+    "mastery.level2.requirement3.success": "Commit'lendi! Lint, testler ve gizli bilgi kontrolü hepsi geçerdi.",
     "mastery.level2.story.title": "Kalite Bekçisi",
-    "mastery.level2.story.narrative": `⚡ DevOps Mühendisliğine terfi ettin ve ilk görevin "Kalite Bekçisi"ni hayata geçirmek - kötü kodun repository'ye girmesini engelleyen otomatik bir sistem.
-
-Geliştirme takımı hızla büyüyor ve büyümeyle birlikte tutarsızlık da geliyor:
-- Düzgün test edilmeden atılan commit'ler
-- Kod stili ihlalleri
-- Yanlışlıkla commit'lenen gizli anahtarlar
-- main'e push'lanan bozuk build'ler
-
-Takım liderin Sarah vizyonu anlatıyor:
-
-"Kalite standartlarımızı uygulatmak için otomasyona ihtiyacımız var. Her commit otomatik olarak şunlar açısından kontrol edilmeli:
-- Lint ve kod stili
-- Birim testlerin geçmesi
-- Güvenlik açıkları
-- Commit mesajı standartları"
-
-"Git hook'ları bunun için birebir. Git iş akışının belirli noktalarında çalışan betiklerdir. Onları, kodun geçmesi gereken kalite kapıları gibi düşün."
-
-Hook ekosistemi:
-- pre-commit: Commit oluşturulmadan önce kontrolleri çalıştırır
-- pre-push: Remote'a push'lamadan önce doğrulama yapar
-- post-commit: Bildirim gönderir veya build tetikler
-- Sunucu tarafı hook'lar: Neyin push'lanabileceğini denetler
-
-Görevin:
-1. Kalite kontrolleri için bir pre-commit hook'u kur
-2. Otomatik test ve lint ayarla
-3. Bildirim sistemleri oluştur
-4. Kapsamlı bir kalite hattı kur
-
-Bu, takımındaki her geliştiriciye fayda sağlayacak bir altyapı işi. Sadece kod yazmıyorsun - kod kalitesinin temelini atıyorsun.`,
+    "mastery.level2.story.narrative":
+        "Geçen ay biri depoya bir test API anahtarı push etti ve ekip bütün bir öğleden sonrayı her yerde anahtar değiştirerek geçirdi. O zamandan beri her geliştiricinin deposunda bir **pre-commit hook**'u var.\n\n\"Hook, `.git/hooks/` içindeki bir betiktir,\" diye açıklıyor Alex. \"Git bir commit oluşturmadan hemen önce `pre-commit`'i çalıştırır. Betik hatayla biterse commit iptal edilir. Bizimki linter'ı ve testleri çalıştırır, stage'lenmiş değişikliklerde API anahtarı arar. Bir bak: `cat .git/hooks/pre-commit`.\"\n\nYeni fiyat özelliğin çalışıyor ama `src/main.js` içinde `const apiKey = 'sk-test-51Hx9f2';` yazıyor. Hook bu commit'i engellerdi.\n\n\"Değişikliğini `git diff` ile kontrol et, sonra anahtarı koda yapıştırmak yerine bir ortam değişkeninden oku. Dosyayı stage'le ve commit'le.\"\n\n*Not: bu simülatör hook betiklerini çalıştırmaz. Gerçek Git bunu her commit'ten önce çalıştırırdı; burada seviye aynı kuralı senin için kontrol eder.*",
     "mastery.level2.story.realWorldContext":
-        "Git hook'ları, profesyonel geliştirme ortamlarında otomatik kalite güvencesi ve iş akışı otomasyonu kurmak için vazgeçilmezdir.",
+        "Hook'lar .git/hooks içinde durur ve Git burayı asla commit'lemez; bu yüzden ekipler onları Husky, pre-commit ya da lefthook gibi araçlarla herkese kurar. Hook bir güvenlik ağıdır, garanti değil: `git commit --no-verify` onu atlar. Ve bir sır push edildiyse silmek yetmez. Anahtarı değiştir.",
     "mastery.level2.story.taskIntroduction":
-        "Standartları uygulatan ve takım verimliliğini artıran otomatik kalite sistemleri kurmak için Git hook'larında ustalaş.",
+        "Değişikliğini `git diff` ile incele, anahtarı `src/main.js`'ten kaldır, sonra stage'le ve commit'le.",
 
     "mastery.level3.name": "Git Ustalığı: Son Sınav",
     "mastery.level3.description":
@@ -1570,7 +1462,7 @@ Ustalığını kanıtlamaya hazır mısın? Saat işliyor...`,
     "archaeology.level3.requirement3.success": "Kurtarma branch'i oluşturuldu!",
     "archaeology.level3.story.title": "Büyük Git Felaket Kurtarma Operasyonu",
     "archaeology.level3.story.narrative":
-        "Saat cuma 16:30. Takım arkadaşın Jake panik hâlinde: 'Yanlışlıkla git reset --hard çalıştırdım ve iki haftalık emeğimi kaybettim! Kimlik doğrulama sistemi, arayüz bileşenleri, testler - hepsi gitti!' Ama sen biliyorsun: Git asla unutmaz. Git reflog her commit'i, branch geçişini, merge'ü ve reset'i kaydeder. 'Silinmiş' commit'ler bile reflog'da 90 gün durur. Görevin: `git reflog` çalıştır, kaybolan commit'leri bul ve Jake'in çalışmasını `git reset --hard` ile ve bir kurtarma branch'i oluşturarak geri getir. Kahraman olma vakti!",
+        "Saat cuma 16:30. Takım arkadaşın Jake panik hâlinde: 'Yanlışlıkla git reset --hard çalıştırdım ve iki haftalık emeğimi kaybettim! Kimlik doğrulama sistemi, arayüz bileşenleri, testler - hepsi gitti!' Ama sen biliyorsun: Git asla unutmaz. Git reflog her commit'i, branch geçişini, merge'ü ve reset'i kaydeder. 'Silinmiş' commit'ler bile bir süre reflog'da kalır: hiçbir branch onları göstermediğinde varsayılan olarak 30 gün. Görevin: `git reflog` çalıştır, kaybolan commit'leri bul ve Jake'in çalışmasını `git reset --hard` ile ve bir kurtarma branch'i oluşturarak geri getir. Kahraman olma vakti!",
     "archaeology.level3.story.realWorldContext":
         "Git reflog, geliştiricileri felaket boyutundaki veri kayıplarından kurtarabilen güçlü bir kurtarma aracıdır.",
     "archaeology.level3.story.taskIntroduction":
@@ -1591,7 +1483,7 @@ Ustalığını kanıtlamaya hazır mısın? Saat işliyor...`,
         "Harika! Artık herhangi bir şey commit'lenmeden önce hangi satırların değiştiğini tam olarak görebiliyorsun.",
     "intro.level4.story.title": "Gizemli Değişiklik",
     "intro.level4.story.narrative":
-        'TechStart\'ta pazartesi sabahı. Alex endişeli bir ifadeyle masana koşuyor.\n\n"Sarah cuma günü çıkmadan önce site yapılandırmasında bir şey değiştirmiş - ama şu an tatilde ve biz bugün sürüm çıkıyoruz. Tam olarak neyi değiştirdiğini bilmem lazım."\n\nAçıklıyor: "`git status` sana yalnızca HANGİ dosyaların değiştiğini söyler. İçlerinde NEYİN değiştiğini görmek için `git diff` kullanırız. Çalışma dosyalarını son commit ile karşılaştırır ve eklenen, silinen her satırı gösterir."\n\n"Önce repository\'nin durumunu kontrol et, sonra değişikliği `git diff` ile incele. + ile başlayan satırlar eklenmiş, - ile başlayanlar silinmiştir."',
+        'TechStart\'ta pazartesi sabahı. Alex endişeli bir ifadeyle masana koşuyor.\n\n"Sarah cuma günü bu dizüstünde çalıştı ve site yapılandırmasında bir şey değiştirdi ama hiç commit\'lemedi. Şu an tatilde ve biz bugün sürüm çıkıyoruz. Tam olarak neyi değiştirdiğini bilmem lazım."\n\nAçıklıyor: "`git status` sana yalnızca HANGİ dosyaların değiştiğini söyler. İçlerinde NEYİN değiştiğini görmek için `git diff` kullanırız. Çalışma dosyalarını son commit ile karşılaştırır ve eklenen, silinen her satırı gösterir."\n\n"Önce repository\'nin durumunu kontrol et, sonra değişikliği `git diff` ile incele. + ile başlayan satırlar eklenmiş, - ile başlayanlar silinmiştir."',
     "intro.level4.story.realWorldContext":
         "Geliştiriciler `git diff` komutunu günde defalarca çalıştırır - özellikle de commit'lemeden hemen önce. Kendi değişikliklerini önce gözden geçirmek; hata ayıklama bayraklarını, unutulmuş test kodlarını ve gizli anahtarları proje geçmişine karışmadan yakalamanın yoludur.",
     "intro.level4.story.taskIntroduction":
@@ -1891,6 +1783,195 @@ Ustalığını kanıtlamaya hazır mısın? Saat işliyor...`,
         "Push'lanmamış commit'lere amend uygulamak geçmişi temiz ve bilinçli tutar. Açıklamalı tag'lerle birleştiğinde, profesyonellerin derli toplu ve iyi belgelenmiş sürümler çıkarma yöntemi budur.",
     "mastery.level4.story.taskIntroduction":
         "Notları `git add .` ile staging'e al, `git commit --amend` ile önceki commit'e kat, sonra `git tag -a` ile tag'le.",
+    "visual.card.config-name": "Git'e adını söyle",
+    "visual.card.config-email": "Git'e e-postanı söyle",
+    "visual.card.config-alias": "Bir komut için kısayol oluştur",
+    "visual.card.config-list": "Tüm ayarlarını göster",
+    "visual.card.clean-dry": "Hangi izlenmeyen dosyaların silineceğini önizle",
+    "visual.card.clean-force": "İzlenmeyen dosya ve klasörleri sil",
+    "visual.card.log-branch": "Başka bir branch'in geçmişi",
+    "visual.card.fetch": "Yeni commit'leri indir, hiçbir şeyi değiştirme",
+    "visual.card.pull-rebase": "Pull yap ve commit'lerini en üste yeniden uygula",
+    "visual.slot.value": "Değeri gir",
+    "visual.slot.alias": "Kısayola bir ad ver",
+    "intro.level5.name": "Kendini Git'e Tanıt",
+    "intro.level5.description": "Git'in her commit'e yazdığı adı ve e-postayı ayarla",
+    "intro.level5.objective1": "Adını git config --global user.name ile ayarla",
+    "intro.level5.objective2": "E-postanı git config --global user.email ile ayarla",
+    "intro.level5.objective3": "Ayarlarını git config --list ile kontrol et",
+    "intro.level5.hint1":
+        '`git config --global user.name "Adın Soyadın"` komutunu çalıştır. Tırnaklar ad ve soyadı bir arada tutar',
+    "intro.level5.hint2": "Ardından `git config --global user.email sen@example.com`",
+    "intro.level5.hint3": "`--global` ayarı yalnızca bu depo için değil, bilgisayarındaki tüm depolar için kaydeder",
+    "intro.level5.hint4":
+        "`git config --list` Git'in senin hakkında bildiği her şeyi gösterir; `git config user.name` tek bir değeri gösterir",
+    "intro.level5.requirement1.description": "Adını git config --global user.name ile ayarla",
+    "intro.level5.requirement1.success":
+        "Tanıştığımıza memnun oldum! Bundan sonra yaptığın her commit bu adı taşıyacak.",
+    "intro.level5.requirement2.description": "E-postanı git config --global user.email ile ayarla",
+    "intro.level5.requirement2.success":
+        "Tamamdır. GitHub gibi servisler commit'lerini bu e-posta ile hesabına bağlar.",
+    "intro.level5.requirement3.description": "Ayarlarını git config --list ile listele",
+    "intro.level5.requirement3.success": "Her şey hazır. Git kim olduğunu biliyor. Artık commit zamanı!",
+    "intro.level5.story.title": "Sen kimsin? Git bilmek istiyor",
+    "intro.level5.story.narrative":
+        'İlk commit\'inden önce Alex yine uğruyor. "Bir şey daha, kolayca unutulur: Git henüz kim olduğunu bilmiyor."\n\n"Her commit bir yazar kaydeder, yani bir ad ve bir e-posta. `git log` çalıştırırsan ilk commit\'te benimkini görürsün. Git bu iki değeri yapılandırmasından alır ve yepyeni bir bilgisayarda bunlar hiç ayarlanmamıştır. Gerçek Git o zaman commit yapmayı reddeder ya da bilgisayarındaki kullanıcı adından garip bir şey tahmin eder."\n\n"O yüzden bir kere söylüyoruz: `git config --global user.name` ve `git config --global user.email`. `--global` şu demek: benim için, bu bilgisayarda, tüm depolarda. Onu yazmazsan ayar yalnızca mevcut depo için geçerli olur; bir projede farklı bir e-posta istediğinde işe yarar."',
+    "intro.level5.story.realWorldContext":
+        "user.name ve user.email ayarlamak, geliştiricilerin yeni bir bilgisayarda yaptığı ilk iştir. E-posta göründüğünden daha önemlidir: GitHub ve GitLab commit'lerini profiline bu e-posta ile bağlar, yani oradaki bir yazım hatası kimseye ait görünmeyen commit'ler demektir.",
+    "intro.level5.story.taskIntroduction":
+        "Adını ve e-postanı `git config --global` ile ayarla, sonra `git config --list` ile kontrol et.",
+    "files.level5.name": ".gitignore ile Dosyaları Yok Say",
+    "files.level5.description": "Bağımlılıkları, gizli bilgileri ve log'ları deponun dışında tut",
+    "files.level5.objective1": ".gitignore'a node_modules/, .env ve log dosyaları için kalıplar ekle",
+    "files.level5.objective2": "Geriye kalanı git add . ile stage'le",
+    "files.level5.objective3": ".gitignore'u commit'le ki bütün ekip kullansın",
+    "files.level5.hint1": "`.gitignore`'u editörde aç (ya da `nano .gitignore` çalıştır) ve her satıra bir kalıp yaz",
+    "files.level5.hint2":
+        "`node_modules/` bütün klasörü, `.env` tek bir dosyayı, `*.log` ise .log ile biten her dosyayı yok sayar",
+    "files.level5.hint3": "Ardından `git status` çalıştır: yok sayılan dosyalar listeden kaybolur",
+    "files.level5.hint4": 'Sonra `git add .` ve `git commit -m "Add .gitignore"`',
+    "files.level5.requirement1.description": ".gitignore'un node_modules/, .env ve debug.log'u kapsamasını sağla",
+    "files.level5.requirement1.success": "Git artık bağımlılıkları, gizli bilgileri ve log'ları görmezden geliyor.",
+    "files.level5.requirement2.description": "Kalan değişiklikleri git add ile stage'le",
+    "files.level5.requirement2.success": "Yalnızca .gitignore stage'lendi. Gürültü dışarıda kaldı.",
+    "files.level5.requirement3.description": ".gitignore'unu commit'le",
+    "files.level5.requirement3.success":
+        "Commit'lendi! Depoyu klonlayan herkes artık aynı yok sayma kurallarını alıyor.",
+    "files.level5.story.title": "Kimsenin istemediği 6.000 dosya",
+    "files.level5.story.narrative":
+        'Tam `git add .` yazacakken Alex elini klavyene koyuyor. "Dur. Önce `git status`."\n\nListe uzun: başkalarının binlerce dosyasıyla `node_modules/`, son test çalıştırmandan kalan `debug.log` ve gerçek Stripe anahtarını içeren `.env`.\n\n"Bunların hiçbiri Git\'e girmez," diyor Alex. "`node_modules` `npm install` ile geri gelir. Log\'lar atılıp gider. `.env` ise tehlikeli olan: bir sır commit\'lenip push edildiğinde geçmişte sonsuza kadar kalır. Sonradan silmek işe yaramaz, anahtarı değiştirmen gerekir."\n\n"Çözüm `.gitignore` adlı bir dosya. Her satır bir kalıptır ve eşleşen her şey Git\'in gözünden kaybolur. `node_modules/`, `.env` ve `*.log` ekle, `git status`\'a tekrar bak ve sonra `.gitignore`\'un kendisini commit\'le, böylece bütün ekip aynı kurallara sahip olsun."',
+    "files.level5.story.realWorldContext":
+        "Neredeyse her deponun kökünde bir .gitignore vardır ve GitHub çoğu dil için hazır şablonlar sunar. Bir püf noktası: .gitignore yalnızca izlenmeyen dosyaları etkiler. Zaten commit'lenmiş bir dosya, `git rm --cached` ile index'ten çıkarana kadar izlenmeye devam eder.",
+    "files.level5.story.taskIntroduction":
+        "`.gitignore`'a `node_modules/`, `.env` ve `*.log` ekle, sonra stage'le ve commit'le.",
+    "remote.level5.name": "Önce fetch, Sonra pull",
+    "remote.level5.description": "Ekibinin push ettiklerini branch'ine almadan önce gör",
+    "remote.level5.objective1": "Ekibin yeni commit'lerini git fetch ile indir",
+    "remote.level5.objective2": "git status ile ne kadar geride olduğunu kontrol et",
+    "remote.level5.objective3": "Değişiklikleri git pull ile main'e getir",
+    "remote.level5.hint1":
+        "`git fetch` yeni commit'leri `origin/main`'e indirir ama dosyalarına ve `main`'ine dokunmaz",
+    "remote.level5.hint2": "Fetch'ten sonra `git status` şöyle der: Your branch is behind 'origin/main' by 1 commit",
+    "remote.level5.hint3": "Merak mı ettin? `git log origin/main` yeni commit'i pull etmeden önce gösterir",
+    "remote.level5.hint4": "Ardından `git pull` commit'i `main`'ine getirir. Tek adımda fetch artı merge'dür",
+    "remote.level5.requirement1.description": "En son commit'leri git fetch ile indir",
+    "remote.level5.requirement1.success":
+        "Fetch tamam. Dosyaların hiç değişmedi ama Git artık sunucuda ne olduğunu biliyor.",
+    "remote.level5.requirement2.description": "git status ile ne kadar geride olduğunu kontrol et",
+    "remote.level5.requirement2.success": "Bir commit gerideysin ve fast-forward yapılabilir. Sürpriz yok.",
+    "remote.level5.requirement3.description": "Yeni commit'i git pull ile main'e getir",
+    "remote.level5.requirement3.success": "Güncelsin! Yuvarlama düzeltmesi artık senin main'inde de var.",
+    "remote.level5.story.title": "Pull'dan Önce Bak",
+    "remote.level5.story.narrative":
+        "TechStart'ta pazartesi sabahı. Hafta sonu bir ekip arkadaşın sepet toplamı için bir düzeltme push etti ve sen işe başlamadan önce onu istiyorsun.\n\n\"Çoğu kişi sadece `git pull` yazar,\" diyor Alex. \"İşe yarar ama aslında birbirine yapıştırılmış iki adımdır: `git fetch` yeni commit'leri indirir, sonra Git onları hemen branch'ine merge eder.\"\n\n\"Ben ayırmayı severim. `git fetch` tamamen güvenlidir: Git'in sunucu branch'inin kopyası olan `origin/main`'i günceller ve dosyalarının hiçbirine dokunmaz. Sonra `git status` ne kadar geride olduğunu söyler ve yeni commit'lere `git log origin/main` ile bakabilirsin. Ne geleceğini bildiğinde `git pull` onu getirir.\"",
+    "remote.level5.story.realWorldContext":
+        "Birçok geliştirici düzenli olarak `git fetch` çalıştırır, VS Code gibi editörler de bunu arka planda yapar; böylece `git status` her zaman nerede olduğunu bilir. Fetch işini asla değiştirmez, bu yüzden bir pull'un ne getireceğinden emin olmadığında güvenli ilk adımdır.",
+    "remote.level5.story.taskIntroduction":
+        "`git fetch` çalıştır, `git status`'a bak, sonra düzeltmeyi `git pull` ile getir.",
+    "reset.level5.name": "git clean ile Temizlik",
+    "reset.level5.description": "İzlenmeyen dağınıklığı güvenle temizle: önce önizle, sonra sil",
+    "reset.level5.objective1": "git clean -n ile neyin silineceğini önizle",
+    "reset.level5.objective2": "İzlenmeyen dosya ve klasörleri git clean -fd ile sil",
+    "reset.level5.objective3": "git status ile yalnızca gerçek işinin kaldığını doğrula",
+    "reset.level5.hint1": "`git clean -n` (deneme) yalnızca dosyaları listeler, hiçbir şey silmez",
+    "reset.level5.hint2": "`-d` olmadan git clean `coverage/` gibi izlenmeyen klasörleri atlar. `git clean -n -d` dene",
+    "reset.level5.hint3": "Liste doğru görünüyorsa `git clean -fd` gerçekten siler. `-f`, force demektir",
+    "reset.level5.hint4": "`.env` gibi yok sayılan dosyalar `-x` eklemedikçe kalır, yani yerel ayarların güvende",
+    "reset.level5.hint5": "İzlenen dosyalara asla dokunulmaz: `src/server.js`'teki değişikliğin kalır",
+    "reset.level5.requirement1.description": "Temizliği git clean -n ile önizle",
+    "reset.level5.requirement1.success": "İyi alışkanlık! Önce deneme, çünkü git clean geri alınamaz.",
+    "reset.level5.requirement2.description": "İzlenmeyen dosya ve klasörleri git clean -fd ile sil",
+    "reset.level5.requirement2.success": "Süpürüldü: log, karalama dosyası ve coverage raporu gitti.",
+    "reset.level5.requirement3.description": "Sonucu git status ile kontrol et",
+    "reset.level5.requirement3.success":
+        "Tertemiz! Yalnızca src/server.js'teki değişikliğin kaldı ve .env hâlâ yerinde.",
+    "reset.level5.story.title": "Hata Ayıklamadan Sonraki Sabah",
+    "reset.level5.story.narrative":
+        'Dünkü hata ayıklama seansı ortalığı dağıttı. `git status` `npm-debug.log`, deneylerle dolu bir `scratch.js` ve koca bir `coverage/` klasörü gösteriyor. Bunların arasında gerçekten saklamak istediğin tek değişiklik var: `src/server.js`\'teki yeni `/version` endpoint\'i.\n\n"İzlenmeyen dosyalar `git restore` ve `git reset` için görünmezdir," diye açıklıyor Sarah. "Git onları hiç kaydetmedi, yani geri de getiremez. `git clean` bunun için var."\n\n"Ama dikkat: `git clean`\'in sildiği şey sonsuza kadar gider. Reflog yok, stash yok. Bu yüzden Git onu `-n` ya da `-f` olmadan çalıştırmayı reddeder. Her zaman önce `-n` ile deneme yap ve listeyi oku. Klasörleri dahil etmek için `-d` ekle. Ancak ondan sonra `-f`."\n\n"`.env` için de endişelenme. Yok sayılan dosyalar, bilerek `-x` eklemedikçe kalır."',
+    "reset.level5.story.realWorldContext":
+        "`git clean -n` ve ardından `git clean -fd`, örneğin bir sürüm derlemesinden önce tertemiz bir çalışma dizinine dönmenin standart yoludur. Birçok ekip deneme için bir alias tanımlar, bazıları ise `-x`'i hiç kullanmaz, çünkü yerel yapılandırma ve kurulu bağımlılıklar gibi yok sayılan dosyaları da siler.",
+    "reset.level5.story.taskIntroduction":
+        "`git clean -n -d` ile önizle, `git clean -fd` ile sil, sonra `git status`'a bak.",
+    "advanced.level5.name": "Bir Düzeltmeyi cherry-pick'le",
+    "advanced.level5.description": "Başka bir branch'ten tek bir commit'i, gerisini almadan kopyala",
+    "advanced.level5.objective1": "Düzeltmeyi git log ile feature/redesign branch'inde bul",
+    "advanced.level5.objective2": "Yalnızca o commit'i git cherry-pick ile main'e kopyala",
+    "advanced.level5.objective3": "Düzeltmeyi git push origin main ile yayınla",
+    "advanced.level5.hint1":
+        "`git log --oneline feature/redesign` main'den ayrılmadan o branch'in commit'lerini gösterir",
+    "advanced.level5.hint2": '"Fix rounding in order total" önündeki hash\'i kopyala',
+    "advanced.level5.hint3": "main'de kal ve `git cherry-pick <hash>` çalıştır",
+    "advanced.level5.hint4": "Son olarak `git push origin main`. Bitmemiş commit'ler kendi branch'lerinde kalır",
+    "advanced.level5.requirement1.description": "feature/redesign geçmişine git log --oneline ile bak",
+    "advanced.level5.requirement1.success": "İşte orada, bitmemiş yeniden tasarım işlerinin arasında.",
+    "advanced.level5.requirement2.description": "Yuvarlama düzeltmesini main'e cherry-pick'le",
+    "advanced.level5.requirement2.success":
+        "Kopyalandı! main düzeltmeyi yeni bir commit olarak aldı, yeniden tasarımdan başka hiçbir şeyi değil.",
+    "advanced.level5.requirement3.description": "Düzeltmeyi git push origin main ile push et",
+    "advanced.level5.requirement3.success":
+        "Yayında! Müşteriler bugün doğru toplamları görüyor, yeniden tasarım da pişmeye devam ediyor.",
+    "advanced.level5.story.title": "Sadece O Tek Commit",
+    "advanced.level5.story.narrative":
+        "Destek ekibi telefonda: mağazadaki bazı sipariş toplamları 59.900000000000006 gibi fiyatlar gösteriyor. Alex sorunu biliyor. \"Geçen hafta düzelttim ama `feature/redesign` branch'imde. O branch ise hazır olmaktan çok uzak; yarım kalmış düzenler ve titreyen butonlar var.\"\n\nBranch'i merge etmek bunların hepsini yayına alır. \"Sen yalnızca bir commit istiyorsun,\" diyor Alex. \"`git cherry-pick` tam olarak bunu yapar: tek bir commit'in değişikliklerini alır ve bulunduğun branch'e yeni bir commit olarak uygular.\"\n\n\"`main`'de kal. `git log --oneline feature/redesign` ile 'Fix rounding in order total' commit'inin hash'ini bul, cherry-pick'le ve push et. Benim branch'im olduğu gibi kalır.\"",
+    "advanced.level5.story.realWorldContext":
+        "Ekipler düzeltmeleri cherry-pick ile geriye taşır: geliştirme branch'inde düzeltilen bir hata, bitmemiş özellikleri sürüklemeden bir sürüm branch'ine kopyalanır. Kopya, yeni hash'li yeni bir commit'tir. Mesajın commit'in nereden geldiğini belirtmesini istersen `git cherry-pick -x` kullan.",
+    "advanced.level5.story.taskIntroduction":
+        "Düzeltmeyi `git log --oneline feature/redesign` ile bul, main'e cherry-pick'le ve push et.",
+    "teamwork.level5.name": "Rebase ile pull",
+    "teamwork.level5.description": "Ekibinin işini fazladan bir merge commit'i olmadan al",
+    "teamwork.level5.objective1": "Arama düzeltmeni commit'le",
+    "teamwork.level5.objective2": "Alex'in commit'ini git pull --rebase ile al",
+    "teamwork.level5.objective3": "Düz geçmişi git log --oneline ile kontrol et",
+    "teamwork.level5.objective4": "Commit'ini push et",
+    "teamwork.level5.hint1":
+        "Değişikliğin zaten stage'lenmiş. `git commit -m \"Make search case-insensitive\"` ile commit'le",
+    "teamwork.level5.hint2":
+        "`git pull --rebase` commit'ini kenara koyar, yeni commit'leri getirir, sonra seninkini en üste yeniden uygular",
+    "teamwork.level5.hint3": "`git log --oneline` commit'ini Alex'inkinin üstünde, merge commit'i olmadan göstermeli",
+    "teamwork.level5.hint4": "Sonra düz bir `git push` yeterli, çünkü artık geride değilsin",
+    "teamwork.level5.requirement1.description": "Stage'lenmiş arama düzeltmeni commit'le",
+    "teamwork.level5.requirement1.success": "Yerelde commit'lendi. Şimdi ekibin bu arada ne yaptığına bakalım.",
+    "teamwork.level5.requirement2.description": "git pull --rebase ile pull yap",
+    "teamwork.level5.requirement2.success": "Rebase tamam! Alex'in changelog'u geldi ve commit'in artık onun üstünde.",
+    "teamwork.level5.requirement3.description": "Geçmişe git log --oneline ile bak",
+    "teamwork.level5.requirement3.success": "Dümdüz bir çizgi, merge baloncuğu yok. Herkes için okuması kolay.",
+    "teamwork.level5.requirement4.description": "Commit'ini push et",
+    "teamwork.level5.requirement4.success": "Push edildi! Arama nihayet 'laptop' yazınca 'Laptop'u buluyor.",
+    "teamwork.level5.story.title": "Artık Merge Baloncuğu Yok",
+    "teamwork.level5.story.narrative":
+        "Düzeltmen hazır: ürün araması artık büyük-küçük harf ayırt etmiyor. Sen bunun üzerinde çalışırken Alex, 2.3 sürümünün changelog'unu `main`'e push etti.\n\n\"Normal bir `git pull` işe yarar,\" diyor Sarah, \"ama yalnızca 'Merge branch main of origin' yazan bir merge commit'i oluşturur. Bunu günde birkaç kez yaparsan geçmiş küçük merge baloncuklarından oluşan bir yumağa döner.\"\n\n\"`git pull --rebase` daha düzenlidir. Git commit'ini kenara koyar, Alex'in commit'ini getirir ve sonra seninkini en üste yeniden uygular, sanki Alex'ten sonra başlamışsın gibi. Sonuç dümdüz bir çizgidir.\"\n\n\"Düzeltmeni commit'le, `--rebase` ile pull yap, `git log --oneline`'a bak ve push et. Ve unutma: henüz push etmediğin kendi commit'lerini rebase etmek sorun değil. Başkalarının elinde olan commit'leri asla rebase etme.\"",
+    "teamwork.level5.story.realWorldContext":
+        "Birçok ekip `git config --global pull.rebase true` ile rebase'i varsayılan yapar, böylece her `git pull` `git pull --rebase` gibi davranır. Yeniden uygulanan commit çakışırsa Git normal bir rebase'deki gibi durur: dosyayı düzelt, `git add` yap ve `git rebase --continue` çalıştır.",
+    "teamwork.level5.story.taskIntroduction":
+        "Düzeltmeni commit'le, `git pull --rebase` çalıştır, `git log --oneline`'a bak, sonra push et.",
+    "workflow.level5.name": "Git Alias'larıyla Kısayollar",
+    "workflow.level5.description": "Her gün yazdığın uzun komutları kısalt",
+    "workflow.level5.objective1": "status için st alias'ını oluştur",
+    "workflow.level5.objective2": "git st ile dene",
+    "workflow.level5.objective3": "Kompakt bir log için lg alias'ını oluştur",
+    "workflow.level5.objective4": "git lg ile dene",
+    "workflow.level5.hint1":
+        "`git config --global alias.st status`, `git st`'nin `git status` anlamına gelmesini sağlar",
+    "workflow.level5.hint2":
+        'Bir alias seçenekler de içerebilir. Onları tırnak içine al: `git config --global alias.lg "log --oneline --graph --all"`',
+    "workflow.level5.hint3": "Alias'tan sonra yazdığın her şey aktarılır: `git st -s`, `git status -s` çalıştırır",
+    "workflow.level5.hint4":
+        "`git config --list` alias'larını gösterir. Yerleşik komutlar her zaman kazanır, yani status adlı bir alias hiçbir şey yapmaz",
+    "workflow.level5.requirement1.description": "status için st alias'ını oluştur",
+    "workflow.level5.requirement1.success": "Alias kaydedildi. Günde onlarca kez, dört harf daha az.",
+    "workflow.level5.requirement2.description": "git st çalıştır",
+    "workflow.level5.requirement2.success": "Tıpkı git status gibi çalışıyor.",
+    "workflow.level5.requirement3.description": "Kompakt bir log için lg alias'ını oluştur",
+    "workflow.level5.requirement3.success": "Kaydedildi. Bu, koca bir seçenek satırının yerini alıyor.",
+    "workflow.level5.requirement4.description": "git lg çalıştır",
+    "workflow.level5.requirement4.success": "Tüm geçmişin bir bakışta, iki harfle.",
+    "workflow.level5.story.title": "Daha Az Tuş, Aynı Git",
+    "workflow.level5.story.narrative":
+        'Bir dakika Alex\'i çalışırken izliyorsun. `git st`. `git lg`. Her komut iki harf ve rengârenk bir branch grafiği ekranı dolduruyor.\n\n"Alias\'lar," diyor Alex. "Git kendi kısayollarına ad vermene izin verir. Tıpkı adın ve e-postan gibi Git yapılandırmanda dururlar."\n\n"`git config --global alias.st status` şu demek: `git st` yazdığımda `git status` çalıştır. Arkasından yazdığın her şey aktarılır. Log için `log --oneline --graph --all` kullanıyorum, bütün branch\'leri küçük bir grafik olarak gösterir. Bunu kimse günde on kez yazmak istemez."\n\n"`st` ve `lg`\'yi oluştur ve dene. Bundan sonra bilgisayarındaki her depoda çalışırlar."',
+    "workflow.level5.story.realWorldContext":
+        "Neredeyse her deneyimli geliştiricinin birkaç alias'ı vardır: `st`, checkout için `co`, branch için `br`, güzel bir log için `lg`, bazen de `reset --soft HEAD~1` için `undo`. Bunlar ~/.gitconfig'te saklanır, yani her depoda seninle gelirler; birçok kişi bu dosyayı dotfiles'ında tutar.",
+    "workflow.level5.story.taskIntroduction":
+        "`git config --global alias.<ad>` ile `st` ve `lg` alias'larını oluştur ve dene.",
 };
 
 export default levels;

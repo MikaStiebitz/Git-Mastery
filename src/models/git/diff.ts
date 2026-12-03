@@ -316,17 +316,71 @@ function renderLine(prefix: string, line: string): string[] {
     return [prefix + line];
 }
 
-/** The @@ hunks of a unified diff between two versions of a file (no file header). */
-export function unifiedHunks(oldContent: string, newContent: string, context = 3): string[] {
-    const ops = diffLines(comparable(toLines(oldContent)), comparable(toLines(newContent)));
+/** One line of a hunk. `line` keeps the no-newline marker, so a hunk can be rendered exactly. */
+export type HunkLine = {
+    type: " " | "-" | "+";
+    line: string;
+    /**
+     * Which run of changes in the file this line belongs to (-1 for context). A run is an unbroken
+     * block of removed and added lines: the unit `git add -p` can split a hunk into.
+     */
+    run: number;
+};
+
+/** One @@ hunk of a unified diff, as data. */
+export type DiffHunk = {
+    oldStart: number;
+    oldCount: number;
+    newStart: number;
+    newCount: number;
+    /** Git's "function context" printed after the closing @@, or "" when there is none. */
+    funcname: string;
+    lines: HunkLine[];
+};
+
+/** True for a line that is the last one of its file and has no newline after it. */
+export function hasNoNewline(line: string): boolean {
+    return line.endsWith(NO_EOL);
+}
+
+/** A hunk line's text as it is in the file, without the no-newline marker. */
+export function lineText(line: string): string {
+    return hasNoNewline(line) ? line.slice(0, -NO_EOL.length) : line;
+}
+
+/**
+ * The text xdiff's default funcname rule (def_ff) takes from a line, or null if the line does not
+ * qualify: it must start with a letter, "_" or "$", and is cut to 80 bytes and right-trimmed.
+ */
+function funcnameOf(line: string): string | null {
+    const text = lineText(line);
+    if (!/^[A-Za-z_$]/.test(text)) return null;
+    const bytes = new TextEncoder().encode(text);
+    const cut = bytes.length > 80 ? new TextDecoder().decode(bytes.slice(0, 80)) : text;
+    return cut.replace(/[ \t\n\v\f\r]+$/, "");
+}
+
+/**
+ * The hunks of a unified diff between two versions of a file, the way Git's xdiff cuts them:
+ * changes within 2×context lines of each other share a hunk, and each hunk header carries the
+ * nearest line above it that looks like the start of a function (xdl_emit_diff's get_func_line).
+ */
+export function diffHunks(oldContent: string, newContent: string, context = 3): DiffHunk[] {
+    const oldLines = comparable(toLines(oldContent));
+    const ops = diffLines(oldLines, comparable(toLines(newContent)));
     if (!ops.some(op => op.type !== "equal")) return [];
 
-    // Positions (1-based) of each op in the old and new files.
-    const annotated: { op: EditOp; oldLine: number; newLine: number }[] = [];
+    // Positions (1-based) of each op in the old and new files, and the run each change belongs to.
+    const annotated: { op: EditOp; oldLine: number; newLine: number; run: number }[] = [];
     let oldLine = 1;
     let newLine = 1;
+    let run = -1;
+    let previousWasChange = false;
     for (const op of ops) {
-        annotated.push({ op, oldLine, newLine });
+        const isChange = op.type !== "equal";
+        if (isChange && !previousWasChange) run++;
+        previousWasChange = isChange;
+        annotated.push({ op, oldLine, newLine, run: isChange ? run : -1 });
         if (op.type !== "insert") oldLine++;
         if (op.type !== "delete") newLine++;
     }
@@ -343,7 +397,11 @@ export function unifiedHunks(oldContent: string, newContent: string, context = 3
         }
     }
 
-    const out: string[] = [];
+    const hunks: DiffHunk[] = [];
+    // get_func_line() searches from the line above the hunk down to where the previous search
+    // started, and keeps the previous hunk's function line when it finds nothing new.
+    let funcname = "";
+    let searchLimit = -1;
     for (const group of groups) {
         const from = Math.max(0, group.from - context);
         const to = Math.min(annotated.length - 1, group.to + context);
@@ -355,13 +413,77 @@ export function unifiedHunks(oldContent: string, newContent: string, context = 3
         const oldStart = oldCount === 0 ? first.oldLine - 1 : first.oldLine;
         const newStart = newCount === 0 ? first.newLine - 1 : first.newLine;
 
-        out.push(`@@ -${formatRange(oldStart, oldCount)} +${formatRange(newStart, newCount)} @@`);
-        for (const { op } of slice) {
-            const prefix = op.type === "equal" ? " " : op.type === "delete" ? "-" : "+";
-            out.push(...renderLine(prefix, op.line));
+        // 0-based index of the hunk's first line in the old file (xdiff's s1).
+        const s1 = first.oldLine - 1;
+        for (let l = s1 - 1; l !== searchLimit && l >= 0 && l < oldLines.length; l += s1 - 1 > searchLimit ? -1 : 1) {
+            const found = funcnameOf(oldLines[l]!);
+            if (found !== null) {
+                funcname = found;
+                break;
+            }
         }
+        searchLimit = s1 - 1;
+
+        hunks.push({
+            oldStart,
+            oldCount,
+            newStart,
+            newCount,
+            funcname,
+            lines: slice.map(({ op, run: r }) => ({
+                type: op.type === "equal" ? " " : op.type === "delete" ? "-" : "+",
+                line: op.line,
+                run: r,
+            })),
+        });
     }
-    return out;
+    return hunks;
+}
+
+/** A hunk's "@@ -a,b +c,d @@ funcname" line. */
+export function hunkHeader(
+    hunk: Pick<DiffHunk, "oldStart" | "oldCount" | "newStart" | "newCount" | "funcname">,
+): string {
+    const range = `@@ -${formatRange(hunk.oldStart, hunk.oldCount)} +${formatRange(hunk.newStart, hunk.newCount)} @@`;
+    return hunk.funcname ? `${range} ${hunk.funcname}` : range;
+}
+
+/** A hunk as the lines Git prints for it: its header, then every line with its prefix. */
+export function renderHunk(hunk: DiffHunk): string[] {
+    return [hunkHeader(hunk), ...hunk.lines.flatMap(l => renderLine(l.type, l.line))];
+}
+
+/** The @@ hunks of a unified diff between two versions of a file (no file header). */
+export function unifiedHunks(oldContent: string, newContent: string, context = 3): string[] {
+    return diffHunks(oldContent, newContent, context).flatMap(renderHunk);
+}
+
+/**
+ * `newContent` with only some of its runs of changes applied to `oldContent` — what `git apply`
+ * makes of a patch that keeps some hunks and leaves the others out. Runs are numbered as in
+ * diffHunks().
+ */
+export function applyRuns(oldContent: string, newContent: string, runs: ReadonlySet<number>): string {
+    const ops = diffLines(comparable(toLines(oldContent)), comparable(toLines(newContent)));
+    const out: string[] = [];
+    let run = -1;
+    let previousWasChange = false;
+    for (const op of ops) {
+        const isChange = op.type !== "equal";
+        if (isChange && !previousWasChange) run++;
+        previousWasChange = isChange;
+        if (op.type === "equal") out.push(op.line);
+        else if (op.type === "delete" && !runs.has(run)) out.push(op.line);
+        else if (op.type === "insert" && runs.has(run)) out.push(op.line);
+    }
+    if (out.length === 0) return "";
+    const last = out[out.length - 1]!;
+    // Only the file's last line can lack a newline, so the marker can only ever end up there.
+    const eol = !hasNoNewline(last);
+    return fromLines(
+        out.map(line => lineText(line)),
+        eol,
+    );
 }
 
 function formatRange(start: number, count: number): string {

@@ -6,7 +6,14 @@ import { CommandProcessor } from "~/models/CommandProcessor";
 import { FileSystem } from "~/models/FileSystem";
 import { LevelManager } from "~/models/LevelManager";
 import { ProgressManager } from "~/models/ProgressManager";
-import { GitRepository } from "~/models/GitRepository";
+import { GitRepository, type PatchSession } from "~/models/GitRepository";
+import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
+import {
+    OPEN_MERGETOOL_MARKER,
+    currentMergetoolPath,
+    mergetoolAborted,
+    mergetoolResolved,
+} from "~/commands/git/MergetoolCommand";
 import { normalizeCommandLine, parseCommand, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
 import { resolvePath } from "~/lib/utils";
 import { didCommandFail, isMistake } from "~/models/commandOutcome";
@@ -30,6 +37,17 @@ interface EditableFile {
     name: string;
     path: string;
 }
+
+/** The file in the editor; `mergetool` when `git mergetool` opened it. */
+interface EditorFile {
+    name: string;
+    content: string;
+    mergetool?: boolean;
+}
+
+/** Lines a command prints only to steer the UI; the terminal never shows them. */
+const isUiMarker = (line: string) =>
+    line.startsWith(OPEN_EDITOR_MARKER) || line.startsWith(OPEN_MERGETOOL_MARKER) || line === OPEN_PATCH_MARKER;
 
 export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const router = useRouter();
@@ -98,6 +116,9 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
      */
     const levelMistakes = useRef<Map<string, number>>(new Map());
 
+    /** Whether the running `git mergetool` was started in the playground, so its next file opens there too. */
+    const mergetoolInPlayground = useRef(false);
+
     // Advanced mode state - initialize with false to avoid hydration mismatch
     const [isAdvancedMode, setIsAdvancedMode] = useState<boolean>(false);
 
@@ -157,8 +178,14 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Separate file editor states for different modes
     const [isLevelFileEditorOpen, setIsLevelFileEditorOpen] = useState(false);
     const [isPlaygroundFileEditorOpen, setIsPlaygroundFileEditorOpen] = useState(false);
-    const [currentLevelFile, setCurrentLevelFile] = useState({ name: "", content: "" });
-    const [currentPlaygroundFile, setCurrentPlaygroundFile] = useState({ name: "", content: "" });
+    const [currentLevelFile, setCurrentLevelFile] = useState<EditorFile>({ name: "", content: "" });
+    const [currentPlaygroundFile, setCurrentPlaygroundFile] = useState<EditorFile>({ name: "", content: "" });
+
+    /**
+     * A patch-mode session (`git add -p`, `git reset -p`, `git restore -p`) waiting for the hunk
+     * picker, and whether the playground started it (the playground never checks levels).
+     */
+    const [patchRequest, setPatchRequest] = useState<{ session: PatchSession; playground: boolean } | null>(null);
 
     const GIT_SIMULATION_WARNING =
         "⚠️ Note: This is a simplified Git simulation for learning purposes. Some commands may behave differently than in real Git.";
@@ -271,6 +298,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open file editors
         setIsPlaygroundFileEditorOpen(false);
+        setPatchRequest(null);
     };
 
     // Add a function to reset terminal for level mode
@@ -291,6 +319,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open editor when resetting the level
         setIsLevelFileEditorOpen(false);
+        setPatchRequest(null);
     };
 
     // Load saved progress on mount
@@ -309,7 +338,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // "Git status" and "Clear" mean what "git status" and "clear" mean. Normalise once here, so
         // clear/next/nano, the level checks and the mascot all see the same command; the terminal
         // still echoes what the player typed.
-        const command = normalizeCommandLine(typedCommand);
+        // A Git alias (`git config --global alias.st status`) counts as the command it stands for.
+        const command = commandProcessor.expandAlias(normalizeCommandLine(typedCommand));
         // A new command ends whatever an earlier one left open in the editor.
         editorCommand.current = null;
 
@@ -366,11 +396,27 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // A command that needs the editor (git rebase -i) asks for it with a marker line, the way
         // real Git launches $EDITOR. The marker is not shown; the file opens instead.
         const editorRequest = rawOutput.find(line => line.startsWith(OPEN_EDITOR_MARKER));
-        const output = rawOutput.filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
+        const mergetoolRequest = rawOutput.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+        const opensPatch = rawOutput.includes(OPEN_PATCH_MARKER);
+        const output = rawOutput.filter(line => !isUiMarker(line));
         setTerminalOutput(prev => [...prev, ...output]);
         if (editorRequest) {
             editorCommand.current = command.trim();
             openFileEditor(editorRequest.substring(OPEN_EDITOR_MARKER.length), isPlaygroundMode);
+        }
+
+        // `git add -p` and friends ask about each hunk; the hunk picker asks instead, and the level
+        // is checked once it is answered (finishPatchSession), because only then has anything changed.
+        if (opensPatch) {
+            const session = gitRepository.getPatchSession();
+            if (session) setPatchRequest({ session, playground: isPlaygroundMode });
+            return;
+        }
+
+        // `git mergetool` opens its merge tool — the conflict editor — on the first unmerged file.
+        if (mergetoolRequest) {
+            openMergetoolEditor(mergetoolRequest.substring(OPEN_MERGETOOL_MARKER.length), isPlaygroundMode);
+            return;
         }
 
         // `git commit` with no message opens the message editor, the way real Git opens $EDITOR.
@@ -493,6 +539,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Close any open editor when switching levels
                 setIsLevelFileEditorOpen(false);
+                setPatchRequest(null);
 
                 // Trigger story dialog for the new level (if not in advanced mode)
                 if (!isAdvancedMode) {
@@ -536,7 +583,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Open the FileEditor for a file
     const openFileEditor = (fileName: string, isPlayground = false) => {
         const currentDir = commandProcessor.getCurrentDirectory();
-        const filePath = fileName.startsWith("/") ? fileName : `${currentDir}/${fileName}`;
+        // Normalised like every other path ("/" + "notes.md" is "/notes.md", not "//notes.md").
+        const filePath = resolvePath(fileName, currentDir);
         const content = fileSystem.getFileContents(filePath) ?? "";
 
         // Set the current file data and open the editor
@@ -546,6 +594,87 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         } else {
             setCurrentLevelFile({ name: filePath, content });
             setIsLevelFileEditorOpen(true);
+        }
+    };
+
+    // Open the conflict editor for `git mergetool` on a repository path
+    const openMergetoolEditor = (repoPath: string, isPlayground: boolean) => {
+        mergetoolInPlayground.current = isPlayground;
+        const filePath = gitRepository.toFsPath(repoPath);
+        const file = { name: filePath, content: fileSystem.getFileContents(filePath) ?? "", mergetool: true };
+        if (isPlayground) {
+            setCurrentPlaygroundFile(file);
+            setIsPlaygroundFileEditorOpen(true);
+        } else {
+            setCurrentLevelFile(file);
+            setIsLevelFileEditorOpen(true);
+        }
+    };
+
+    /** The file `git mergetool` is waiting on, if the editor for `fileName` is it. */
+    const mergetoolPathFor = (fileName: string) => {
+        const path = currentMergetoolPath(gitRepository);
+        return path !== null && gitRepository.toFsPath(path) === fileName ? path : null;
+    };
+
+    // The conflict editor `git mergetool` opened was saved resolved: mergetool stages the file and
+    // moves on to the next one. A second save of the same editor finds mergetool on another file
+    // already and changes nothing.
+    const resolveMergetoolFile = (fileName: string, content: string) => {
+        const path = mergetoolPathFor(fileName);
+        if (path === null) return;
+        const before = takeSnapshot(gitRepository);
+        fileSystem.writeFile(fileName, content);
+
+        const lines = mergetoolResolved(gitRepository);
+        const next = lines.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+        const shown = lines.filter(line => !isUiMarker(line));
+        setTerminalOutput(prev => [...prev, ...shown]);
+        recordGraphStep("git mergetool", before, shown);
+        const playground = mergetoolInPlayground.current;
+        if (next) openMergetoolEditor(next.substring(OPEN_MERGETOOL_MARKER.length), playground);
+        if (playground) return;
+
+        // mergetool ran `git add` on the file, so that is what the level sees.
+        if (levelManager.checkLevelCompletion(currentStage, currentLevel, "git", ["add", path], gitRepository)) {
+            markLevelAsCompleted();
+            return;
+        }
+        if (levelManager.checkStateBasedRequirements(currentStage, currentLevel, gitRepository, fileSystem)) {
+            markLevelAsCompleted();
+        }
+    };
+
+    // The conflict editor `git mergetool` opened was closed without saving.
+    const abortMergetool = (fileName: string) => {
+        if (mergetoolPathFor(fileName) === null) return;
+        const lines = mergetoolAborted(gitRepository);
+        if (lines.length > 0) setTerminalOutput(prev => [...prev, ...lines]);
+    };
+
+    // The hunk picker was answered: run the session with those keystrokes and print it.
+    const finishPatchSession = (answers: PatchAnswer[]) => {
+        const request = patchRequest;
+        setPatchRequest(null);
+        if (!request || gitRepository.getPatchSession() !== request.session) return;
+
+        const before = takeSnapshot(gitRepository);
+        const { transcript, applied } = gitRepository.finishPatchSession(answers);
+        setTerminalOutput(prev => [...prev, ...transcript]);
+        recordGraphStep(request.session.command, before, transcript);
+        if (request.playground || !applied) return;
+
+        const command = request.session.command;
+        failStreak.current = 0;
+        cueMascot({ cue: "command", command });
+
+        const [cmd, ...args] = splitCommandRespectingQuotes(command);
+        if (levelManager.checkLevelCompletion(currentStage, currentLevel, cmd ?? "", args, gitRepository)) {
+            markLevelAsCompleted();
+            return;
+        }
+        if (levelManager.checkStateBasedRequirements(currentStage, currentLevel, gitRepository, fileSystem)) {
+            markLevelAsCompleted();
         }
     };
 
@@ -608,6 +737,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open editor when resetting the level
         setIsLevelFileEditorOpen(false);
+        setPatchRequest(null);
     };
 
     // Reset all progress
@@ -634,6 +764,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         // Close any open editor when resetting all progress
         setIsLevelFileEditorOpen(false);
+        setPatchRequest(null);
 
         // Update URL to reflect reset
         syncURLWithCurrentLevel();
@@ -693,6 +824,7 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 // Close any open file editor when switching levels
                 setIsLevelFileEditorOpen(false);
+                setPatchRequest(null);
 
                 // Then update state in a single batch to prevent cascading renders
                 setCurrentStage(stageId);
@@ -799,6 +931,10 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
         handleCommit,
         closeCommitDialog,
         openCommitDialog,
+        patchSession: patchRequest?.session ?? null,
+        finishPatchSession,
+        resolveMergetoolFile,
+        abortMergetool,
 
         // Debug functions
         debugGiveMoney,

@@ -86,8 +86,8 @@ validation; it has nowhere to go. There is no field it could travel in.
 
 The ledger in D1 is append-only with `PRIMARY KEY (user_id, key)`, and **the server builds every
 key itself** from a catalog-validated fact. That is what caps the economy: the key space is finite —
-one row per level, minigame, shop item and egg — so the most an account can ever mint is 685 coins.
-Not "hard to exceed"; arithmetically unable to. The whole shop costs 705, so the ceiling is
+one row per level, minigame, shop item and egg — so the most an account can ever mint is 755 coins.
+Not "hard to exceed"; arithmetically unable to. The whole shop costs 780, so the ceiling is
 load-bearing rather than decorative.
 
 Accepting a client-chosen `key` would void all of this, which is why `ClientEvent` in `types.ts`
@@ -101,7 +101,7 @@ could have earned), in a game with no prizes.
 
 ## Stars, ranks and the leaderboard
 
-None of these touch the ledger, so none of them can move the 685-coin ceiling above.
+None of these touch the ledger, so none of them can move the 755-coin ceiling above.
 
 - **Ranks** and **achievements** are derived on the client from the save. Nothing is stored for them.
 - **Stars** (`level_stars`, migration `0002`) rate how cleanly a level was solved. Cosmetic and unpriced,

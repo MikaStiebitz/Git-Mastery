@@ -9,9 +9,11 @@ import {
     ArrowRightLeft,
     ArrowRightIcon,
     ArrowUp,
+    BrushCleaning,
     Bug,
     Check,
     Cherry,
+    CloudDownload,
     Copy,
     Download,
     Eraser,
@@ -39,6 +41,7 @@ import {
     RotateCcw,
     ScrollText,
     Search,
+    Settings2,
     SquarePen,
     Tag,
     Target,
@@ -107,6 +110,9 @@ const CARD_ICONS: Record<CardIcon, LucideIcon> = {
     remote: Globe,
     push: Upload,
     pull: Download,
+    config: Settings2,
+    clean: BrushCleaning,
+    fetch: CloudDownload,
 };
 
 /**
