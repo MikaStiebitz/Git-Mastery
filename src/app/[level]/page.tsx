@@ -35,6 +35,7 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { StoryDialog } from "~/components/StoryDialog";
 import { GitMascot } from "~/components/GitMascot";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
 import { VisualBoard } from "~/components/visual/VisualBoard";
 import { CommandLog } from "~/components/visual/CommandLog";
 import dynamic from "next/dynamic";
@@ -755,7 +756,15 @@ function LevelPageContent() {
                                                 className="min-h-[320px] flex-1"
                                             />
                                         ) : (
-                                            <LevelVisualizer className="min-h-[320px]" />
+                                            // The graph and its text twin. From lg the card has a
+                                            // fixed height, so the open text takes the graph's place
+                                            // there instead of squeezing both; below lg the card
+                                            // grows and the text follows the graph.
+                                            <GraphTextDescription
+                                                className="min-h-0 flex-1"
+                                                swapFrom="lg"
+                                                graph={<LevelVisualizer className="min-h-[320px] lg:min-h-0" />}
+                                            />
                                         )}
                                     </ClientOnly>
                                 </div>

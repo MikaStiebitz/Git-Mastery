@@ -56,6 +56,7 @@ import {
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { LevelVisualizer, type GraphPickTargets } from "~/components/LevelVisualizer";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
 import { Button } from "~/components/ui/button";
 import { CommandLog } from "~/components/visual/CommandLog";
 import { didCommandFail } from "~/models/commandOutcome";
@@ -851,9 +852,16 @@ export function VisualBoard({ className = "", onResetClick, onNextLevel }: Visua
                     )}
                 </div>
 
-                <div className="flex min-h-[300px] min-w-0 flex-col md:min-h-0">
-                    <LevelVisualizer className="min-h-0 flex-1" pickTargets={graphPick} hideHint />
-                </div>
+                {/* The graph and its text twin. From md the board's columns share a height, so the
+                    open text takes the graph's place there; while a card waits for a commit or a
+                    branch, the graph has to be there to pick from. */}
+                <GraphTextDescription
+                    className="md:min-h-0"
+                    graphClassName="min-h-[300px] md:min-h-48"
+                    swapFrom="md"
+                    holdGraph={graphPick !== null}
+                    graph={<LevelVisualizer className="min-h-0 flex-1" pickTargets={graphPick} hideHint />}
+                />
             </div>
 
             <CommandLog

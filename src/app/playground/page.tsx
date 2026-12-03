@@ -13,6 +13,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "~/
 import { TerminalSkeleton } from "~/components/ui/TerminalSkeleton";
 import { FileEditor } from "~/components/FileEditor";
 import { PatchDialog } from "~/components/PatchDialog";
+import { GraphTextDescription } from "~/components/GraphTextDescription";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -600,6 +601,13 @@ export default function Playground() {
                             </div>
                         </CardContent>
                     </Card>
+                </div>
+
+                {/* The playground draws its graph inside the terminal (git log --graph), as text art a
+                    screen reader cannot follow; this is the same history in words. It sits under the
+                    terminal in a row of its own, so opening it never stretches the cheat sheet. */}
+                <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <GraphTextDescription surface="panel" className="min-w-0" />
                 </div>
 
                 {/* File Editor */}
