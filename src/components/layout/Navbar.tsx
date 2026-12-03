@@ -25,6 +25,7 @@ import {
     ShoppingCart,
     UserRound,
     ListOrdered,
+    LifeBuoy,
     MessagesSquare,
 } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
@@ -74,9 +75,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const isPlaygroundPage = normalizedPathname === "/playground";
     const isInstallationPage = normalizedPathname === "/installation";
     const isFaqPage = normalizedPathname === "/faq";
+    const isRescuePage = normalizedPathname === "/rescue" || normalizedPathname.startsWith("/rescue/");
     const isArcadePage = normalizedPathname === "/arcade";
     const isLeaderboardPage = normalizedPathname === "/leaderboard";
     const isSimulationPage = normalizedPathname === "/simulation" || normalizedPathname.startsWith("/simulation/");
+    const isExamPage = normalizedPathname.startsWith("/exam/");
 
     const handleLanguageSelect = (langCode: Language) => {
         setLanguage(langCode);
@@ -213,19 +216,23 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
           ? t("nav.installation")
           : isFaqPage
             ? t("nav.faq")
-            : isArcadePage
-              ? t("nav.arcade")
-              : isLeaderboardPage
-                ? t("nav.leaderboard")
-                : isSimulationPage
-                  ? t("nav.simulation")
-                  : null;
+            : isRescuePage
+              ? t("nav.rescue")
+              : isArcadePage
+                ? t("nav.arcade")
+                : isLeaderboardPage
+                  ? t("nav.leaderboard")
+                  : isSimulationPage
+                    ? t("nav.simulation")
+                    : isExamPage
+                      ? t("exam.title")
+                      : null;
 
     // One definition per destination, so the desktop bar and the mobile drawer can never
     // drift apart.
     //
     // The split is by kind, not by importance alone: the first three are places you play and carry
-    // labels as soon as they fit, while the last two are reference pages that stay icon-only and sit
+    // labels as soon as they fit, while the rest are reference pages that stay icon-only and sit
     // with the other utilities. Five equally-weighted icons in a row read as a wall of glyphs with
     // nothing to tell them apart — which is what this bar used to be between 1024px and 1536px.
     const primaryLinks = [
@@ -238,6 +245,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const referenceLinks = [
         { href: "/installation", label: t("nav.installation"), icon: Download, current: isInstallationPage },
         { href: "/faq", label: t("nav.faq"), icon: HelpCircle, current: isFaqPage },
+        { href: "/rescue", label: t("nav.rescue"), icon: LifeBuoy, current: isRescuePage },
         // The board needs accounts, so it only exists in builds that have them. Icon-only like the
         // other reference pages: a fourth labelled destination does not fit the bar at xl.
         ...(auth.enabled
@@ -369,7 +377,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                     </span>
                 )}
 
-                <div className="ms-auto flex items-center gap-2 xl:gap-3">
+                {/* Account builds carry two more controls (board, account); they only fit at xl with
+                    the tighter lg spacing, measured at 1280px with a signed-in user. */}
+                <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-3" : "xl:gap-3")}>
                     <div className="hidden 2xl:block">
                         <BadgeDisplay />
                     </div>

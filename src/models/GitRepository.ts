@@ -1,4 +1,5 @@
 import type { FileStatus, GitStatus } from "../types";
+import { engineDate } from "./engineClock";
 import { type FileSystem } from "~/models/FileSystem";
 import { sha1 } from "./git/sha1";
 import { diffLines, diffStat, mergeFile, toLines } from "./git/diff";
@@ -327,6 +328,14 @@ export class GitRepository {
         this.patchSession = null;
         this.mergetoolQueue = null;
         this.localConfig = {};
+    }
+
+    /**
+     * Forget the global settings as well, which `reset()` deliberately keeps. For a computer that
+     * starts over completely, such as an exam task's, where nothing may carry over from before.
+     */
+    public clearGlobalConfig(): void {
+        this.globalConfig = {};
     }
 
     /** Clear history but stay initialized in place. */
@@ -723,7 +732,7 @@ export class GitRepository {
 
     private logRef(fullRef: string, oldId: string | null, newId: string, message: string): void {
         const log = (this.reflogs[fullRef] ??= []);
-        log.unshift({ oldId: oldId ?? ZERO_ID, newId, message, timestamp: new Date() });
+        log.unshift({ oldId: oldId ?? ZERO_ID, newId, message, timestamp: engineDate() });
     }
 
     /**
@@ -1208,7 +1217,7 @@ export class GitRepository {
     }): string {
         this.seq++;
         const author = params.author ?? this.nextAuthor();
-        const date = params.date ?? new Date();
+        const date = params.date ?? engineDate();
         const parentTree = params.parents[0] ? this.objects[params.parents[0]]!.tree : {};
         const treeHash = GitRepository.treeId(params.tree);
         const id = sha1(
@@ -2296,7 +2305,7 @@ export class GitRepository {
         const author =
             mode === "cherry-pick"
                 ? { name: commit.author, email: commit.email, date: commit.timestamp }
-                : { ...this.getUser(), date: new Date() };
+                : { ...this.getUser(), date: engineDate() };
 
         if (result.conflicts.length > 0) {
             this.sequencer = {
@@ -2981,7 +2990,7 @@ export class GitRepository {
 
         this.stash.unshift({
             message: stashMessage,
-            timestamp: new Date(),
+            timestamp: engineDate(),
             base: headId,
             index: stashIndex,
             worktree: stashWork,
@@ -3176,7 +3185,7 @@ export class GitRepository {
                     ? {
                           message: options.message,
                           tagger: `${this.getUser().name} <${this.getUser().email}>`,
-                          date: new Date(),
+                          date: engineDate(),
                       }
                     : undefined,
         });

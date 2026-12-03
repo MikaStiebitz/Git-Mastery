@@ -683,6 +683,48 @@
     }
 }
 
+/* Final exam. The clock's icon ticks in the last minute — a mechanical two-step, not a pulse, so
+   it reads as a clock and not as an alarm. The solved stamp lands once, with a short overshoot. */
+@keyframes gm-exam-tick {
+    0%,
+    100% {
+        transform: rotate(0deg);
+    }
+    50% {
+        transform: rotate(-14deg);
+    }
+}
+
+.gm-exam-tick {
+    animation: gm-exam-tick 1s steps(1, jump-end) infinite;
+}
+
+@keyframes gm-exam-stamp {
+    0% {
+        transform: scale(1.35) rotate(-8deg);
+        opacity: 0;
+    }
+    60% {
+        transform: scale(0.94) rotate(2deg);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+    }
+}
+
+.gm-exam-stamp {
+    animation: gm-exam-stamp 420ms var(--ease-out-expo) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gm-exam-tick,
+    .gm-exam-stamp {
+        animation: none;
+    }
+}
+
 @keyframes accordion-down {
     from {
         height: 0;
@@ -701,8 +743,15 @@
     }
 }
 
+/* Anchors and keyboard focus stop below the sticky navbar (66px) instead of under it. */
 :root {
-    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root {
+        scroll-behavior: smooth;
+    }
 }
 
 @media print {

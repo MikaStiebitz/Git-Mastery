@@ -35,6 +35,7 @@ import { getStageProgress } from "~/lib/courseProgress";
 import { Minigames } from "~/components/Minigames";
 import { CertificatesSection } from "~/components/CertificatesSection";
 import { AchievementsSection } from "~/components/AchievementsSection";
+import { ExamStation } from "~/components/exam/ExamStation";
 import { HeroDemo } from "~/components/home/HeroDemo";
 import { FeaturedReels } from "~/components/home/FeaturedReels";
 import { useSponsor } from "~/components/SponsorDialog";
@@ -278,9 +279,14 @@ export default function Home() {
                         defaults: { ease: "expo.out" },
                         scrollTrigger: { trigger: row, start: "top 82%", once: true },
                     });
-                    tl.from(row.querySelector("[data-stage-node]"), { scale: 0.7, duration: 0.8 })
-                        .from(row.querySelector("[data-stage-body]"), { x: 40, duration: 0.9 }, "<0.05")
-                        .from(row.querySelectorAll("[data-level]"), { y: 18, duration: 0.6, stagger: 0.05 }, "<0.2");
+                    tl.from(row.querySelector("[data-stage-node]"), { scale: 0.7, duration: 0.8 }).from(
+                        row.querySelector("[data-stage-body]"),
+                        { x: 40, duration: 0.9 },
+                        "<0.05",
+                    );
+                    // The exam station closes the map without level buttons of its own.
+                    const levels = row.querySelectorAll("[data-level]");
+                    if (levels.length > 0) tl.from(levels, { y: 18, duration: 0.6, stagger: 0.05 }, "<0.2");
                 });
 
                 // Feature cartridges drop in with a little tilt, each from its own side
@@ -942,6 +948,8 @@ export default function Home() {
                                         </li>
                                     );
                                 })}
+
+                                <ExamStation course={currentDifficulty} />
                             </ol>
                         </ClientOnly>
                     </div>

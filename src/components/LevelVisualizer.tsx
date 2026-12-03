@@ -5,6 +5,7 @@ import { gsap } from "gsap";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { buildCommitGraph, type GraphNode } from "~/lib/buildCommitGraph";
+import type { GitRepository } from "~/models/GitRepository";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { ScrollRow } from "~/components/ui/ScrollRow";
@@ -66,6 +67,11 @@ interface LevelVisualizerProps {
     followHead?: boolean;
     /** Branches in one row that scrolls sideways, next to the zoom controls, for a short panel. */
     compactToolbar?: boolean;
+    /**
+     * Draw this repository instead of the game's current level. `refreshKey` must change whenever
+     * the repository may have changed (the exam passes its task id plus a revision counter).
+     */
+    source?: { gitRepository: GitRepository; refreshKey: string };
 }
 
 /** Drag-and-drop props for a pick target: accept the dragged card, and pick on drop. */
@@ -98,8 +104,10 @@ export function LevelVisualizer({
     showRemoteRefs = false,
     followHead = false,
     compactToolbar = false,
+    source,
 }: LevelVisualizerProps) {
-    const { gitRepository, terminalOutput, currentStage, currentLevel } = useGameContext();
+    const game = useGameContext();
+    const gitRepository = source?.gitRepository ?? game.gitRepository;
     const { t } = useLanguage();
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -111,7 +119,7 @@ export function LevelVisualizer({
     const [zoom, setZoom] = useState(1);
 
     // Rebuild the graph whenever a command ran or the level changed
-    const refreshKey = `${currentStage}-${currentLevel}-${terminalOutput.length}`;
+    const refreshKey = source?.refreshKey ?? `${game.currentStage}-${game.currentLevel}-${game.terminalOutput.length}`;
     const { graph, branchHeads, currentBranch, initialized, tagsByCommit } = useMemo(() => {
         const isInit = gitRepository.isInitialized();
         const tagMap: Record<string, string[]> = {};

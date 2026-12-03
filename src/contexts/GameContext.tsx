@@ -23,6 +23,9 @@ import type { GameContextProps, DifficultyLevel } from "~/types";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSoundManager } from "~/lib/SoundManager";
 import { formatStars, starKey, starsForMistakes } from "~/lib/stars";
+import { getDifficultyForStage, getDifficultyProgress } from "~/lib/courseProgress";
+import { EXAM_RULES } from "~/lib/exam/rules";
+import { getGrandfatheredCourses } from "~/lib/exam/status";
 
 const GameContext = createContext<GameContextProps | undefined>(undefined);
 
@@ -227,7 +230,8 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 !pathname.includes("/playground") &&
                 !pathname.includes("/faq") &&
                 !pathname.includes("/installation") &&
-                !pathname.includes("/impressum")
+                !pathname.includes("/impressum") &&
+                !pathname.startsWith("/exam/")
             ) {
                 // Validate that current stage and level are valid before updating URL
                 const stage = levelManager.getStage(currentStage);
@@ -518,6 +522,38 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 return { stageId, levelId };
             } else {
+                // The last level of a course. If that clears the whole course and its final exam is
+                // still to come, the exam is the next step: say so and go to its briefing.
+                const course = getDifficultyForStage(currentStage);
+                const progress = progressManager.getProgress();
+                const courseProgress = course ? getDifficultyProgress(course, progress.completedLevels) : null;
+                const examIsNext =
+                    course !== null &&
+                    courseProgress !== null &&
+                    courseProgress.levelsTotal > 0 &&
+                    courseProgress.levelsDone === courseProgress.levelsTotal &&
+                    !progressManager.hasPassedExam(course) &&
+                    !getGrandfatheredCourses()[course];
+
+                if (examIsNext) {
+                    setTerminalOutput(prev => [
+                        ...prev,
+                        t("terminal.difficultyCompleted"),
+                        "",
+                        t("exam.terminal.unlocked")
+                            .replace("{count}", String(EXAM_RULES[course].tasks))
+                            .replace("{minutes}", String(EXAM_RULES[course].minutes)),
+                        t("exam.terminal.redirecting"),
+                    ]);
+                    setShouldShowStoryDialog(false);
+                    setTimeout(() => {
+                        if (typeof window !== "undefined") {
+                            router.push(`/exam/${course}`);
+                        }
+                    }, 2000);
+                    return null;
+                }
+
                 // Handle case where there's no next level in current difficulty - redirect to home immediately
                 // Show completion message with GitHub star request
                 const completionMessages = [
