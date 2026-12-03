@@ -103,11 +103,12 @@ function LevelPageContent() {
     // The second tab is the commit graph next to the terminal, and the full command log in visual
     // mode, where the graph already sits on the board.
     const [selectedPanel, setActivePanel] = useState<"challenge" | "side">("challenge");
-    // A class can turn the commit graph off for its levels. The board of the visual mode is that
-    // graph, so the level is then played in the terminal, and the graph tab beside it goes too. The
-    // player's own choice of mode stays stored for every other level.
+    // A class can turn the commit graph off for its levels, or make it view-only. The visual mode
+    // plays command cards on that graph, so either way the level is played by typing: hidden, the
+    // graph tab goes too; view-only, the graph tab shows it to look at. The player's own choice of
+    // mode stays stored for every other level.
     const graphPolicy = useClassGraphPolicy();
-    const isVisualMode = prefersVisualMode && graphPolicy.visible;
+    const isVisualMode = prefersVisualMode && graphPolicy.interactive;
     const activePanel = graphPolicy.visible ? selectedPanel : "challenge";
 
     // Helper function to convert flat file list to tree structure
@@ -580,8 +581,8 @@ function LevelPageContent() {
 
     // How the level is played: typing in the terminal, or playing command cards on a visual board
     // (the Oh My Git! way). Remembered across levels and visits. Not offered while a class hides the
-    // graph, since the board is the graph.
-    const playModeSwitch = graphPolicy.visible ? (
+    // graph or makes it view-only, since the cards work on the graph.
+    const playModeSwitch = graphPolicy.interactive ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
             <p aria-hidden="true" className="text-gm-ink-dim hidden text-sm md:block">
                 {t("visual.modeLabel")}

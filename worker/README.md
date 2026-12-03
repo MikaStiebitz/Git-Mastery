@@ -181,9 +181,9 @@ a second copy of it, and it cannot touch the ledger or the 685-coin ceiling.
 - **Privacy.** A student sees the class, its note, its levels and the teacher's username, and never
   another student. The teacher sees each member's username and their progress on the class's
   levels only: when each was first cleared, its stars, which class level the student is on right
-  now and when they were last active on the class's levels (a clear, or a sync while positioned on
-  one). Where they play outside the class, and when, stays out: the cursor counts only while it is
-  on a class level. Not their score, coins, purchases, arcade results or any other level. Progress
+  now and when they last cleared one of them. Where they play outside the class, and when, stays
+  out: the cursor counts only while it is on a class level, and never with its time, which is the
+  time of the last sync (an arcade game, a purchase or a sign-in sets it too). Not their score, coins, purchases, arcade results or any other level. Progress
   made before joining counts, which the join page says before anyone joins. Asked about by anyone
   else, a class answers `class_not_found`, word for word what a class that does not exist answers,
   so the sequential ids reveal nothing. Leaving, being removed, deleting a class and deleting an

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { GitGraph, KeyRound, Loader2, RotateCcw, Save, Trash2, X } from "lucide-react";
 
@@ -9,6 +9,7 @@ import { Input } from "~/components/ui/input";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { useClassError } from "~/components/classroom/useClassError";
+import type { DraftUpdate } from "./ClassDashboard";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { formatCode } from "~/lib/classroom";
@@ -48,7 +49,8 @@ export function SettingsTab({
     onDetailPatch?: (detail: TeacherClassDetail) => void;
     /** Unsaved values, held by the dashboard so they survive a tab switch. `null` = none. */
     draft: SettingsValues | null;
-    onDraftChange: (draft: SettingsValues | null) => void;
+    /** A function gets the live draft, the way `setState` does. */
+    onDraftChange: (draft: DraftUpdate<SettingsValues>) => void;
 }) {
     const { t, language } = useLanguage();
     const auth = useAuth();
@@ -67,11 +69,6 @@ export function SettingsTab({
     const [confirm, setConfirm] = useState<"code" | "delete" | null>(null);
     const [deleteName, setDeleteName] = useState("");
     const nameInput = useRef<HTMLInputElement>(null);
-    // The form as last rendered, for a save that comes back after the teacher kept typing.
-    const latestValues = useRef(values);
-    useLayoutEffect(() => {
-        latestValues.current = values;
-    }, [values]);
 
     const set = <K extends keyof SettingsValues>(key: K, value: SettingsValues[K]) => {
         const next = { ...values, [key]: value };
@@ -107,9 +104,11 @@ export function SettingsTab({
         }
         onDetailChange(result.class);
         // Anything typed while the save was on its way stays a draft against the saved settings.
-        const current = latestValues.current;
-        const settled = sameSettings(current, values) || sameSettings(current, settingsFromDetail(result.class));
-        onDraftChange(settled ? null : current);
+        // Read from the live draft: this tab may have been swapped for another one meanwhile.
+        const answer = settingsFromDetail(result.class);
+        onDraftChange(current =>
+            current === null || sameSettings(current, values) || sameSettings(current, answer) ? null : current,
+        );
         setNotice(t("classroom.teacher.settings.saved"));
     };
 

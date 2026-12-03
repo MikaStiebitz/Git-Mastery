@@ -46,6 +46,7 @@ import {
     DialogTitle,
 } from "~/components/ui/dialog";
 import { useClassError } from "~/components/classroom/useClassError";
+import type { DraftUpdate } from "./ClassDashboard";
 import { useReturnFocus } from "~/components/classroom/useReturnFocus";
 import { useAuth } from "~/contexts/AuthContext";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -111,8 +112,8 @@ export function LevelsTab({
     plan: Plan;
     /** The saved plan (known refs only), to compare against. */
     baseline: Plan;
-    /** `null` drops the draft. */
-    onPlanChange: (plan: Plan | null) => void;
+    /** `null` drops the draft. A function gets the live draft, the way `setState` does. */
+    onPlanChange: (plan: DraftUpdate<Plan>) => void;
     onDetailChange: (detail: TeacherClassDetail) => void;
 }) {
     const { t, language } = useLanguage();
@@ -144,12 +145,6 @@ export function LevelsTab({
     const planRegion = useRef<HTMLDivElement>(null);
     const planHeading = useRef<HTMLHeadingElement>(null);
     const pendingFocus = useRef<{ ref: LevelRef | null; control: PlanControl } | null>(null);
-    // The plan as last rendered, for a save that comes back after the teacher kept editing.
-    const latestPlan = useRef(plan);
-    useLayoutEffect(() => {
-        latestPlan.current = plan;
-    }, [plan]);
-
     useEffect(
         () => () => {
             window.clearTimeout(freshTimer.current);
@@ -288,10 +283,11 @@ export function LevelsTab({
         }
         onDetailChange(result.class);
         // Edits made while the save was on its way stay a draft, now against the saved plan, so
-        // the save bar keeps offering them instead of the answer quietly overwriting them.
-        const current = latestPlan.current;
-        const settled = samePlan(current, levels) || samePlan(current, result.class.levels);
-        onPlanChange(settled ? null : current);
+        // the save bar keeps offering them instead of the answer quietly overwriting them. Read
+        // from the live draft: this tab may have been swapped for another one in the meantime.
+        onPlanChange(current =>
+            current === null || samePlan(current, levels) || samePlan(current, result.class.levels) ? null : current,
+        );
         announce(t("classroom.teacher.plan.saved"));
     };
 
@@ -436,7 +432,7 @@ export function LevelsTab({
             }
             return fillTemplate(t("classroom.teacher.dnd.overLibrary"), {
                 level: nameOf(data.ref),
-                position: target?.kind === "plan" ? position(target.ref) : String(plan.length + 1),
+                position: target?.kind === "plan" ? position(target.ref) : (plan.length + 1).toLocaleString(language),
             });
         },
         onDragEnd({ active, over }) {

@@ -184,8 +184,8 @@ export interface MemberProgress {
     username: string;
     joinedAt: string;
     /**
-     * The student's last activity on this class's levels: the later of the last class level they
-     * cleared and their last sync while positioned on a class level. Null when there is none yet.
+     * The student's last activity on this class's levels: when they last cleared one. Null when
+     * they have cleared none yet. Never a sync time, which would tell when they were online at all.
      */
     lastActiveAt: string | null;
     /** The cursor as a level ref, but only while it is on one of the class's levels; null otherwise. */

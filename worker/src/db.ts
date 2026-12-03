@@ -854,7 +854,7 @@ function toStudentSummary(row: StudentClassRecord): StudentClassSummary {
  * A class's members, with where each of them is now. Usernames are ASCII by construction (see
  * `moderation/username.ts`), so SQLite's ASCII-only `lower()` is enough to sort them ignoring case.
  */
-export const CLASS_MEMBERS_SQL = `SELECT m.user_id, u.username, m.joined_at, cu.stage, cu.level, cu.updated_at
+export const CLASS_MEMBERS_SQL = `SELECT m.user_id, u.username, m.joined_at, cu.stage, cu.level
        FROM class_members m
        JOIN users u ON u.id = m.user_id
        LEFT JOIN cursor cu ON cu.user_id = m.user_id
@@ -888,9 +888,12 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
         db.prepare(CLASS_COMPLETIONS_SQL).bind(classId, JSON.stringify(levels)),
     ]);
 
-    // Where a student is and when they were last active count only on this class's levels: the
-    // join page promises the teacher sees their progress on those and nothing else, and the cursor
-    // is the student's bookmark across the whole game (a late evening in another stage included).
+    // Where a student is counts only on this class's levels: the join page promises the teacher sees
+    // their progress on those and nothing else, and the cursor is the student's bookmark across the
+    // whole game (a late evening in another stage included). Last activity is the latest class
+    // level cleared and never the cursor's time: that is the time of the last sync, which an arcade
+    // game, a purchase, a sign-in or a reset sets just as well, and so would say when the student
+    // was online at all.
     const classLevels = new Set(levels);
     const byUser = new Map<number, MemberProgress>();
     const lastActive = new Map<number, number>();
@@ -901,7 +904,6 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
         joined_at: number;
         stage: string | null;
         level: number | null;
-        updated_at: number | null;
     }[]) {
         const ref = row.stage === null || row.level === null ? null : `${row.stage.toLowerCase()}/${row.level}`;
         const inClass = ref !== null && classLevels.has(ref);
@@ -912,7 +914,6 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
             current: inClass ? ref : null,
             completed: {},
         };
-        if (inClass && row.updated_at !== null) lastActive.set(row.user_id, row.updated_at);
         byUser.set(row.user_id, member);
         ordered.push(member);
     }

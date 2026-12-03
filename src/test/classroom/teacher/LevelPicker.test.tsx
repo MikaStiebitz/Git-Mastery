@@ -6,7 +6,11 @@ import { ClassDashboard } from "~/components/classroom/teacher/ClassDashboard";
 import { stageLevelRefs } from "~/lib/classroom";
 import type { TeacherClassDetail } from "~/lib/classroomApi";
 import type * as ClassroomApi from "~/lib/classroomApi";
+import { translations } from "~/translations";
 import { en, levelName, makeDetail, renderInLanguage, stageName } from "./fixtures";
+
+/** When the dashboard's class counts as read; these tests do not look at its age. */
+const LOADED_AT = Date.now();
 
 const mocks = vi.hoisted(() => ({
     push: vi.fn(),
@@ -66,7 +70,7 @@ function toggleLevel(ref: string) {
 function renderPicker(detail: TeacherClassDetail = makeDetail()) {
     const onDetailChange = vi.fn();
     const view = renderInLanguage(
-        <ClassDashboard detail={detail} onDetailChange={onDetailChange} initialTab="levels" />,
+        <ClassDashboard detail={detail} loadedAt={LOADED_AT} onDetailChange={onDetailChange} initialTab="levels" />,
     );
     return { ...view, onDetailChange };
 }
@@ -77,6 +81,7 @@ function LivePicker({ initial, onDetailChange }: { initial: TeacherClassDetail; 
     return (
         <ClassDashboard
             detail={detail}
+            loadedAt={LOADED_AT}
             onDetailChange={next => {
                 onDetailChange();
                 setDetail(next);
@@ -455,5 +460,54 @@ describe("the level picker", () => {
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(planRefs()).toEqual([INTRO[0]]);
         await waitFor(() => expect(document.activeElement).toBe(addLevels));
+    });
+});
+
+describe("dragging a level from the library", () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+        localStorage.removeItem("gitgud-language");
+        localStorage.removeItem("gitgud-language-explicit");
+    });
+
+    function box(left: number, top: number, width: number, height: number): DOMRect {
+        return { x: left, y: top, left, top, width, height, right: left + width, bottom: top + height, toJSON() {} };
+    }
+
+    it("reads out where it would land in the page's own digits", async () => {
+        localStorage.setItem("gitgud-language", "fa");
+        localStorage.setItem("gitgud-language-explicit", "1");
+        renderPicker();
+        const fa = translations.fa as Record<string, string>;
+        await screen.findByRole("region", { name: fa["classroom.teacher.plan.title"] });
+
+        // jsdom has no layout: give the empty plan and the first library row a place on screen.
+        const plan = document.querySelector<HTMLElement>("section.lg\\:min-h-\\[28rem\\]")!;
+        const grip = document.querySelector<HTMLElement>("span.cursor-grab")!;
+        const row = grip.closest("li")!;
+        vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+            if (this === plan) return box(500, 0, 400, 600);
+            if (this === row || row.contains(this)) return box(0, 100, 300, 40);
+            return box(0, 0, 0, 0);
+        });
+
+        fireEvent.mouseDown(grip, { button: 0, clientX: 10, clientY: 110 });
+        await act(async () => {
+            fireEvent.mouseMove(document, { clientX: 30, clientY: 110 });
+        });
+        await act(async () => {
+            fireEvent.mouseMove(document, { clientX: 600, clientY: 300 });
+        });
+        await act(async () => {
+            fireEvent.mouseMove(document, { clientX: 610, clientY: 310 });
+        });
+
+        // Over an empty plan it would become the first station: "۱", not "1".
+        const spoken = Array.from(document.querySelectorAll("[id^=DndLiveRegion]"))
+            .map(region => region.textContent)
+            .join(" ");
+        expect(spoken).toContain((1).toLocaleString("fa"));
+        expect(spoken).not.toMatch(/[0-9]/);
+        fireEvent.mouseUp(document);
     });
 });

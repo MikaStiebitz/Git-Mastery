@@ -42,8 +42,19 @@ function LiveDashboard({
     initial: TeacherClassDetail;
     initialTab?: "progress" | "levels" | "settings";
 }) {
-    const [detail, setDetail] = useState(initial);
-    return <ClassDashboard detail={detail} onDetailChange={setDetail} initialTab={initialTab} />;
+    // Like the class page: every class from the Worker counts as read now, a change made on the
+    // page (a new code, a removed student) keeps the time of the last read.
+    const [shown, setShown] = useState(() => ({ detail: initial, loadedAt: Date.now() }));
+    return (
+        <ClassDashboard
+            detail={shown.detail}
+            loadedAt={shown.loadedAt}
+            onDetailChange={(detail, options) =>
+                setShown(current => ({ detail, loadedAt: options?.patch ? current.loadedAt : Date.now() }))
+            }
+            initialTab={initialTab}
+        />
+    );
 }
 
 function renderDashboard(detail: TeacherClassDetail, initialTab?: "progress" | "levels" | "settings") {
@@ -231,7 +242,7 @@ describe("unsaved drafts across visits", () => {
         mocks.updateClass.mockResolvedValue({ ok: true, class: { ...detail, levels: ["intro/2"] } });
         renderDashboard(detail);
         removeFromPlan("intro/1");
-        expect(JSON.parse(sessionStorage.getItem(KEY)!)).toMatchObject({ plan: ["intro/2"] });
+        expect(JSON.parse(sessionStorage.getItem(KEY)!)).toEqual({ plan: ["intro/2"], settings: null });
 
         await act(async () => {
             fireEvent.click(within(saveBar()!).getByRole("button", { name: en("classroom.teacher.savebar.save") }));
@@ -239,6 +250,119 @@ describe("unsaved drafts across visits", () => {
 
         expect(saveBar()).toBeNull();
         expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+});
+
+describe("unsaved settings across visits", () => {
+    const noteField = () => screen.getByLabelText(en("classroom.teacher.field.note"));
+    const joinSwitch = () => screen.getByRole("switch", { name: en("classroom.teacher.field.joinOpen") });
+
+    it("keeps only the fields the teacher changed, and lays them over the class as it is now", async () => {
+        const first = renderDashboard(makeDetail({ joinOpen: true }), "settings");
+        fireEvent.change(noteField(), { target: { value: "Bring headphones" } });
+        first.unmount();
+        // Only the edit is stored, not a snapshot of every field the form showed.
+        expect(JSON.parse(sessionStorage.getItem(KEY)!)).toEqual({
+            plan: null,
+            settings: { note: "Bring headphones" },
+        });
+
+        // Meanwhile joins were closed on another device. The teacher comes back to the class.
+        mocks.updateClass.mockResolvedValue({
+            ok: true,
+            class: makeDetail({ joinOpen: false, note: "Bring headphones" }),
+        });
+        renderDashboard(makeDetail({ joinOpen: false }), "settings");
+
+        expect(noteField()).toHaveValue("Bring headphones");
+        expect(joinSwitch()).toHaveAttribute("aria-checked", "false");
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: en("classroom.teacher.settings.save") }));
+        });
+        // The save sends the note alone and cannot open joins again.
+        expect(mocks.updateClass).toHaveBeenCalledWith("teacher-token", 42, { note: "Bring headphones" });
+    });
+
+    it("drops a stored edit the class has caught up with", () => {
+        const first = renderDashboard(makeDetail(), "settings");
+        fireEvent.change(noteField(), { target: { value: "Bring headphones" } });
+        first.unmount();
+
+        // The same note was saved elsewhere: nothing is left to save here.
+        renderDashboard(makeDetail({ note: "Bring headphones" }), "settings");
+        expect(noteField()).toHaveValue("Bring headphones");
+        expect(screen.getByRole("tab", { name: /Settings/ })).not.toHaveTextContent(
+            en("classroom.teacher.tab.unsaved"),
+        );
+        expect(sessionStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("ignores a stored draft it cannot read", () => {
+        sessionStorage.setItem(KEY, JSON.stringify({ settings: { joinOpen: "yes", note: 7, colour: "red" } }));
+        renderDashboard(makeDetail({ joinOpen: false }), "settings");
+        expect(joinSwitch()).toHaveAttribute("aria-checked", "false");
+        expect(noteField()).toHaveValue("");
+    });
+});
+
+describe("edits made while a save is on its way", () => {
+    /** Holds the next save open until the test answers it. */
+    function holdSave() {
+        let answer!: (value: unknown) => void;
+        mocks.updateClass.mockReturnValueOnce(
+            new Promise(resolve => {
+                answer = resolve;
+            }),
+        );
+        return (value: unknown) => act(async () => answer(value));
+    }
+
+    function switchTab(name: string) {
+        const tab = screen.getByRole("tab", { name: new RegExp(name) });
+        fireEvent.mouseDown(tab);
+        fireEvent.click(tab);
+    }
+
+    it("keeps plan edits made after switching tabs and back", async () => {
+        mocks.getClass.mockReturnValue(new Promise(() => {}));
+        const answer = holdSave();
+        renderDashboard(makeDetail({ levels: ["intro/1", "intro/2", "intro/3"] }));
+        removeFromPlan("intro/1");
+        await act(async () => {
+            fireEvent.click(within(saveBar()!).getByRole("button", { name: en("classroom.teacher.savebar.save") }));
+        });
+
+        switchTab("Progress");
+        switchTab("Levels");
+        removeFromPlan("intro/2");
+        await answer({ ok: true, class: makeDetail({ levels: ["intro/2", "intro/3"] }) });
+
+        // The first save landed; the edit made after it is still there and still unsaved.
+        expect(planRefs()).toEqual(["intro/3"]);
+        expect(saveBar()).not.toBeNull();
+    });
+
+    it("keeps a settings edit made after switching tabs and back", async () => {
+        mocks.getClass.mockReturnValue(new Promise(() => {}));
+        const answer = holdSave();
+        renderDashboard(makeDetail(), "settings");
+        fireEvent.change(screen.getByLabelText(en("classroom.teacher.field.name")), {
+            target: { value: "10c Informatik" },
+        });
+        await act(async () => {
+            fireEvent.click(screen.getByRole("button", { name: en("classroom.teacher.settings.save") }));
+        });
+
+        switchTab("Progress");
+        switchTab("Settings");
+        fireEvent.change(screen.getByLabelText(en("classroom.teacher.field.note")), {
+            target: { value: "Bring headphones" },
+        });
+        await answer({ ok: true, class: makeDetail({ name: "10c Informatik" }) });
+
+        expect(screen.getByLabelText(en("classroom.teacher.field.name"))).toHaveValue("10c Informatik");
+        expect(screen.getByLabelText(en("classroom.teacher.field.note"))).toHaveValue("Bring headphones");
+        expect(screen.getByRole("tab", { name: /Settings/ })).toHaveTextContent(en("classroom.teacher.tab.unsaved"));
     });
 });
 

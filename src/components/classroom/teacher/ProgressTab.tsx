@@ -63,6 +63,7 @@ export function ProgressTab({
     /** When the last load started (or, before this tab asked for one, when the shown data arrived). */
     const lastLoadAt = useRef(loadedAt);
     const matrixRef = useRef<HTMLDivElement>(null);
+    const emptyHeading = useRef<HTMLHeadingElement>(null);
 
     const levels = useMemo(() => cleanLevelRefs(detail.levels), [detail.levels]);
     const members = useMemo(
@@ -139,154 +140,176 @@ export function ProgressTab({
         };
     }, [refresh]);
 
+    // One live region for every state of the tab, first in each, so it stays the same element when
+    // the tab changes state: removing the last student still announces it.
+    const status = (
+        <p role="status" className="sr-only">
+            {notice}
+        </p>
+    );
+
     if (detail.members.length === 0) {
         return (
-            <section aria-labelledby={headingId} className="gm-panel px-5 py-10 text-center sm:px-10 sm:py-14">
-                <span
-                    className="border-gm-grape-edge bg-gm-grape text-gm-ink mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-[0_4px_0_var(--color-gm-grape-edge)]"
-                    aria-hidden="true">
-                    <Users className="h-6 w-6" />
-                </span>
-                <h2
-                    id={headingId}
-                    className="font-display text-gm-ink mt-5 text-2xl [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
-                    {t("classroom.teacher.progress.emptyTitle")}
-                </h2>
-                <p className="text-gm-ink-soft mx-auto mt-3 max-w-[46ch] text-sm leading-relaxed text-pretty sm:text-base">
-                    {t("classroom.teacher.progress.emptyLead")}
-                </p>
-
-                <InvitePanel code={detail.code} joinOpen={detail.joinOpen} size="hero" className="mt-8" />
-
-                {!detail.joinOpen && (
-                    <p className="text-gm-ink-soft mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
-                        <Lock className="text-gm-coral h-4 w-4" aria-hidden="true" />
-                        {t("classroom.teacher.progress.closedHint")}
-                        <Button variant="link" className="h-auto px-0" onClick={() => onGoTo("settings")}>
-                            {t("classroom.teacher.progress.openSettings")}
-                        </Button>
+            <>
+                {status}
+                <section aria-labelledby={headingId} className="gm-panel px-5 py-10 text-center sm:px-10 sm:py-14">
+                    <span
+                        className="border-gm-grape-edge bg-gm-grape text-gm-ink mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-[0_4px_0_var(--color-gm-grape-edge)]"
+                        aria-hidden="true">
+                        <Users className="h-6 w-6" />
+                    </span>
+                    <h2
+                        id={headingId}
+                        ref={emptyHeading}
+                        // Where focus goes when the last student is removed and the grid is gone.
+                        tabIndex={-1}
+                        className="font-display text-gm-ink mt-5 text-2xl [text-wrap:balance] [overflow-wrap:anywhere] outline-none sm:text-3xl sm:[overflow-wrap:normal]">
+                        {t("classroom.teacher.progress.emptyTitle")}
+                    </h2>
+                    <p className="text-gm-ink-soft mx-auto mt-3 max-w-[46ch] text-sm leading-relaxed text-pretty sm:text-base">
+                        {t("classroom.teacher.progress.emptyLead")}
                     </p>
-                )}
-                {levels.length === 0 && (
-                    <p className="text-gm-ink-soft mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
-                        <ListOrdered className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
-                        {t("classroom.teacher.progress.noLevelsHint")}
-                        <Button variant="link" className="h-auto px-0" onClick={() => onGoTo("levels")}>
-                            {t("classroom.teacher.progress.pickLevels")}
-                        </Button>
-                    </p>
-                )}
-            </section>
+
+                    <InvitePanel code={detail.code} joinOpen={detail.joinOpen} size="hero" className="mt-8" />
+
+                    {!detail.joinOpen && (
+                        <p className="text-gm-ink-soft mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
+                            <Lock className="text-gm-coral h-4 w-4" aria-hidden="true" />
+                            {t("classroom.teacher.progress.closedHint")}
+                            <Button variant="link" className="h-auto px-0" onClick={() => onGoTo("settings")}>
+                                {t("classroom.teacher.progress.openSettings")}
+                            </Button>
+                        </p>
+                    )}
+                    {levels.length === 0 && (
+                        <p className="text-gm-ink-soft mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm">
+                            <ListOrdered className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
+                            {t("classroom.teacher.progress.noLevelsHint")}
+                            <Button variant="link" className="h-auto px-0" onClick={() => onGoTo("levels")}>
+                                {t("classroom.teacher.progress.pickLevels")}
+                            </Button>
+                        </p>
+                    )}
+                </section>
+            </>
         );
     }
 
     if (levels.length === 0) {
         return (
-            <section aria-labelledby={headingId} className="gm-panel px-5 py-10 text-center sm:px-10 sm:py-14">
-                <span
-                    className="border-gm-grape-edge bg-gm-grape text-gm-ink mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-[0_4px_0_var(--color-gm-grape-edge)]"
-                    aria-hidden="true">
-                    <ListOrdered className="h-6 w-6" />
-                </span>
-                <h2
-                    id={headingId}
-                    className="font-display text-gm-ink mt-5 text-2xl [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
-                    {t("classroom.teacher.progress.noLevelsTitle")}
-                </h2>
-                <p className="text-gm-ink-soft mx-auto mt-3 max-w-[46ch] text-sm leading-relaxed text-pretty sm:text-base">
-                    {t("classroom.teacher.progress.noLevelsLead")}
-                </p>
-                <Button className="mt-7" onClick={() => onGoTo("levels")}>
-                    <ListOrdered className="h-4 w-4" aria-hidden="true" />
-                    {t("classroom.teacher.progress.pickLevels")}
-                </Button>
-            </section>
+            <>
+                {status}
+                <section aria-labelledby={headingId} className="gm-panel px-5 py-10 text-center sm:px-10 sm:py-14">
+                    <span
+                        className="border-gm-grape-edge bg-gm-grape text-gm-ink mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 shadow-[0_4px_0_var(--color-gm-grape-edge)]"
+                        aria-hidden="true">
+                        <ListOrdered className="h-6 w-6" />
+                    </span>
+                    <h2
+                        id={headingId}
+                        className="font-display text-gm-ink mt-5 text-2xl [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
+                        {t("classroom.teacher.progress.noLevelsTitle")}
+                    </h2>
+                    <p className="text-gm-ink-soft mx-auto mt-3 max-w-[46ch] text-sm leading-relaxed text-pretty sm:text-base">
+                        {t("classroom.teacher.progress.noLevelsLead")}
+                    </p>
+                    <Button className="mt-7" onClick={() => onGoTo("levels")}>
+                        <ListOrdered className="h-4 w-4" aria-hidden="true" />
+                        {t("classroom.teacher.progress.pickLevels")}
+                    </Button>
+                </section>
+            </>
         );
     }
 
     return (
-        <section aria-labelledby={headingId}>
-            <h2 id={headingId} className="sr-only">
-                {t("classroom.teacher.tab.progress")}
-            </h2>
+        <>
+            {status}
+            <section aria-labelledby={headingId}>
+                <h2 id={headingId} className="sr-only">
+                    {t("classroom.teacher.tab.progress")}
+                </h2>
 
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <div
-                    className="flex flex-wrap items-center gap-2"
-                    role="group"
-                    aria-label={t("classroom.teacher.progress.sortLabel")}>
-                    {(["name", "progress"] as const).map(option => (
-                        <button
-                            key={option}
-                            type="button"
-                            aria-pressed={sort === option}
-                            onClick={() => onSortChange(option)}
-                            className={cn(
-                                "focus-visible:outline-gm-cyan min-h-11 cursor-pointer rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 sm:min-h-9",
-                                sort === option
-                                    ? "border-gm-grape-hi bg-gm-grape text-gm-ink"
-                                    : "border-gm-line text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink",
-                            )}>
-                            {t(`classroom.teacher.progress.sort.${option}`)}
-                        </button>
-                    ))}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div
+                        className="flex flex-wrap items-center gap-2"
+                        role="group"
+                        aria-label={t("classroom.teacher.progress.sortLabel")}>
+                        {(["name", "progress"] as const).map(option => (
+                            <button
+                                key={option}
+                                type="button"
+                                aria-pressed={sort === option}
+                                onClick={() => onSortChange(option)}
+                                className={cn(
+                                    "focus-visible:outline-gm-cyan min-h-11 cursor-pointer rounded-full border-2 px-4 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 sm:min-h-9",
+                                    sort === option
+                                        ? "border-gm-grape-hi bg-gm-grape text-gm-ink"
+                                        : "border-gm-line text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink",
+                                )}>
+                                {t(`classroom.teacher.progress.sort.${option}`)}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <span className="text-gm-ink-dim text-xs">
+                            {fillTemplate(t("classroom.teacher.progress.updated"), {
+                                time: relativeTime(new Date(loadedAt).toISOString(), now, language),
+                            })}
+                        </span>
+                        <Button variant="outline" size="sm" onClick={() => void refresh(false)} disabled={refreshing}>
+                            {refreshing ? (
+                                <Loader2
+                                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <RefreshCw className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
+                            )}
+                            {t("classroom.teacher.progress.refresh")}
+                        </Button>
+                    </div>
                 </div>
 
-                <div className="flex items-center gap-3">
-                    <span className="text-gm-ink-dim text-xs">
-                        {fillTemplate(t("classroom.teacher.progress.updated"), {
-                            time: relativeTime(new Date(loadedAt).toISOString(), now, language),
-                        })}
-                    </span>
-                    <Button variant="outline" size="sm" onClick={() => void refresh(false)} disabled={refreshing}>
-                        {refreshing ? (
-                            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                        ) : (
-                            <RefreshCw className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
-                        )}
-                        {t("classroom.teacher.progress.refresh")}
-                    </Button>
+                {error && (
+                    <p role="alert" className="text-gm-coral mb-3 text-sm">
+                        {error}
+                    </p>
+                )}
+                <div ref={matrixRef} className="gm-panel overflow-hidden">
+                    <ProgressMatrix
+                        levels={levels}
+                        members={members}
+                        now={now}
+                        onOpenMember={setOpenName}
+                        labelledBy={headingId}
+                    />
                 </div>
-            </div>
 
-            {error && (
-                <p role="alert" className="text-gm-coral mb-3 text-sm">
-                    {error}
-                </p>
-            )}
-            <p role="status" className="sr-only">
-                {notice}
-            </p>
+                <Legend />
 
-            <div ref={matrixRef} className="gm-panel overflow-hidden">
-                <ProgressMatrix
+                <StudentDialog
+                    member={openMember}
                     levels={levels}
-                    members={members}
+                    classId={detail.id}
+                    className={detail.name}
                     now={now}
-                    onOpenMember={setOpenName}
-                    labelledBy={headingId}
+                    onClose={() => setOpenName(null)}
+                    // The grid keeps one cell reachable by Tab; after a removal that is the next student's.
+                    returnFocusFallback={() =>
+                        matrixRef.current?.querySelector<HTMLElement>('[data-cell][tabindex="0"]') ??
+                        emptyHeading.current
+                    }
+                    onRemoved={username => {
+                        setOpenName(null);
+                        const current = latest.current.detail;
+                        onDetailPatch({ ...current, members: current.members.filter(m => m.username !== username) });
+                        setNotice(fillTemplate(t("classroom.teacher.student.removed"), { name: username }));
+                    }}
                 />
-            </div>
-
-            <Legend />
-
-            <StudentDialog
-                member={openMember}
-                levels={levels}
-                classId={detail.id}
-                className={detail.name}
-                now={now}
-                onClose={() => setOpenName(null)}
-                // The grid keeps one cell reachable by Tab; after a removal that is the next student's.
-                returnFocusFallback={() => matrixRef.current?.querySelector<HTMLElement>('[data-cell][tabindex="0"]')}
-                onRemoved={username => {
-                    setOpenName(null);
-                    const current = latest.current.detail;
-                    onDetailPatch({ ...current, members: current.members.filter(m => m.username !== username) });
-                    setNotice(fillTemplate(t("classroom.teacher.student.removed"), { name: username }));
-                }}
-            />
-        </section>
+            </section>
+        </>
     );
 }
 

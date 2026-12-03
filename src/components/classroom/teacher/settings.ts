@@ -65,3 +65,41 @@ export function settingsPatch(values: SettingsValues, saved: SettingsValues): Cl
     if (values.graphInteractive !== saved.graphInteractive) patch.graphInteractive = values.graphInteractive;
     return patch;
 }
+
+/** Only the fields a teacher changed, as kept in a draft. */
+export type SettingsEdits = Partial<SettingsValues>;
+
+const SETTINGS_FIELDS = {
+    name: "string",
+    note: "string",
+    due: "string",
+    sequential: "boolean",
+    joinOpen: "boolean",
+    graphVisible: "boolean",
+    graphInteractive: "boolean",
+} as const satisfies Record<keyof SettingsValues, "string" | "boolean">;
+
+/** The fields of `values` that differ from `saved`, or `null` when none do. */
+export function settingsEdits(values: SettingsValues, saved: SettingsValues): SettingsEdits | null {
+    const edits: Record<string, string | boolean> = {};
+    for (const key of Object.keys(SETTINGS_FIELDS) as (keyof SettingsValues)[]) {
+        if (values[key] !== saved[key]) edits[key] = values[key];
+    }
+    return Object.keys(edits).length > 0 ? (edits as SettingsEdits) : null;
+}
+
+/** The class's settings as they are now, with a draft's changes laid over them. */
+export function withEdits(saved: SettingsValues, edits: SettingsEdits): SettingsValues {
+    return { ...saved, ...edits };
+}
+
+/** Edits read back from storage: known fields of the right type only, anything else dropped. */
+export function parseSettingsEdits(raw: unknown): SettingsEdits | null {
+    if (typeof raw !== "object" || raw === null) return null;
+    const edits: Record<string, string | boolean> = {};
+    for (const [key, type] of Object.entries(SETTINGS_FIELDS)) {
+        const value = (raw as Record<string, unknown>)[key];
+        if (typeof value === type) edits[key] = value as string | boolean;
+    }
+    return Object.keys(edits).length > 0 ? (edits as SettingsEdits) : null;
+}

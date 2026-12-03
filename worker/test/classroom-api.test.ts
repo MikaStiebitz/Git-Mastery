@@ -949,6 +949,31 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             expect(after.lastActiveAt).toBeNull();
         });
 
+        it("takes last activity from class levels cleared, never from when the student synced", async () => {
+            const created = await newClass(teacher, { levels: ["intro/1", "intro/2"] });
+            await joined(carl, created.code);
+            // Registered and joined, bookmark on intro/1, nothing played: not active yet.
+            const fresh = (await view(teacher, created.id)).body.class.members[0];
+            expect(fresh.current).toBe("intro/1");
+            expect(fresh.lastActiveAt).toBeNull();
+
+            await sync(carl, { events: [level("intro", 1)], cursor: { stage: "intro", level: 2, at: NOW() } });
+            // Pretend the clear was long ago, so any later sync would show as a newer time.
+            sqlite!.prepare("UPDATE events SET occurred_at = 1700000000 WHERE subject = 'intro/1'").run();
+            const cleared = (await view(teacher, created.id)).body.class.members[0];
+            expect(cleared.lastActiveAt).toBe(new Date(1_700_000_000_000).toISOString());
+
+            // An arcade game and a plain sign-in sync, the bookmark still on a class level.
+            await sync(carl, {
+                events: [{ kind: "minigame", gameId: "branch-master", at: NOW() }],
+                cursor: { stage: "intro", level: 2, at: NOW() },
+            });
+            await sync(carl, { cursor: { stage: "intro", level: 2, at: NOW() } });
+            const after = (await view(teacher, created.id)).body.class.members[0];
+            expect(after.current).toBe("intro/2");
+            expect(after.lastActiveAt).toBe(new Date(1_700_000_000_000).toISOString());
+        });
+
         it("changes with the class's levels, because nothing is copied into the class", async () => {
             const created = await newClass(teacher, { levels: ["intro/1"] });
             await sync(anna, { events: [level("intro", 1), level("rebase", 5)] });

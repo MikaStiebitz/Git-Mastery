@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Check, Loader2, Star, UserMinus } from "lucide-react";
 
 import { Button } from "~/components/ui/button";
@@ -107,10 +108,19 @@ function StudentDetail({
         setBusy(true);
         setError(null);
         const result = await auth.authed(token => removeMember(token, classId, member.username));
-        setBusy(false);
         // Already gone is the outcome the teacher asked for, so it counts as done.
-        if (result.ok || result.code === "member_not_found") onRemoved(member.username);
-        else setError(describe(result));
+        if (result.ok || result.code === "member_not_found") {
+            setBusy(false);
+            onRemoved(member.username);
+            return;
+        }
+        // The button was disabled while busy, so focus fell out of it. Commit first, then put focus
+        // back on it, next to the error.
+        flushSync(() => {
+            setBusy(false);
+            setError(describe(result));
+        });
+        removeButton.current?.focus();
     };
 
     return (
@@ -269,7 +279,7 @@ function StudentDetail({
                             }}>
                             {t("classroom.teacher.cancel")}
                         </Button>
-                        <Button variant="destructive" onClick={() => void remove()} disabled={busy}>
+                        <Button ref={removeButton} variant="destructive" onClick={() => void remove()} disabled={busy}>
                             {busy ? (
                                 <Loader2
                                     className="h-4 w-4 animate-spin motion-reduce:animate-none"

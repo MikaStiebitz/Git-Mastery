@@ -8,6 +8,9 @@ import type { TeacherClassDetail } from "~/lib/classroomApi";
 import type * as ClassroomApi from "~/lib/classroomApi";
 import { en, makeDetail, renderInLanguage } from "./fixtures";
 
+/** When the dashboard's class counts as read; these tests do not look at its age. */
+const LOADED_AT = Date.now();
+
 const mocks = vi.hoisted(() => ({
     push: vi.fn(),
     updateClass: vi.fn(),
@@ -37,14 +40,16 @@ vi.mock("~/lib/classroomApi", async importOriginal => ({
 
 function renderSettings(detail: TeacherClassDetail = makeDetail()) {
     const onDetailChange = vi.fn();
-    renderInLanguage(<ClassDashboard detail={detail} onDetailChange={onDetailChange} initialTab="settings" />);
+    renderInLanguage(
+        <ClassDashboard detail={detail} loadedAt={LOADED_AT} onDetailChange={onDetailChange} initialTab="settings" />,
+    );
     return { onDetailChange };
 }
 
 /** The dashboard with its class held in state, as the class page holds it, so a save shows what came back. */
 function SettingsPage({ initial }: { initial: TeacherClassDetail }) {
     const [detail, setDetail] = useState(initial);
-    return <ClassDashboard detail={detail} onDetailChange={setDetail} initialTab="settings" />;
+    return <ClassDashboard detail={detail} loadedAt={LOADED_AT} onDetailChange={setDetail} initialTab="settings" />;
 }
 
 const save = () => screen.getByRole("button", { name: en("classroom.teacher.settings.save") });
@@ -258,7 +263,8 @@ describe("the settings tab", () => {
             fireEvent.click(dialog.getByRole("button", { name: en("classroom.teacher.danger.codeConfirm") }));
         });
         expect(mocks.regenerateCode).toHaveBeenCalledWith("teacher-token", 42);
-        expect(onDetailChange).toHaveBeenCalledWith(expect.objectContaining({ code: "ZYXWVUTS" }));
+        // A local patch: the progress shown was not reloaded with it.
+        expect(onDetailChange).toHaveBeenCalledWith(expect.objectContaining({ code: "ZYXWVUTS" }), { patch: true });
     });
 
     it("deletes the class only once its name is typed, then leaves for the hub", async () => {

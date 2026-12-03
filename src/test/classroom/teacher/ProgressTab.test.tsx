@@ -184,5 +184,50 @@ describe("the progress tab", () => {
             expect(stops[0]).toHaveAccessibleName(cellName("ben", "intro/3"));
             await waitFor(() => expect(stops[0]).toHaveFocus());
         });
+
+        it("says who left and lands on the empty class's title once the last student is removed", async () => {
+            mocks.removeMember.mockResolvedValue({ ok: true });
+            renderTab({ detail: makeDetail({ levels: LEVELS, members: [ana] }) });
+            const cell = screen.getByRole("gridcell", { name: cellName("ana", "intro/3", true) });
+
+            act(() => cell.focus());
+            fireEvent.keyDown(cell, { key: "Enter" });
+            const dialog = within(await screen.findByRole("dialog", { name: "ana" }));
+            fireEvent.click(dialog.getByRole("button", { name: en("classroom.teacher.student.remove") }));
+            await act(async () => {
+                fireEvent.click(dialog.getByRole("button", { name: en("classroom.teacher.student.removeConfirm") }));
+            });
+            await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+            // The grid is gone, so focus goes to the heading that replaced it, not to the page body.
+            const title = screen.getByRole("heading", { name: en("classroom.teacher.progress.emptyTitle") });
+            await waitFor(() => expect(title).toHaveFocus());
+            // The same live region stays on the page across the switch, so the change is read out.
+            expect(screen.getByText(en("classroom.teacher.student.removed", { name: "ana" }))).toHaveAttribute(
+                "role",
+                "status",
+            );
+        });
+
+        it("keeps focus on the remove button when removing fails", async () => {
+            mocks.removeMember.mockResolvedValue({ ok: false, code: "network_error", status: 0, retryable: true });
+            const { onDetailChange } = renderTab();
+            const cell = screen.getByRole("gridcell", { name: cellName("ben", "intro/1", true) });
+
+            act(() => cell.focus());
+            fireEvent.keyDown(cell, { key: "Enter" });
+            const dialog = within(await screen.findByRole("dialog", { name: "ben" }));
+            fireEvent.click(dialog.getByRole("button", { name: en("classroom.teacher.student.remove") }));
+            const confirm = dialog.getByRole("button", { name: en("classroom.teacher.student.removeConfirm") });
+            await act(async () => {
+                fireEvent.click(confirm);
+            });
+
+            // Still in the dialog, with the error shown and focus where the teacher can try again.
+            expect(onDetailChange).not.toHaveBeenCalled();
+            expect(screen.getByRole("dialog", { name: "ben" })).toBeInTheDocument();
+            expect(confirm).toBeEnabled();
+            expect(confirm).toHaveFocus();
+        });
     });
 });

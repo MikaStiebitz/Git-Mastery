@@ -9,6 +9,9 @@ import type { MemberProgress } from "~/lib/classroomApi";
 import type * as ClassroomApi from "~/lib/classroomApi";
 import { en, levelName, makeDetail, makeMember, renderInLanguage } from "./fixtures";
 
+/** When the dashboard's class counts as read; these tests do not look at its age. */
+const LOADED_AT = Date.now();
+
 const mocks = vi.hoisted(() => ({
     push: vi.fn(),
     getClass: vi.fn(),
@@ -193,7 +196,14 @@ describe("the progress matrix", () => {
 describe("the progress tab", () => {
     function renderProgress(detail = makeDetail({ levels: LEVELS, members: [ben, ana] })) {
         const onDetailChange = vi.fn();
-        renderInLanguage(<ClassDashboard detail={detail} onDetailChange={onDetailChange} initialTab="progress" />);
+        renderInLanguage(
+            <ClassDashboard
+                detail={detail}
+                loadedAt={LOADED_AT}
+                onDetailChange={onDetailChange}
+                initialTab="progress"
+            />,
+        );
         return { onDetailChange, detail };
     }
 
@@ -375,7 +385,8 @@ describe("the progress tab", () => {
             fireEvent.click(dialog.getByRole("button", { name: en("classroom.teacher.student.removeConfirm") }));
         });
         expect(mocks.removeMember).toHaveBeenCalledWith("teacher-token", 42, "ana");
-        expect(onDetailChange).toHaveBeenCalledWith(expect.objectContaining({ members: [ben] }));
+        // A local patch: it keeps the time the rest of the progress was loaded.
+        expect(onDetailChange).toHaveBeenCalledWith(expect.objectContaining({ members: [ben] }), { patch: true });
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 });

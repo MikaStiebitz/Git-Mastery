@@ -68,6 +68,10 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const [debugModalOpen, setDebugModalOpen] = useState(false);
     const [languageDialogOpen, setLanguageDialogOpen] = useState(false);
     const [purse, setPurse] = useState({ score: 0, coins: 0 });
+    // Where "Start learning" goes: the level the player is on. A real link, read from the save
+    // after mount like the purse, so it opens in a new tab too and the classroom's unsaved-changes
+    // guard sees it like every other link in the bar.
+    const [learnHref, setLearnHref] = useState("/intro?stage=Intro&level=1");
 
     // Determine which page we're on
     const normalizedPathname = pathname === "/" ? "/" : pathname.replace(/\/+$/, "");
@@ -95,7 +99,13 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     // The arcade readout: points earned and coins left to spend. ProgressManager announces
     // every write, so clearing a level or buying in the shop updates the bar immediately.
     useEffect(() => {
-        const read = () => setPurse({ score: progressManager.getProgress().score, coins: progressManager.getCoins() });
+        const read = () => {
+            const progress = progressManager.getProgress();
+            setPurse({ score: progress.score, coins: progressManager.getCoins() });
+            setLearnHref(
+                `/${progress.currentStage.toLowerCase()}?stage=${progress.currentStage}&level=${progress.currentLevel}`,
+            );
+        };
         read();
         window.addEventListener(ProgressManager.CHANGE_EVENT, read);
         window.addEventListener("storage", read);
@@ -119,16 +129,6 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
     }, [mobileMenuOpen]);
-
-    // Navigate to learning - use localStorage for current level
-    const navigateToLearning = () => {
-        const progress = progressManager.getProgress();
-        const stageId = progress.currentStage;
-        const levelId = progress.currentLevel;
-
-        // Navigate to the current level from localStorage
-        router.push(`/${stageId.toLowerCase()}?stage=${stageId}&level=${levelId}`);
-    };
 
     // Debug functions
     const handleDebugNavigateToLevel = (stage: string, level: number) => {
@@ -483,10 +483,12 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         <Heart className="text-gm-gold h-4 w-4" aria-hidden="true" />
                     </Button>
 
-                    <Button onClick={navigateToLearning} className="hidden px-3 lg:inline-flex xl:px-4">
-                        <Code className="h-4 w-4 shrink-0" aria-hidden="true" />
-                        <span className="hidden xl:inline">{t("nav.startLearning")}</span>
-                        <span className="sr-only xl:hidden">{t("nav.startLearning")}</span>
+                    <Button asChild className="hidden px-3 lg:inline-flex xl:px-4">
+                        <Link href={learnHref}>
+                            <Code className="h-4 w-4 shrink-0" aria-hidden="true" />
+                            <span className="hidden xl:inline">{t("nav.startLearning")}</span>
+                            <span className="sr-only xl:hidden">{t("nav.startLearning")}</span>
+                        </Link>
                     </Button>
 
                     {/* Mobile menu button */}
@@ -564,14 +566,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                             {t("sponsor.action")}
                         </Button>
 
-                        <Button
-                            className="mt-2 w-full"
-                            onClick={() => {
-                                navigateToLearning();
-                                setMobileMenuOpen(false);
-                            }}>
-                            <Code className="h-4 w-4" aria-hidden="true" />
-                            {t("nav.startLearning")}
+                        <Button asChild className="mt-2 w-full">
+                            <Link href={learnHref} onClick={() => setMobileMenuOpen(false)}>
+                                <Code className="h-4 w-4" aria-hidden="true" />
+                                {t("nav.startLearning")}
+                            </Link>
                         </Button>
                     </div>
                 </div>

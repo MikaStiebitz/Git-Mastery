@@ -9,7 +9,7 @@ import { getActiveClass, setActiveClass, type ActiveClass } from "~/lib/classroo
 import type { ClassList, Role, TeacherClassSummary } from "~/lib/classroomApi";
 import type * as ClassroomApi from "~/lib/classroomApi";
 import { en, renderInLanguage } from "./student/fixtures";
-import { makeDetail } from "./teacher/fixtures";
+import { makeDetail, makeMember } from "./teacher/fixtures";
 
 const mocks = vi.hoisted(() => ({
     push: vi.fn(),
@@ -108,6 +108,7 @@ beforeEach(() => {
 
 afterEach(() => {
     cleanup();
+    vi.useRealTimers();
     sessionStorage.clear();
 });
 
@@ -173,6 +174,44 @@ describe("the class page", () => {
         expect(screen.getByRole("heading", { level: 1, name: "10b Informatik" })).toBeInTheDocument();
         expect(screen.queryByText(en("classroom.preview.banner"))).not.toBeInTheDocument();
         expect(getActiveClass()).toBeNull();
+    });
+
+    it("still knows how old the progress is after the student preview, and reads it again", async () => {
+        vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout", "Date"] });
+        vi.setSystemTime(Date.parse("2026-12-03T12:00:00Z"));
+        mocks.auth = { signedIn: true, username: "frau_berg", role: "teacher" };
+        const detail = makeDetail({ levels: ["intro/1", "intro/2"], members: [makeMember({ username: "ana" })] });
+        // The first read lands; the one after the preview is held open, so the label shows the old age.
+        mocks.getClass
+            .mockResolvedValueOnce({ ok: true, view: "teacher", class: detail })
+            .mockReturnValue(new Promise(() => {}));
+        const updated = (time: string) => en("classroom.teacher.progress.updated", { time });
+        const goTo = async (search: Record<string, string>) => {
+            mocks.search = new URLSearchParams(search);
+            view.rerender(
+                <LanguageProvider>
+                    <ClassPage />
+                </LanguageProvider>,
+            );
+            await settle();
+        };
+
+        mocks.search = new URLSearchParams({ id: "42" });
+        const view = renderInLanguage(<ClassPage />);
+        await settle();
+        expect(screen.getByText(updated("now"))).toBeInTheDocument();
+
+        // Half an hour in the preview. The page stays mounted, so nothing loads the class again.
+        await goTo({ id: "42", preview: "1" });
+        expect(screen.getByText(en("classroom.preview.banner"))).toBeInTheDocument();
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(30 * 60_000);
+        });
+        await goTo({ id: "42" });
+
+        // Back on the dashboard, the progress is not passed off as new: it says its age and is read again.
+        expect(screen.getByText(updated("30 minutes ago"))).toBeInTheDocument();
+        expect(mocks.getClass).toHaveBeenCalledTimes(2);
     });
 
     it("forgets a class that is gone, and only that one", async () => {

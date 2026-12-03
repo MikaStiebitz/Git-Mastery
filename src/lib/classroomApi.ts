@@ -68,7 +68,7 @@ export interface CompletedLevel {
 export interface MemberProgress {
     username: string;
     joinedAt: string;
-    /** Last activity on the class's levels (a clear, or a sync while on one), ISO timestamp. */
+    /** When the student last cleared one of the class's levels, ISO timestamp; null before the first. */
     lastActiveAt: string | null;
     /** The class level the student is on right now; null while they are anywhere else. */
     current: LevelRef | null;

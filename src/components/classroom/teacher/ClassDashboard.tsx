@@ -18,7 +18,14 @@ import { LevelsTab } from "./LevelsTab";
 import { samePlan, type Plan } from "./planList";
 import type { MemberSort } from "./progress";
 import { ProgressTab } from "./ProgressTab";
-import { sameSettings, settingsFromDetail, type SettingsValues } from "./settings";
+import {
+    parseSettingsEdits,
+    settingsEdits,
+    settingsFromDetail,
+    withEdits,
+    type SettingsEdits,
+    type SettingsValues,
+} from "./settings";
 import { SettingsTab } from "./SettingsTab";
 
 type Tab = "progress" | "levels" | "settings";
@@ -29,24 +36,18 @@ interface Drafts {
     /** The class these drafts belong to; a different class starts clean. */
     id: number;
     plan: Plan | null;
-    settings: SettingsValues | null;
+    /**
+     * Only the settings the teacher changed, never a copy of the whole form: laid over the class
+     * as it is now, a setting changed elsewhere since (another tab, another device) shows its new
+     * value and is not sent back on the next save.
+     */
+    settings: SettingsEdits | null;
 }
+
+/** A new value, or a function of the current one, the way React's `setState` takes it. */
+export type DraftUpdate<T> = T | null | ((current: T | null) => T | null);
 
 const DRAFTS_KEY = (id: number) => `gm-class-drafts:${id}`;
-
-function isSettingsValues(value: unknown): value is SettingsValues {
-    if (typeof value !== "object" || value === null) return false;
-    const v = value as Record<string, unknown>;
-    return (
-        typeof v.name === "string" &&
-        typeof v.note === "string" &&
-        typeof v.due === "string" &&
-        typeof v.sequential === "boolean" &&
-        typeof v.joinOpen === "boolean" &&
-        typeof v.graphVisible === "boolean" &&
-        typeof v.graphInteractive === "boolean"
-    );
-}
 
 /**
  * Unsaved edits kept for this tab, so the browser's Back button (which nothing can hold back in a
@@ -63,7 +64,7 @@ function readStoredDrafts(id: number): Drafts {
             Array.isArray(parsed.plan) && parsed.plan.every(ref => typeof ref === "string")
                 ? cleanLevelRefs(parsed.plan as string[])
                 : null;
-        return { id, plan, settings: isSettingsValues(parsed.settings) ? parsed.settings : null };
+        return { id, plan, settings: parseSettingsEdits(parsed.settings) };
     } catch {
         return empty;
     }
@@ -92,11 +93,21 @@ function storeDrafts(drafts: Drafts): void {
  */
 export function ClassDashboard({
     detail,
+    loadedAt,
     onDetailChange,
     initialTab,
 }: {
     detail: TeacherClassDetail;
-    onDetailChange: (detail: TeacherClassDetail) => void;
+    /**
+     * When `detail` was last read from the Worker. Kept by the page, which outlives this dashboard
+     * (the student view replaces it for a while), so data read long ago is never taken for fresh.
+     */
+    loadedAt: number;
+    /**
+     * A new class to show. `patch` marks a change made here without reading the class again (a
+     * removed student, a new join code): the progress in it is as old as it was.
+     */
+    onDetailChange: (detail: TeacherClassDetail, options?: { patch?: boolean }) => void;
     initialTab?: "progress" | "levels" | "settings";
 }) {
     const { t, language } = useLanguage();
@@ -110,50 +121,54 @@ export function ClassDashboard({
     const [leave, setLeave] = useState<{ proceed: () => void } | null>(null);
 
     const [stored, setDrafts] = useState<Drafts>(() => readStoredDrafts(detail.id));
-    const drafts: Drafts = stored.id === detail.id ? stored : { id: detail.id, plan: null, settings: null };
-    const updateDrafts = (patch: Partial<Omit<Drafts, "id">>) =>
-        setDrafts(current => ({
-            ...(current.id === detail.id ? current : { id: detail.id, plan: null, settings: null }),
-            ...patch,
-        }));
+    const forClass = (current: Drafts): Drafts =>
+        current.id === detail.id ? current : { id: detail.id, plan: null, settings: null };
+    const drafts = forClass(stored);
 
     const baseline = useMemo(() => cleanLevelRefs(detail.levels), [detail.levels]);
     const plan = drafts.plan ?? baseline;
     const planDirty = drafts.plan !== null && !samePlan(drafts.plan, baseline);
-    const settingsDirty = drafts.settings !== null && !sameSettings(drafts.settings, settingsFromDetail(detail));
+
+    const savedSettings = useMemo(() => settingsFromDetail(detail), [detail]);
+    // A change that now matches the class (saved meanwhile, or made the same elsewhere) is none.
+    const settingsChanges = drafts.settings
+        ? settingsEdits(withEdits(savedSettings, drafts.settings), savedSettings)
+        : null;
+    const settingsDraft = settingsChanges ? withEdits(savedSettings, settingsChanges) : null;
+    const settingsDirty = settingsChanges !== null;
     const dirty = planDirty || settingsDirty;
+
+    // Functional, like `setState`: a save that comes back after its tab was swapped for another
+    // one (and the teacher kept editing there) works on the live draft, not on what it last saw.
+    const changePlan = (next: DraftUpdate<Plan>) =>
+        setDrafts(current => {
+            const base = forClass(current);
+            return { ...base, plan: typeof next === "function" ? next(base.plan) : next };
+        });
+    const changeSettings = (next: DraftUpdate<SettingsValues>) =>
+        setDrafts(current => {
+            const base = forClass(current);
+            const shown = base.settings ? withEdits(savedSettings, base.settings) : null;
+            const values = typeof next === "function" ? next(shown) : next;
+            return { ...base, settings: values ? settingsEdits(values, savedSettings) : null };
+        });
 
     useUnsavedChangesWarning(dirty);
 
-    // When the class shown was last read from the Worker. A new `detail` is a fresh read (the first
-    // load, a refresh, or a save, which answers with the whole class again), except when a tab
-    // patched it in place (a removed student, a new join code): the progress in it is as old as it
-    // was, and the progress tab has to know that to reload it.
-    const [loadedAt, setLoadedAt] = useState(() => Date.now());
-    const shownDetail = useRef(detail);
-    const patching = useRef(false);
-    useEffect(() => {
-        if (shownDetail.current === detail) return;
-        shownDetail.current = detail;
-        if (patching.current) {
-            patching.current = false;
-            return;
-        }
-        setLoadedAt(Date.now());
-    }, [detail]);
-    const patchDetail = (next: TeacherClassDetail) => {
-        patching.current = true;
-        onDetailChange(next);
-    };
+    const patchDetail = (next: TeacherClassDetail) => onDetailChange(next, { patch: true });
     // Every in-site link while edits are pending (the top bar, the footer, "All classes", the
     // student view) asks first, the same way.
     useLeaveGuard(dirty, proceed => setLeave({ proceed }));
 
     // Only what is really unsaved is kept: a draft that matches the saved class is no draft.
     const keepPlan = planDirty ? drafts.plan : null;
-    const keepSettings = settingsDirty ? drafts.settings : null;
+    const keepSettings = settingsChanges ? JSON.stringify(settingsChanges) : null;
     useEffect(() => {
-        storeDrafts({ id: detail.id, plan: keepPlan, settings: keepSettings });
+        storeDrafts({
+            id: detail.id,
+            plan: keepPlan,
+            settings: keepSettings === null ? null : (JSON.parse(keepSettings) as SettingsEdits),
+        });
     }, [detail.id, keepPlan, keepSettings]);
 
     /** Switch tabs from inside a panel ("pick levels"): the same path as a click on the tab itself. */
@@ -307,7 +322,7 @@ export function ClassDashboard({
                                 detail={detail}
                                 plan={plan}
                                 baseline={baseline}
-                                onPlanChange={next => updateDrafts({ plan: next })}
+                                onPlanChange={changePlan}
                                 onDetailChange={onDetailChange}
                             />
                         )}
@@ -316,8 +331,8 @@ export function ClassDashboard({
                                 detail={detail}
                                 onDetailChange={onDetailChange}
                                 onDetailPatch={patchDetail}
-                                draft={drafts.settings}
-                                onDraftChange={next => updateDrafts({ settings: next })}
+                                draft={settingsDraft}
+                                onDraftChange={changeSettings}
                             />
                         )}
                     </TabsContent>

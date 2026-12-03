@@ -25,7 +25,8 @@ type ClassLoad =
     | { state: "loading" }
     | { state: "missing" }
     | { state: "error"; failure: ApiFailure }
-    | { state: "ready"; view: ClassView };
+    /** `loadedAt`: when the class was read from the Worker, for the progress tab's "Updated …". */
+    | { state: "ready"; view: ClassView; loadedAt: number };
 
 const TABS = ["progress", "levels", "settings"] as const;
 
@@ -74,7 +75,7 @@ function ClassLoader({
         void authed(token => getClass(token, id)).then(result => {
             if (request !== latest.current) return;
             if (result.ok) {
-                setLoad({ state: "ready", view: result });
+                setLoad({ state: "ready", view: result, loadedAt: Date.now() });
             } else if (result.code === "class_not_found" || result.code === "not_found") {
                 // Never "forbidden": the Worker answers the same for a class that does not exist
                 // and one this account may not see, and so does this page.
@@ -126,7 +127,17 @@ function ClassLoader({
     return (
         <ClassDashboard
             detail={view.class}
-            onDetailChange={next => setLoad({ state: "ready", view: { view: "teacher", class: next } })}
+            // Kept here rather than in the dashboard, which unmounts while the student view shows:
+            // coming back from it must not take the class read before for fresh.
+            loadedAt={load.loadedAt}
+            onDetailChange={(next, options) =>
+                setLoad(current => ({
+                    state: "ready",
+                    view: { view: "teacher", class: next },
+                    // A change made on the page (a removed student, a new code) is no new read.
+                    loadedAt: options?.patch && current.state === "ready" ? current.loadedAt : Date.now(),
+                }))
+            }
             initialTab={initialTab}
         />
     );
