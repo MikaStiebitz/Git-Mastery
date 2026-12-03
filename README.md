@@ -81,7 +81,7 @@ and it goes on the list.
 | 🏅 **Achievements**             | Sixteen milestones with progress bars, shown on a leaderboard for accounts        |
 | 🎓 **Final exams**              | Four timed tasks per course, no hints, graded on the repository you leave         |
 | 🛟 **Help, I …**                | An emergency finder for real Git mishaps, most with a level to practise the fix   |
-| 🌍 **Six languages**            | English, German, Spanish, Persian, Hindi and Turkish                              |
+| 🌍 **Seven languages**          | English, German, Spanish, Persian, Hindi, Turkish and Portuguese (Brazil)         |
 | ♿ **Graph as text**            | The commit graph in words, for screen readers and anyone who wants it spelled out |
 | 📲 **Install and play offline** | Add it to your home screen; levels keep working on the train, progress included   |
 
@@ -149,7 +149,7 @@ Pull requests are welcome — new levels and translations especially.
 4. Commit and push, then open a pull request
 
 CI has to stay green: build, typecheck and the full test suite run on every pull request. The
-translation parity test will fail if a language is missing a key, so add new strings to all six.
+translation parity test will fail if a language is missing a key, so add new strings to all seven.
 
 <a id="support-this-project"></a>
 

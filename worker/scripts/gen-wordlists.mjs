@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 
 /** The locales the game ships. */
-const LOCALES = ["en", "de", "es", "fa", "hi", "tr"];
+const LOCALES = ["en", "de", "es", "fa", "hi", "pt", "tr"];
 
 /**
  * Terms LDNOOBW omits, added by hand.
@@ -85,16 +85,26 @@ const RESERVED = [
  *
  * Every one of these was verified to produce a false positive on a real name or word:
  * `Analyst`, `Pissarro`, `Titisee`, `Bratzel`, `Bonzenheimer`, `Fickel`, `Cumming`, `Dickson`,
- * `Assassin`, `Scunthorpe`. A username filter that rejects someone's surname is a worse bug
+ * `Assassin`, `Scunthorpe`, and for Portuguese `Pinto` and `Amador` (both very common surnames),
+ * `Aranha`, `Ariano`, `Cerveja`. A username filter that rejects someone's surname is a worse bug
  * than one that lets a mild swear through, so these are excluded from substring matching and
  * left to obscenity's own word-boundary-aware English dataset.
  */
 const FALSE_POSITIVE_STEMS = new Set([
+    "amador",
     "anal",
+    "aranha",
+    "ariano",
     "arse",
     "ass",
     "bonze",
     "bratze",
+    "bumbum",
+    "burro",
+    "camisinha",
+    "cerveja",
+    "comer",
+    "consolo",
     "cum",
     "dick",
     "dyke",
@@ -102,16 +112,19 @@ const FALSE_POSITIVE_STEMS = new Set([
     "fuk",
     "hure",
     "homo",
+    "inferno",
     "jap",
     "lesbe",
     "muff",
     "nip",
     "paki",
     "piss",
+    "pinto",
     "pron",
     "sex",
     "tit",
     "titt",
+    "torneira",
     "twat",
     "wank",
     "willy",

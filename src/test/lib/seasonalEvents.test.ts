@@ -210,6 +210,7 @@ describe("time left, in human units", () => {
         expect(formatTimeLeft(28 * DAY, "de")).toBe("28 Tage");
         expect(formatTimeLeft(DAY + 1, "tr")).toBe("2 gün");
         expect(formatTimeLeft(3 * 60 * 60 * 1000, "es")).toBe("3 horas");
+        expect(formatTimeLeft(3 * 60 * 60 * 1000, "pt-BR")).toBe("3 horas");
         expect(formatTimeLeft(60 * 1000, "en")).toBe("1 minute");
     });
 
@@ -227,6 +228,7 @@ describe("event dates, in the player's language", () => {
         expect(formatEventDate(utc("2026-12-31T00:00:00Z"), "en")).toBe("December 31");
         expect(formatEventDate(utc("2026-12-31T00:00:00Z"), "de")).toBe("31. Dezember");
         expect(formatEventDate(utc("2027-04-07T00:00:00Z"), "es")).toBe("7 de abril");
+        expect(formatEventDate(utc("2027-04-07T00:00:00Z"), "pt-BR")).toBe("7 de abril");
     });
 
     it("keeps Persian dates Gregorian and in Latin digits", () => {

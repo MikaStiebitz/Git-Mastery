@@ -1,0 +1,58 @@
+// Text description of the commit graph for screen readers.
+//
+// The sentences are read aloud, so they stay short and end with a full stop. Placeholders are
+// filled by src/lib/describeGraph.ts: {branch}, {base} and {remote} are branch names, {commit} and
+// {fork} are the labels the graph prints in its nodes (C1, C2, …), {head} is the word HEAD.
+const graphText: Record<string, string> = {
+    "graphText.toggle": "Grafo como texto",
+    "graphText.moreBelow": "Mais abaixo",
+    "graphText.summary.noRepo": "Ainda não há um repositório Git, então não há grafo para descrever.",
+    "graphText.summary.empty": "O repositório ainda não tem commits; {head} está em {branch}.",
+    "graphText.summary.onBranch": "{commits} e {branches}; {head} está em {branch}, em {commit}.",
+    "graphText.summary.unborn": "{commits} e {branches}; {head} está em {branch}, que ainda não tem commits.",
+    "graphText.summary.detached": "{commits} e {branches}; {head} está desanexado em {commit}.",
+    "graphText.count.commit.one": "1 commit",
+    "graphText.count.commit.other": "{count} commits",
+    "graphText.count.branch.zero": "nenhuma branch",
+    "graphText.count.branch.one": "1 branch",
+    "graphText.count.branch.other": "{count} branches",
+    "graphText.count.staged.one": "1 arquivo preparado",
+    "graphText.count.staged.other": "{count} arquivos preparados",
+    "graphText.count.changed.one": "1 arquivo alterado",
+    "graphText.count.changed.other": "{count} arquivos alterados",
+    "graphText.count.untracked.one": "1 arquivo não rastreado",
+    "graphText.count.untracked.other": "{count} arquivos não rastreados",
+    "graphText.count.conflicted.one": "1 arquivo com conflitos",
+    "graphText.count.conflicted.other": "{count} arquivos com conflitos",
+    "graphText.detached": "Desanexado significa que {head} aponta para um commit, e não para uma branch.",
+    "graphText.branch.tip": "{branch} aponta para {commit}.",
+    "graphText.branch.same": "{branch} aponta para {commit}, o mesmo commit de {base}.",
+    "graphText.branch.merged": "{branch} aponta para {commit} e já foi mesclada em {base}.",
+    "graphText.branch.behind": "{branch} aponta para {commit} e está {count} atrás de {base}.",
+    "graphText.branch.forked.one": "{branch} aponta para {commit}, sai de {base} em {fork} e tem 1 commit próprio.",
+    "graphText.branch.forked.other":
+        "{branch} aponta para {commit}, sai de {base} em {fork} e tem {count} commits próprios.",
+    "graphText.branch.unrelated": "{branch} aponta para {commit} e não compartilha histórico com {base}.",
+    "graphText.merge": "{commit} é um commit de merge que une {parents}.",
+    "graphText.merge.more.one": "E mais 1 commit de merge.",
+    "graphText.merge.more.other": "E mais {count} commits de merge.",
+    "graphText.tag": "A tag {tag} marca {commit}.",
+    "graphText.tag.more.one": "E mais 1 tag.",
+    "graphText.tag.more.other": "E mais {count} tags.",
+    "graphText.remote.tip": "{remote} aponta para {commit}.",
+    "graphText.remote.same": "{remote} aponta para {commit}, o mesmo commit de {branch}.",
+    "graphText.remote.ahead": "{remote} aponta para {commit}; {branch} está {count} à frente (ainda sem push).",
+    "graphText.remote.behind": "{remote} aponta para {commit}; {branch} está {count} atrás (ainda sem pull).",
+    "graphText.remote.diverged": "{remote} aponta para {commit}; {branch} está {ahead} à frente e {behind} atrás.",
+    "graphText.worktree": "Ainda sem commit: {files}.",
+    "graphText.log": "Commits, do mais recente para o mais antigo:",
+    "graphText.commit": "{commit}: {message} ({hash}).",
+    "graphText.commitHead": "{commit} ({head}): {message} ({hash}).",
+    "graphText.commit.more.one": "E mais 1 commit mais antigo.",
+    "graphText.commit.more.other": "E mais {count} commits mais antigos.",
+    "graphText.noMessage": "(sem mensagem)",
+    "graphText.list.and": " e ",
+    "graphText.list.comma": ", ",
+};
+
+export default graphText;

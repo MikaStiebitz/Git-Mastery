@@ -35,7 +35,7 @@ export type FunnelMode = (typeof FUNNEL_MODES)[number];
  * The game's languages. One the Worker has not heard of yet is folded into "other" rather than
  * dropped, so shipping a translation before redeploying the Worker loses no data.
  */
-export const FUNNEL_LANGUAGES = ["de", "en", "es", "fa", "hi", "tr"] as const;
+export const FUNNEL_LANGUAGES = ["de", "en", "es", "fa", "hi", "pt-BR", "tr"] as const;
 
 /** What an unknown, well-formed language or course is recorded as. Never free text. */
 export const OTHER = "other";
