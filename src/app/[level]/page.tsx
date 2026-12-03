@@ -43,6 +43,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { RotateCcw } from "lucide-react";
 import { getDifficultyConfigForStage } from "~/config/difficulties";
 import { getDifficultyForStage, getDifficultyScore } from "~/lib/courseProgress";
+import { ClassBanner } from "~/components/classroom/ClassBanner";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -607,6 +608,8 @@ function LevelPageContent() {
     return (
         <PageLayout showLevelInfo>
             <div className="container mx-auto p-3 sm:p-4">
+                {/* Only there while this level belongs to the class being played. */}
+                <ClassBanner />
                 {/* Level header: mono metadata for the stage/level coordinates, display face
                         for the level title itself. */}
                 <ClientOnly fallback={<div className="mb-4 h-14 sm:mb-6 sm:h-16" />}>

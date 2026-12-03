@@ -40,6 +40,12 @@
         { "name": "RL_REGISTER_IP", "namespace_id": "1003", "simple": { "limit": 4, "period": 60 } },
         { "name": "RL_SYNC_USER", "namespace_id": "1004", "simple": { "limit": 60, "period": 60 } },
         { "name": "RL_LEADERBOARD_IP", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } },
+        // Joining a class per account, and previewing a join code per IP. Codes are 31^8 strong,
+        // so this is not what stops guessing; it stops one client hammering the lookup.
+        { "name": "RL_CLASS_JOIN", "namespace_id": "1006", "simple": { "limit": 10, "period": 60 } },
+        // A teacher's writes and role switches, per account. Far above what a person clicking
+        // through the settings does, far below what would dent the daily write quota.
+        { "name": "RL_CLASS_WRITE", "namespace_id": "1007", "simple": { "limit": 30, "period": 60 } },
     ],
 
     // Public values only. This file is committed.

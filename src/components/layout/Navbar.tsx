@@ -25,6 +25,7 @@ import {
     ShoppingCart,
     UserRound,
     ListOrdered,
+    School,
 } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -75,6 +76,8 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     const isFaqPage = normalizedPathname === "/faq";
     const isArcadePage = normalizedPathname === "/arcade";
     const isLeaderboardPage = normalizedPathname === "/leaderboard";
+    // The hub and everything under it: a class page or an invite is still "in the classroom".
+    const isClassroomPage = normalizedPathname === "/classroom" || normalizedPathname.startsWith("/classroom/");
 
     const handleLanguageSelect = (langCode: Language) => {
         setLanguage(langCode);
@@ -215,7 +218,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
               ? t("nav.arcade")
               : isLeaderboardPage
                 ? t("nav.leaderboard")
-                : null;
+                : isClassroomPage
+                  ? t("classroom.nav")
+                  : null;
 
     // One definition per destination, so the desktop bar and the mobile drawer can never
     // drift apart.
@@ -237,6 +242,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
         // other reference pages: a fourth labelled destination does not fit the bar at xl.
         ...(auth.enabled
             ? [{ href: "/leaderboard", label: t("nav.leaderboard"), icon: ListOrdered, current: isLeaderboardPage }]
+            : []),
+        // Classes live on accounts too, so the same rule applies, and the same place in the bar:
+        // icon-only beside the board, with its label in the drawer and on hover.
+        ...(auth.enabled
+            ? [{ href: "/classroom", label: t("classroom.nav"), icon: School, current: isClassroomPage }]
             : []),
     ];
 

@@ -49,7 +49,7 @@ curl https://<your-worker-url>/v1/health
 ```bash
 npm run dev             # local Worker at :8787, against a local D1 file
 npm run typecheck
-npm test                # the anti-cheat and moderation tests
+npm test                # the anti-cheat, moderation and classroom tests
 npm run deploy
 ```
 
@@ -143,6 +143,76 @@ what the page says. Stars are left off the boards for the same reason.
 
 Deploying it: apply the migrations (`0002` and `0003`) first (`npx wrangler d1 migrations apply gitmastery-accounts --remote`),
 then deploy. The new rate-limit binding `RL_LEADERBOARD_IP` is optional and fails open like the others.
+
+## Classrooms
+
+Teachers make a class from any mix of levels, students join it with a code, and the teacher sees how
+far each student got. Like the leaderboard, a class reads progress that already exists. It is never
+a second copy of it, and it cannot touch the ledger or the 685-coin ceiling.
+
+- **Roles.** Every account states at registration whether it learns or teaches (`users.role`,
+  migration `0004`). Accounts from before then, and registrations from older clients that send no
+  role, are students. Teachers still play and sync like anyone else; the role only decides who may
+  create classes (teachers) and who may join them (students). `POST /v1/account/role` switches it,
+  and refuses with `owns_classes` while a teacher still owns classes. That guard sits inside the
+  UPDATE, as the role check sits inside the INSERT that creates a class, so a switch and a create
+  racing each other cannot both win.
+- **What is stored.** A class is one row in `classes` (name, note, the ordered level list as JSON,
+  `sequential`, `join_open`, `due_at`) and one row per member in `class_members`. Those rows are
+  all a class ever writes: written when the class is created or its settings change, one when a
+  student joins, deleted when they leave or the class goes. Playing a level writes exactly what it
+  wrote before classes existed. `src/classroom.ts` holds the rules
+  (codes, limits, validation) as a pure module, `src/classes.ts` the routes, `src/db.ts` the SQL.
+- **Join codes.** Eight characters from a 31-letter alphabet without I, L, O, 0 or 1, drawn with
+  `crypto.getRandomValues` and rejection sampling (bytes 248 to 255 are thrown away rather than
+  folded onto the first letters), inserted with `ON CONFLICT(code) DO NOTHING` and redrawn on a
+  collision, at most five times. That is about 40 bits, so the throttles on joining and previewing
+  are there against load, not guessing. A new code stops the old one at once; closing joining keeps
+  the code and refuses newcomers, while existing members are untouched.
+- **The dashboard.** For its owner, `GET /v1/classes/:id` runs two statements in one batch: the
+  members with their cursor, and the members' `events` and `level_stars` rows for the class's
+  levels. The levels go in as one JSON parameter that `json_each` unpacks, so each member's ledger is
+  probed by primary key once per class level. Nobody's ledger is scanned, no statement runs per
+  member, and nothing binds one parameter per level (D1 allows 100 per statement). The tests assert
+  that the statement count does not grow with the class and that both query plans use only indexes.
+- **Privacy.** A student sees the class, its note, its levels and the teacher's username, and never
+  another student. The teacher sees each member's username and their progress on the class's
+  levels only: when each was first cleared, its stars, when the student last synced a position and
+  where they are now. Not their score, coins, purchases, arcade results or any other level. Progress
+  made before joining counts, which the join page says before anyone joins. Asked about by anyone
+  else, a class answers `class_not_found`, word for word what a class that does not exist answers,
+  so the sequential ids reveal nothing. Leaving, being removed, deleting a class and deleting an
+  account all take the membership rows with them (`ON DELETE CASCADE`).
+- **Limits.** 30 classes per teacher, 200 members per class, 20 classes per student, 120 levels per
+  class, names of 1 to 60 characters, notes of up to 500. Each cap is checked inside the INSERT that
+  would cross it (`INSERT ... SELECT ... WHERE (SELECT COUNT(*) ...) < cap`), so two students taking
+  the last seat at once cannot both get it. Names and notes are stored in NFC with control and format
+  characters removed, except the zero-width joiner and non-joiner that Persian words and emoji need.
+  `src/test/worker/classroom-parity.test.ts` checks the client's copy of the limits, the alphabet,
+  code normalisation and the level list against this Worker.
+
+What a dashboard load costs: about 4 rows read per member, plus about 3 per class level a member has
+cleared. Measured in local D1, a class of 30 students and 20 levels with every level cleared and
+starred reads about 2,000 rows; the largest class the limits allow (200 students, all 55 levels, all
+cleared) about 34,000, under 1% of the daily 5M. The cost follows the class and never the number of
+accounts, but it is paid on every load: a dashboard refreshed once a minute through a six-hour school
+day is 360 loads, about 700,000 rows for that class of 30, and more than the whole daily quota for
+the largest one. Automatic refreshes need to be rare and to stop while the tab is hidden.
+`GET /v1/classes` reads each class an account teaches plus its member range for the count, and each
+class it has joined.
+
+Deploying it: apply migration `0004` **before** deploying the Worker that uses it. The new Worker
+reads `users.role` with every session, so the other order turns every signed-in request into a 500
+until the migration lands.
+
+```bash
+npx wrangler d1 migrations apply gitmastery-accounts --remote
+npx wrangler deploy
+```
+
+The new rate-limit bindings are optional and fail open like the others: `RL_CLASS_JOIN` (namespace
+1006, 10 a minute: joining per account, previewing a code per IP) and `RL_CLASS_WRITE` (1007, 30 a
+minute: a teacher's writes and role switches, per account).
 
 ## Things that will cost you an afternoon if you do not know them
 

@@ -120,3 +120,28 @@ export async function leaderboardGate(env: Env, ip: string): Promise<Gate> {
     const allowed = await perLocation(env.RL_LEADERBOARD_IP, `leaderboard:ip:${ip}`);
     return allowed ? ALLOWED : { ok: false, retryAfter: 30 };
 }
+
+/**
+ * Joining a class, per account, and previewing a code, per IP: the two ways to ask "what is behind
+ * this code?". The codes carry about 40 bits, so guessing one is hopeless either way; this only
+ * keeps a single client from turning the lookup into load. The preview is unauthenticated, which
+ * is why it is keyed on the IP, with the same caveat as the login bucket about shared school IPs.
+ */
+export async function classJoinGate(env: Env, userId: number): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_JOIN, `class:join:user:${userId}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
+}
+
+export async function classPreviewGate(env: Env, ip: string): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_JOIN, `class:join:ip:${ip}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
+}
+
+/**
+ * A teacher's writes (create, update, new code, delete, remove a member) and role switches. Each is
+ * a written row or a few, so this bounds what one account can spend of the daily write quota.
+ */
+export async function classWriteGate(env: Env, userId: number): Promise<Gate> {
+    const allowed = await perLocation(env.RL_CLASS_WRITE, `class:write:${userId}`);
+    return allowed ? ALLOWED : { ok: false, retryAfter: 60 };
+}

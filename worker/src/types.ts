@@ -24,6 +24,10 @@ export interface Env {
     RL_REGISTER_IP?: RateLimit;
     RL_SYNC_USER?: RateLimit;
     RL_LEADERBOARD_IP?: RateLimit;
+    /** Joining a class (per account) and previewing a code (per IP). */
+    RL_CLASS_JOIN?: RateLimit;
+    /** A teacher's writes: create, update, new code, delete, remove a member; and role switches. */
+    RL_CLASS_WRITE?: RateLimit;
 }
 
 /**
@@ -120,4 +124,74 @@ export interface PublicUser {
     id: string;
     username: string;
     createdAt: string;
+}
+
+// ── Classrooms ───────────────────────────────────────────────────────────────
+//
+// The response shapes of the /v1/classes routes. `src/lib/classroomApi.ts` holds the client's
+// copy; change both together.
+
+/** What an account is for. Stated at registration, switchable later in the account settings. */
+export type Role = "student" | "teacher";
+
+export interface ClassSettings {
+    name: string;
+    /** "" when there is none. */
+    note: string;
+    /** Ordered level refs ("intro/3"), mixed from any stage. */
+    levels: string[];
+    sequential: boolean;
+    joinOpen: boolean;
+    /** ISO timestamp, or null for no deadline. */
+    dueAt: string | null;
+}
+
+export interface TeacherClassSummary {
+    id: number;
+    name: string;
+    code: string;
+    levelCount: number;
+    memberCount: number;
+    joinOpen: boolean;
+    dueAt: string | null;
+    createdAt: string;
+}
+
+export interface StudentClassSummary {
+    id: number;
+    name: string;
+    /** The teacher's current username. */
+    teacher: string;
+    note: string;
+    levels: string[];
+    sequential: boolean;
+    dueAt: string | null;
+    joinedAt: string;
+}
+
+export interface MemberProgress {
+    username: string;
+    joinedAt: string;
+    /** When this student's cursor last moved, i.e. their last sync with a position in it. */
+    lastActiveAt: string | null;
+    /** The cursor as a level ref; null only for an account without a cursor row. */
+    current: string | null;
+    /** Only levels that are in the class. One star is implied by completion; level_stars upgrades it. */
+    completed: Record<string, { at: string; stars: number }>;
+}
+
+export interface TeacherClassDetail extends ClassSettings {
+    id: number;
+    code: string;
+    createdAt: string;
+    updatedAt: string;
+    /** Ordered by username, ignoring case. */
+    members: MemberProgress[];
+}
+
+export interface ClassPreview {
+    name: string;
+    teacher: string;
+    levelCount: number;
+    joinOpen: boolean;
 }
