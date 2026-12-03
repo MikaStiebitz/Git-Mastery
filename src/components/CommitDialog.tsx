@@ -93,7 +93,7 @@ export function CommitDialog() {
 
     return (
         <Dialog open={isCommitDialogOpen} onOpenChange={closeCommitDialog}>
-            <DialogContent onKeyDown={handleKeyDown}>
+            <DialogContent onKeyDown={handleKeyDown} aria-describedby={undefined}>
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <GitCommit className="text-gm-lime h-5 w-5 shrink-0" aria-hidden="true" />

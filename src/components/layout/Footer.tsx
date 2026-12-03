@@ -1,4 +1,15 @@
-import { Heart, GitBranch, Github, BookCopy, Gamepad2, Download, HelpCircle, Home, Scale } from "lucide-react";
+import {
+    Heart,
+    GitBranch,
+    Github,
+    BookCopy,
+    Gamepad2,
+    Download,
+    HelpCircle,
+    Home,
+    MessagesSquare,
+    Scale,
+} from "lucide-react";
 import { useSponsor } from "../SponsorDialog";
 import Link from "next/link";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -20,6 +31,7 @@ export function Footer({ className = "" }: FooterProps) {
         { href: "/", label: t("nav.home"), icon: Home },
         { href: "/playground", label: t("nav.playground"), icon: BookCopy },
         { href: "/arcade", label: t("nav.arcade"), icon: Gamepad2 },
+        { href: "/simulation", label: t("nav.simulation"), icon: MessagesSquare },
         { href: "/installation", label: t("nav.installation"), icon: Download },
         { href: "/faq", label: t("nav.faq"), icon: HelpCircle },
     ];

@@ -61,6 +61,10 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "" }: F
     // Handle keyboard shortcuts - memoized for performance
     const handleKeyDown = useCallback(
         (e: React.KeyboardEvent) => {
+            // The code field and the dialog both listen, and the key bubbles from one to the other:
+            // handle it once, or a save runs (and reports itself in the terminal) twice.
+            if (e.defaultPrevented) return;
+
             // Support Ctrl+Enter or Cmd+Enter to save
             if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
                 e.preventDefault();
@@ -78,7 +82,7 @@ export function FileEditor({ isOpen, onClose, fileName, initialContent = "" }: F
 
     return (
         <Dialog open={isOpen} onOpenChange={handleCancel}>
-            <DialogContent className="h-[88svh] sm:max-w-4xl" onKeyDown={handleKeyDown}>
+            <DialogContent className="h-[88svh] sm:max-w-4xl" onKeyDown={handleKeyDown} aria-describedby={undefined}>
                 <DialogHeader className="shrink-0">
                     <DialogTitle className="flex flex-wrap items-center gap-2 text-base sm:text-lg">
                         <span className="font-code min-w-0 truncate" title={fileName}>

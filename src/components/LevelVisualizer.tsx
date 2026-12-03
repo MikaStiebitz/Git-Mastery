@@ -56,6 +56,10 @@ interface LevelVisualizerProps {
     pickTargets?: GraphPickTargets | null;
     /** Drops the "tap a commit" footer, for hosts that explain the interaction themselves. */
     hideHint?: boolean;
+    /** Show who really wrote each commit, for repositories with a cast of real authors. */
+    realAuthors?: boolean;
+    /** Label remote-tracking refs (`origin/main`) too, for when what the server has matters. */
+    showRemoteRefs?: boolean;
 }
 
 /** Drag-and-drop props for a pick target: accept the dragged card, and pick on drop. */
@@ -80,7 +84,13 @@ function dropProps(enabled: boolean, onDrop: () => void) {
  * themselves and HEAD keeps a ring around it. Nodes are tappable for details and
  * branch badges highlight their history — a visual path through the level.
  */
-export function LevelVisualizer({ className = "", pickTargets = null, hideHint = false }: LevelVisualizerProps) {
+export function LevelVisualizer({
+    className = "",
+    pickTargets = null,
+    hideHint = false,
+    realAuthors = false,
+    showRemoteRefs = false,
+}: LevelVisualizerProps) {
     const { gitRepository, terminalOutput, currentStage, currentLevel } = useGameContext();
     const { t } = useLanguage();
 
@@ -99,10 +109,16 @@ export function LevelVisualizer({ className = "", pickTargets = null, hideHint =
         const tagMap: Record<string, string[]> = {};
         for (const [name, commitId] of gitRepository.getTags()) (tagMap[commitId] ??= []).push(name);
         const allCommits = gitRepository.getAllCommits();
-        const heads = gitRepository.getBranchHeads();
+        const heads = {
+            ...gitRepository.getBranchHeads(),
+            ...(showRemoteRefs ? gitRepository.getRemoteTrackingRefs() : {}),
+        };
         const branch = gitRepository.getCurrentBranch();
         const enriched = Object.fromEntries(
-            Object.entries(allCommits).map(([id, c]) => [id, { ...c, author: getPseudoAuthor(id) }]),
+            Object.entries(allCommits).map(([id, c]) => [
+                id,
+                { ...c, author: realAuthors ? c.author : getPseudoAuthor(id) },
+            ]),
         );
         return {
             graph: buildCommitGraph(enriched, heads, branch),
@@ -112,7 +128,7 @@ export function LevelVisualizer({ className = "", pickTargets = null, hideHint =
             tagsByCommit: tagMap,
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [gitRepository, refreshKey]);
+    }, [gitRepository, refreshKey, realAuthors, showRemoteRefs]);
 
     const rowCount = graph.nodes.length;
     const maxRow = rowCount - 1;

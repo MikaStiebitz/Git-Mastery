@@ -135,7 +135,12 @@ export type BisectState = {
     log: string[];
 };
 
-type RemoteServer = { branches: Record<string, string>; tags: Record<string, string> };
+type RemoteServer = {
+    branches: Record<string, string>;
+    tags: Record<string, string>;
+    /** Branches the server refuses direct pushes to, the way GitHub's branch protection does. */
+    protectedBranches?: string[];
+};
 
 const ZERO_ID = "0000000000000000000000000000000000000000";
 
@@ -170,6 +175,11 @@ export class GitRepository {
     private tags: Map<string, TagObject> = new Map();
     private remotes: Record<string, string> = {};
     private remoteServers: Record<string, RemoteServer> = {};
+    /**
+     * Servers whose remote was removed, by URL. `git remote remove` forgets a setting on this
+     * machine; the server and everything pushed to it are still there when the remote is added back.
+     */
+    private detachedServers: Record<string, RemoteServer> = {};
     private trackingRefs: Record<string, string> = {};
     private upstreams: Record<string, { remote: string; branch: string }> = {};
     private reflogs: Record<string, ReflogEntry[]> = {};
@@ -244,6 +254,7 @@ export class GitRepository {
         this.tags = new Map();
         this.remotes = {};
         this.remoteServers = {};
+        this.detachedServers = {};
         this.trackingRefs = {};
         this.upstreams = {};
         this.reflogs = {};
@@ -376,8 +387,20 @@ export class GitRepository {
 
     // ---------------------------------------------------------------------------------------- .gitignore
 
-    private ignorePatterns(): { pattern: RegExp; negate: boolean; dirOnly: boolean }[] {
-        const content = this.readWorkingFile(".gitignore");
+    /**
+     * Whether a `.gitignore` with this content excludes `path` — the same matcher Git status uses,
+     * for any version of the file (the committed one, not only the one on disk).
+     */
+    public static ignoreFileMatches(content: string, path: string): boolean {
+        let ignored = false;
+        for (const rule of GitRepository.parseIgnoreRules(content)) {
+            if (rule.dirOnly && !path.includes("/")) continue;
+            if (rule.pattern.test(path)) ignored = !rule.negate;
+        }
+        return ignored;
+    }
+
+    private static parseIgnoreRules(content: string): { pattern: RegExp; negate: boolean; dirOnly: boolean }[] {
         if (!content) return [];
         const rules: { pattern: RegExp; negate: boolean; dirOnly: boolean }[] = [];
         for (const raw of content.split("\n")) {
@@ -406,13 +429,7 @@ export class GitRepository {
 
     /** Whether `.gitignore` excludes this path (only consulted for untracked files, as in Git). */
     public isIgnored(path: string): boolean {
-        const rules = this.ignorePatterns();
-        let ignored = false;
-        for (const rule of rules) {
-            if (rule.dirOnly && !path.includes("/")) continue;
-            if (rule.pattern.test(path)) ignored = !rule.negate;
-        }
-        return ignored;
+        return GitRepository.ignoreFileMatches(this.readWorkingFile(".gitignore") ?? "", path);
     }
 
     // =================================================================================================
@@ -1260,6 +1277,19 @@ export class GitRepository {
         );
     }
 
+    /** Tracked paths whose staged or working copy differs from `tree` (local changes against it). */
+    private changedAgainst(tree: Tree): Set<string> {
+        const work = this.readWorkingTree();
+        const changed = new Set<string>();
+        for (const path of new Set([...Object.keys(tree), ...Object.keys(this.index)])) {
+            if (this.index[path] !== tree[path] || (path in this.index && work[path] !== this.index[path])) {
+                changed.add(path);
+            }
+        }
+        for (const path of Object.keys(this.unmerged)) changed.add(path);
+        return changed;
+    }
+
     /** `git switch <current branch>` changes nothing, but Git still records it in HEAD's reflog. */
     public noteCheckoutOfCurrentBranch(): void {
         const branch = this.getBranchName();
@@ -1275,16 +1305,26 @@ export class GitRepository {
      */
     public moveHead(
         target: { branch: string } | { detach: string },
-        options: { force?: boolean; reflogFrom?: string; reflogTo?: string; reflogMessage?: string } = {},
+        options: {
+            force?: boolean;
+            reflogFrom?: string;
+            reflogTo?: string;
+            reflogMessage?: string;
+            /**
+             * The commit HEAD was on before the caller moved a ref. `git switch -C <current> <start>`
+             * resets the checked-out branch first; the files still have to move from where it was.
+             */
+            from?: string | null;
+        } = {},
     ): { ok: true } | { ok: false; error: string[] } {
         const targetId = "branch" in target ? (this.branches[target.branch] ?? null) : target.detach;
-        const currentId = this.getHeadCommitId();
-        const fromTree = this.getHeadTree();
+        const currentId = options.from !== undefined ? options.from : this.getHeadCommitId();
+        const fromTree: Tree = currentId ? { ...this.objects[currentId]?.tree } : {};
         const toTree = targetId ? this.objects[targetId]!.tree : {};
         const work = this.readWorkingTree();
 
         if (!options.force) {
-            const local = this.locallyChangedPaths();
+            const local = options.from !== undefined ? this.changedAgainst(fromTree) : this.locallyChangedPaths();
             const overwritten: string[] = [];
             const untrackedOverwritten: string[] = [];
             const paths = new Set([...Object.keys(fromTree), ...Object.keys(toTree)]);
@@ -3014,12 +3054,15 @@ export class GitRepository {
     public addRemote(name: string, url: string): boolean {
         if (!this.initialized || this.remotes[name] || !name) return false;
         this.remotes[name] = url;
-        this.remoteServers[name] ??= { branches: {}, tags: {} };
+        this.remoteServers[name] ??= this.detachedServers[url] ?? { branches: {}, tags: {} };
+        delete this.detachedServers[url];
         return true;
     }
 
     public removeRemote(name: string): boolean {
         if (!this.initialized || !this.remotes[name]) return false;
+        const server = this.remoteServers[name];
+        if (server) this.detachedServers[this.remotes[name]!] = server;
         delete this.remotes[name];
         delete this.remoteServers[name];
         for (const ref of Object.keys(this.trackingRefs)) {
@@ -3062,6 +3105,27 @@ export class GitRepository {
     /** What the remote repository itself has (branch → commit). */
     public getRemoteBranches(remote: string): Record<string, string> {
         return { ...(this.remoteServers[remote]?.branches ?? {}) };
+    }
+
+    /** The tags the remote repository itself has (tag → commit). */
+    public getRemoteTags(remote: string): Record<string, string> {
+        return { ...(this.remoteServers[remote]?.tags ?? {}) };
+    }
+
+    /**
+     * Protect a branch on the remote: every push that would change or delete it is declined, the way
+     * a GitHub repository with branch protection answers a direct push to `main`. Changes then have to
+     * arrive through another branch (and a pull request), which is the lesson such a repository teaches.
+     */
+    public protectRemoteBranch(remote: string, branch: string): boolean {
+        const server = this.remoteServers[remote];
+        if (!server) return false;
+        server.protectedBranches = [...new Set([...(server.protectedBranches ?? []), branch])];
+        return true;
+    }
+
+    public isRemoteBranchProtected(remote: string, branch: string): boolean {
+        return this.remoteServers[remote]?.protectedBranches?.includes(branch) ?? false;
     }
 
     public getUpstream(branch: string): { remote: string; branch: string } | null {
@@ -3124,11 +3188,20 @@ export class GitRepository {
         | { kind: "new"; to: string; objects: number }
         | { kind: "updated"; from: string; to: string; forced: boolean; objects: number }
         | { kind: "deleted"; from: string }
-        | { kind: "rejected"; reason: "fetch first" | "non-fast-forward" | "stale info" }
+        | {
+              kind: "rejected";
+              reason: "fetch first" | "non-fast-forward" | "stale info" | "protected branch hook declined";
+          }
         | { kind: "error"; lines: string[] } {
         const server = this.remoteServers[remote];
         if (!server) return { kind: "error", lines: [`fatal: '${remote}' does not appear to be a git repository`] };
         const current = server.branches[remoteBranch];
+
+        // A protected branch declines every change, forced or not, before anything else is looked at.
+        // Pushing what it already has is still just "up to date".
+        if (server.protectedBranches?.includes(remoteBranch) && current !== localId && (current || localId)) {
+            return { kind: "rejected", reason: "protected branch hook declined" };
+        }
 
         if (localId === null) {
             if (!current)
@@ -3310,7 +3383,14 @@ export class GitRepository {
      */
     public setRemoteCommits(
         branch: string,
-        commits: Array<{ id: string; message: string; files: Record<string, string> }>,
+        commits: Array<{
+            id: string;
+            message: string;
+            files: Record<string, string>;
+            /** Who pushed it; a rotating cast of teammates when omitted. */
+            author?: { name: string; email: string };
+            date?: Date;
+        }>,
     ): void {
         const remote = Object.keys(this.remotes)[0];
         if (!remote) return;
@@ -3333,7 +3413,8 @@ export class GitRepository {
                 tree,
                 parents: parent ? [parent] : [],
                 message: commit.message,
-                author: SETUP_AUTHORS[this.setupAuthorCursor++ % SETUP_AUTHORS.length],
+                author: commit.author ?? SETUP_AUTHORS[this.setupAuthorCursor++ % SETUP_AUTHORS.length],
+                date: commit.date,
             });
             parent = id;
         }

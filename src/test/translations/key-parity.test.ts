@@ -7,6 +7,8 @@ import homeEn from "~/translations/en/home";
 import playgroundEn from "~/translations/en/playground";
 import installationEn from "~/translations/en/installation";
 import faqEn from "~/translations/en/faq";
+import simulationEn from "~/translations/en/simulation";
+import simulationUiEn from "~/translations/en/simulation/ui";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -15,6 +17,8 @@ import homeDe from "~/translations/de/home";
 import playgroundDe from "~/translations/de/playground";
 import installationDe from "~/translations/de/installation";
 import faqDe from "~/translations/de/faq";
+import simulationDe from "~/translations/de/simulation";
+import simulationUiDe from "~/translations/de/simulation/ui";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -23,6 +27,8 @@ import homeEs from "~/translations/es/home";
 import playgroundEs from "~/translations/es/playground";
 import installationEs from "~/translations/es/installation";
 import faqEs from "~/translations/es/faq";
+import simulationEs from "~/translations/es/simulation";
+import simulationUiEs from "~/translations/es/simulation/ui";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -31,6 +37,8 @@ import homeFa from "~/translations/fa/home";
 import playgroundFa from "~/translations/fa/playground";
 import installationFa from "~/translations/fa/installation";
 import faqFa from "~/translations/fa/faq";
+import simulationFa from "~/translations/fa/simulation";
+import simulationUiFa from "~/translations/fa/simulation/ui";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -39,6 +47,8 @@ import homeHi from "~/translations/hi/home";
 import playgroundHi from "~/translations/hi/playground";
 import installationHi from "~/translations/hi/installation";
 import faqHi from "~/translations/hi/faq";
+import simulationHi from "~/translations/hi/simulation";
+import simulationUiHi from "~/translations/hi/simulation/ui";
 
 import commonTr from "~/translations/tr/common";
 import levelsTr from "~/translations/tr/levels";
@@ -47,6 +57,8 @@ import homeTr from "~/translations/tr/home";
 import playgroundTr from "~/translations/tr/playground";
 import installationTr from "~/translations/tr/installation";
 import faqTr from "~/translations/tr/faq";
+import simulationTr from "~/translations/tr/simulation";
+import simulationUiTr from "~/translations/tr/simulation/ui";
 
 type TranslationMap = Record<string, string>;
 
@@ -72,6 +84,22 @@ const files: Record<string, Record<string, TranslationMap>> = {
         tr: installationTr,
     },
     faq: { en: faqEn, de: faqDe, es: faqEs, fa: faqFa, hi: faqHi, tr: faqTr },
+    "simulation/ui": {
+        en: simulationUiEn,
+        de: simulationUiDe,
+        es: simulationUiEs,
+        fa: simulationUiFa,
+        hi: simulationUiHi,
+        tr: simulationUiTr,
+    },
+    simulation: {
+        en: simulationEn,
+        de: simulationDe,
+        es: simulationEs,
+        fa: simulationFa,
+        hi: simulationHi,
+        tr: simulationTr,
+    },
 };
 
 // Long strings (multi-sentence prose, story narratives, FAQ answers) that are still byte-identical

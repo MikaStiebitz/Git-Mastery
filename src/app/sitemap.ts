@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { allStages } from "~/levels";
+import { SCENARIOS } from "~/simulation/scenarios";
 import { getPageUrl } from "~/lib/site";
 
 export const dynamic = "force-static";
@@ -39,6 +40,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
             changeFrequency: "weekly" as const,
             priority: 0.7,
         },
+        {
+            url: `${baseUrl}/simulation`,
+            lastModified: new Date(),
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+        },
+        ...SCENARIOS.map(scenario => ({
+            url: `${baseUrl}/simulation/${scenario.id}`,
+            lastModified: new Date(),
+            changeFrequency: "monthly" as const,
+            priority: 0.7,
+        })),
         // Impressum is excluded from sitemap (has noindex)
     ];
 

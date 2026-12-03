@@ -6,8 +6,32 @@ import { requireRepository } from "../helpers/gitFormat";
 type RefUpdate = {
     line: string;
     ok: boolean;
-    rejected?: "fetch first" | "non-fast-forward" | "stale info" | "already exists";
+    /** Lines the remote printed about this ref ("remote: error: …"), shown before the table. */
+    remoteLines?: string[];
+    rejected?: "fetch first" | "non-fast-forward" | "stale info" | "already exists" | "protected branch hook declined";
 };
+
+/** What GitHub's pre-receive hook prints when a protected branch declines a push. */
+function protectedBranchLines(branch: string): string[] {
+    return [
+        `remote: error: GH006: Protected branch update failed for refs/heads/${branch}.`,
+        "remote: error: Changes must be made through a pull request.",
+    ];
+}
+
+/** The table row for `git push --delete` / `git push origin :branch`. */
+function deletionUpdate(result: ReturnType<GitRepository["pushRef"]>, name: string): RefUpdate {
+    if (result.kind === "rejected") {
+        const branch = name.replace(/^refs\/heads\//, "");
+        return {
+            line: ` ! [remote rejected] ${name} (${result.reason})`,
+            ok: false,
+            rejected: result.reason,
+            remoteLines: result.reason === "protected branch hook declined" ? protectedBranchLines(branch) : undefined,
+        };
+    }
+    return { line: ` - [deleted]         ${name}`, ok: true };
+}
 
 export class PushCommand implements Command {
     name = "git push";
@@ -156,9 +180,16 @@ export class PushCommand implements Command {
                     break;
                 case "rejected":
                     updates.push({
-                        line: ` ! [rejected]        ${label} (${result.reason})`,
+                        // The server itself said no, after receiving the push: Git reports that as
+                        // "remote rejected", unlike a rejection it can already make locally.
+                        line:
+                            result.reason === "protected branch hook declined"
+                                ? ` ! [remote rejected] ${label} (${result.reason})`
+                                : ` ! [rejected]        ${label} (${result.reason})`,
                         ok: false,
                         rejected: result.reason,
+                        remoteLines:
+                            result.reason === "protected branch hook declined" ? protectedBranchLines(dst) : undefined,
                     });
                     break;
                 case "error":
@@ -201,7 +232,7 @@ export class PushCommand implements Command {
                 }
                 const result = repo.pushRef(remote, null, name);
                 if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
-                updates.push({ line: ` - [deleted]         ${name}`, ok: true });
+                updates.push(deletionUpdate(result, name));
             }
             return this.report(repo, url, updates, tracked, objects, quiet);
         }
@@ -244,7 +275,23 @@ export class PushCommand implements Command {
                     `error: failed to push some refs to '${url}'`,
                 ];
             }
-            const error = pushBranch(branch, upstream?.branch ?? branch, false);
+            // push.default=simple: a bare push only goes to an upstream of the same name. A branch
+            // renamed from main still tracks origin/main, and Git will not guess which one you mean.
+            if (upstream && upstream.remote === remote && upstream.branch !== branch) {
+                return [
+                    "fatal: The upstream branch of your current branch does not match",
+                    "the name of your current branch.  To push to the upstream branch",
+                    "on the remote, use",
+                    "",
+                    `    git push ${remote} HEAD:${upstream.branch}`,
+                    "",
+                    "To push to the branch of the same name on the remote, use",
+                    "",
+                    `    git push ${remote} HEAD`,
+                    "",
+                ];
+            }
+            const error = pushBranch(branch, branch, false);
             if (error) return error;
             return this.report(repo, url, updates, tracked, objects, quiet);
         }
@@ -258,7 +305,7 @@ export class PushCommand implements Command {
                 // ":branch" deletes it.
                 const result = repo.pushRef(remote, null, (dstRaw ?? "").replace(/^refs\/heads\//, ""));
                 if (result.kind === "error") return [...result.lines, `error: failed to push some refs to '${url}'`];
-                updates.push({ line: ` - [deleted]         ${dstRaw}`, ok: true });
+                updates.push(deletionUpdate(result, dstRaw ?? ""));
                 continue;
             }
             // A tag name pushes the tag.
@@ -274,10 +321,8 @@ export class PushCommand implements Command {
                 continue;
             }
             const resolvedSrc = src === "HEAD" ? (branch ?? "HEAD") : src;
-            const dst = (dstRaw ?? (src === "HEAD" ? (upstream?.branch ?? branch ?? "HEAD") : src)).replace(
-                /^refs\/heads\//,
-                "",
-            );
+            // `git push origin HEAD` is "this branch, under the same name there" — never the upstream's.
+            const dst = (dstRaw ?? (src === "HEAD" ? (branch ?? "HEAD") : src)).replace(/^refs\/heads\//, "");
             const error = pushBranch(resolvedSrc, dst, forced);
             if (error) return error;
         }
@@ -326,6 +371,7 @@ export class PushCommand implements Command {
             );
         }
 
+        lines.push(...updates.flatMap(u => u.remoteLines ?? []));
         lines.push(`To ${url}`, ...updates.map(u => u.line));
         if (!quiet) lines.push(...tracked);
 

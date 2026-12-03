@@ -762,6 +762,18 @@ export const GameProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
 };
 
+/**
+ * Run a subtree against a different game: its own engine objects, output and handlers.
+ *
+ * The terminal, the file editor, the commit dialog and the commit graph all read the game from
+ * context, so a page that needs a second, independent repository — the colleague simulation plays
+ * in the colleague's repository, not in the player's current level — wraps them in this instead of
+ * re-implementing them. Everything outside the subtree keeps using the real game.
+ */
+export function GameContextOverride({ value, children }: { value: GameContextProps; children: React.ReactNode }) {
+    return <GameContext.Provider value={value}>{children}</GameContext.Provider>;
+}
+
 export const useGameContext = (): GameContextProps => {
     const context = useContext(GameContext);
     if (!context) {
