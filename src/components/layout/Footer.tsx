@@ -1,4 +1,16 @@
-import { Heart, GitBranch, Github, BookCopy, Gamepad2, Download, HelpCircle, Home, Scale, School } from "lucide-react";
+import {
+    Heart,
+    GitBranch,
+    Github,
+    BookCopy,
+    Gamepad2,
+    Download,
+    HelpCircle,
+    Home,
+    LifeBuoy,
+    Scale,
+    School,
+} from "lucide-react";
 import { useSponsor } from "../SponsorDialog";
 import Link from "next/link";
 import { useLanguage } from "~/contexts/LanguageContext";
@@ -23,6 +35,7 @@ export function Footer({ className = "" }: FooterProps) {
         { href: "/arcade", label: t("nav.arcade"), icon: Gamepad2 },
         { href: "/installation", label: t("nav.installation"), icon: Download },
         { href: "/faq", label: t("nav.faq"), icon: HelpCircle },
+        { href: "/rescue", label: t("nav.rescue"), icon: LifeBuoy },
         // Classes need accounts, so the door exists only in builds that have them, as in the top bar.
         ...(accountsEnabled() ? [{ href: "/classroom", label: t("classroom.nav"), icon: School }] : []),
     ];

@@ -7,6 +7,7 @@ import installationEn from "./en/installation";
 import faqEn from "./en/faq";
 import classroomEn from "./en/classroom";
 import classroomTeacherEn from "./en/classroomTeacher";
+import rescueEn from "./en/rescue";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -17,6 +18,7 @@ import installationDe from "./de/installation";
 import faqDe from "./de/faq";
 import classroomDe from "./de/classroom";
 import classroomTeacherDe from "./de/classroomTeacher";
+import rescueDe from "./de/rescue";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -27,6 +29,7 @@ import installationFa from "./fa/installation";
 import faqFa from "./fa/faq";
 import classroomFa from "./fa/classroom";
 import classroomTeacherFa from "./fa/classroomTeacher";
+import rescueFa from "./fa/rescue";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -37,6 +40,7 @@ import installationHi from "./hi/installation";
 import faqHi from "./hi/faq";
 import classroomHi from "./hi/classroom";
 import classroomTeacherHi from "./hi/classroomTeacher";
+import rescueHi from "./hi/rescue";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -47,6 +51,7 @@ import installationTr from "./tr/installation";
 import faqTr from "./tr/faq";
 import classroomTr from "./tr/classroom";
 import classroomTeacherTr from "./tr/classroomTeacher";
+import rescueTr from "./tr/rescue";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -57,6 +62,7 @@ import installationEs from "./es/installation";
 import faqEs from "./es/faq";
 import classroomEs from "./es/classroom";
 import classroomTeacherEs from "./es/classroomTeacher";
+import rescueEs from "./es/rescue";
 
 export const translations = {
     en: {
@@ -69,6 +75,7 @@ export const translations = {
         ...faqEn,
         ...classroomEn,
         ...classroomTeacherEn,
+        ...rescueEn,
     },
     de: {
         ...commonDe,
@@ -80,6 +87,7 @@ export const translations = {
         ...faqDe,
         ...classroomDe,
         ...classroomTeacherDe,
+        ...rescueDe,
     },
     fa: {
         ...commonFa,
@@ -91,6 +99,7 @@ export const translations = {
         ...faqFa,
         ...classroomFa,
         ...classroomTeacherFa,
+        ...rescueFa,
     },
     hi: {
         ...commonHi,
@@ -102,6 +111,7 @@ export const translations = {
         ...faqHi,
         ...classroomHi,
         ...classroomTeacherHi,
+        ...rescueHi,
     },
     tr: {
         ...commonTr,
@@ -113,6 +123,7 @@ export const translations = {
         ...faqTr,
         ...classroomTr,
         ...classroomTeacherTr,
+        ...rescueTr,
     },
     es: {
         ...commonEs,
@@ -124,5 +135,6 @@ export const translations = {
         ...faqEs,
         ...classroomEs,
         ...classroomTeacherEs,
+        ...rescueEs,
     },
 };
