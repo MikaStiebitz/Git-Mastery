@@ -26,6 +26,7 @@ import type { DifficultyLevel } from "~/types";
 import { ExamBriefing } from "./ExamBriefing";
 import { ExamResults } from "./ExamResults";
 import { ExamRunner } from "./ExamRunner";
+import { textDirection } from "./text";
 
 type Phase =
     | { name: "loading" }
@@ -45,7 +46,7 @@ function tasksOf(ids: readonly string[]): ExamTask[] {
  * stayed open.
  */
 export function ExamScreen({ course }: { course: DifficultyLevel }) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const { progressManager } = useGameContext();
     const [phase, setPhase] = useState<Phase>({ name: "loading" });
     const [progress, setProgress] = useState(() => progressManager.getProgress());
@@ -222,7 +223,7 @@ export function ExamScreen({ course }: { course: DifficultyLevel }) {
     }
 
     return (
-        <div className="container mx-auto px-4 py-8 sm:py-12">
+        <div dir={textDirection(language)} className="container mx-auto px-4 py-8 sm:py-12">
             {phase.name === "results" ? (
                 <ExamResults
                     outcome={phase.outcome}

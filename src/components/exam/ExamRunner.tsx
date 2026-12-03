@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import { ArrowRight, Check, GitGraph as GitGraphIcon, RotateCcw, ScrollText } from "lucide-react";
 import { ClientOnly } from "~/components/ClientOnly";
 import { CommitDialog } from "~/components/CommitDialog";
-import { FileEditor } from "~/components/FileEditor";
+import { PatchDialog, type PatchDialogController } from "~/components/PatchDialog";
+import { FileEditor, type FileEditorTarget } from "~/components/FileEditor";
 import { LevelVisualizer } from "~/components/LevelVisualizer";
 import type { TerminalSession } from "~/components/Terminal/types";
 import { Button } from "~/components/ui/button";
@@ -31,13 +32,14 @@ import {
     type ExamEndReason,
     type ExamJournals,
 } from "~/lib/exam/rules";
-import { ExamTaskSession, type ExamCommandEffect } from "~/lib/exam/session";
+import { ExamTaskSession, asksForSomething, type ExamCommandEffect } from "~/lib/exam/session";
+import type { PatchAnswer } from "~/models/git/patch";
 import { examTaskKeys, type ExamTask } from "~/lib/exam/types";
 import { highlightGitCommands } from "~/lib/textHighlighting";
 import { cn } from "~/lib/utils";
 import type { DifficultyLevel } from "~/types";
 import { ExamHud } from "./ExamHud";
-import { fill } from "./text";
+import { fill, textDirection } from "./text";
 
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
     ssr: false,
@@ -65,6 +67,16 @@ interface EditorState {
     taskId: string;
     path: string;
     content: string;
+    /** Opened by `git mergetool`: saving it marks the file resolved. */
+    mergetool?: boolean;
+}
+
+/** The editor an effect asks for, if any: a file Git (or `nano`) opened, or the merge tool. */
+function editorFor(target: ExamTaskSession, effect: ExamCommandEffect): EditorState | null {
+    const request = effect.openEditor ?? effect.openMergetool;
+    if (!request) return null;
+    const path = target.resolve(request);
+    return { taskId: target.task.id, path, content: target.readFile(path), mergetool: Boolean(effect.openMergetool) };
 }
 
 /**
@@ -84,7 +96,8 @@ export function ExamRunner({
     isCurrent,
     onFinish,
 }: ExamRunnerProps) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const dir = textDirection(language);
     const { progressManager } = useGameContext();
     const rules = EXAM_RULES[course];
 
@@ -125,7 +138,7 @@ export function ExamRunner({
             const journal = journalsRef.current[examTask.id];
             if (journal && journal.length > 0) {
                 const owed = session.replay(journal);
-                if (owed.openEditor || owed.openCommitDialog) owedRef.current.set(examTask.id, owed);
+                if (asksForSomething(owed)) owedRef.current.set(examTask.id, owed);
             }
             sessionsRef.current.set(examTask.id, session);
             return session;
@@ -149,21 +162,21 @@ export function ExamRunner({
     /** An editor Git asked for while the previous one was saving (rebase todo, then a message). */
     const followUpRef = useRef<EditorState | null>(null);
     const [commitFor, setCommitFor] = useState<string | null>(null);
+    /** The task whose `git add -p` waits for the hunk picker. */
+    const [patchFor, setPatchFor] = useState<string | null>(null);
     const [confirm, setConfirm] = useState<Confirm>(null);
     const [panel, setPanel] = useState<"task" | "graph">("task");
 
     const openEditor = useCallback((target: ExamTaskSession, path: string) => {
-        const fullPath = target.resolve(path);
-        setEditor({ taskId: target.task.id, path: fullPath, content: target.readFile(fullPath) });
+        setEditor(editorFor(target, { openEditor: path }));
     }, []);
 
-    const applyEffect = useCallback(
-        (target: ExamTaskSession, effect: ExamCommandEffect) => {
-            if (effect.openEditor) openEditor(target, effect.openEditor);
-            else if (effect.openCommitDialog) setCommitFor(target.task.id);
-        },
-        [openEditor],
-    );
+    const applyEffect = useCallback((target: ExamTaskSession, effect: ExamCommandEffect) => {
+        const next = editorFor(target, effect);
+        if (next) setEditor(next);
+        else if (effect.openCommitDialog) setCommitFor(target.task.id);
+        else if (effect.openPatch) setPatchFor(target.task.id);
+    }, []);
 
     /** Bookkeeping after anything that can change a repository. */
     const afterAction = useCallback(
@@ -231,13 +244,69 @@ export function ExamRunner({
             const effect = target.saveFile(path, content);
             const position = tasks.findIndex(item => item.id === target.task.id);
             afterAction(target, position);
-            if (effect.openEditor) {
-                const next = target.resolve(effect.openEditor);
-                followUpRef.current = { taskId: target.task.id, path: next, content: target.readFile(next) };
-            }
+            followUpRef.current = editorFor(target, effect);
         },
         [afterAction, editor?.taskId, tasks],
     );
+
+    // The merge tool closes itself before it reports a save (or a cancel), so the next file
+    // mergetool asks for opens here, not through the follow-up of a plain save.
+    const handleMergetoolResolve = useCallback(
+        (path: string, content: string) => {
+            const target = sessionsRef.current.get(editor?.taskId ?? "");
+            if (!target) return;
+            const effect = target.resolveMergetool(path, content);
+            afterAction(
+                target,
+                tasks.findIndex(item => item.id === target.task.id),
+            );
+            const next = editorFor(target, effect);
+            if (next) setEditor(next);
+        },
+        [afterAction, editor?.taskId, tasks],
+    );
+
+    const handleMergetoolAbort = useCallback(
+        (path: string) => {
+            const target = sessionsRef.current.get(editor?.taskId ?? "");
+            if (!target) return;
+            target.abortMergetool(path);
+            afterAction(
+                target,
+                tasks.findIndex(item => item.id === target.task.id),
+            );
+        },
+        [afterAction, editor?.taskId, tasks],
+    );
+
+    const editorTarget = useMemo<FileEditorTarget>(
+        () => ({
+            save: handleEditorSave,
+            resolveMergetool: handleMergetoolResolve,
+            abortMergetool: handleMergetoolAbort,
+            repository: (sessionsRef.current.get(editor?.taskId ?? "") ?? session).gitRepository,
+        }),
+        [editor?.taskId, handleEditorSave, handleMergetoolAbort, handleMergetoolResolve, session],
+    );
+
+    // Closing the hunk picker unanswered is "q", which the session journals like any answer.
+    const finishPatch = useCallback(
+        (answers: PatchAnswer[]) => {
+            const target = sessionsRef.current.get(patchFor ?? "");
+            setPatchFor(null);
+            if (!target) return;
+            target.answerPatch(answers);
+            afterAction(
+                target,
+                tasks.findIndex(item => item.id === target.task.id),
+            );
+        },
+        [afterAction, patchFor, tasks],
+    );
+    const patchController: PatchDialogController = {
+        session: sessionsRef.current.get(patchFor ?? "")?.patchSession ?? null,
+        finish: finishPatch,
+    };
 
     /** Journal a cancelled editor or commit dialog, so a reload does not bring it back. */
     const dismiss = useCallback(
@@ -255,12 +324,13 @@ export function ExamRunner({
 
     // The editor closes itself after a save; if Git asked for another file meanwhile, open that one.
     const handleEditorClose = useCallback(() => {
-        if (!editorSavedRef.current) dismiss(editor?.taskId);
+        // The merge tool's save or cancel answers it; that is journaled on its own.
+        if (!editorSavedRef.current && !editor?.mergetool) dismiss(editor?.taskId);
         editorSavedRef.current = false;
         const followUp = followUpRef.current;
         followUpRef.current = null;
         setEditor(followUp);
-    }, [dismiss, editor?.taskId]);
+    }, [dismiss, editor?.mergetool, editor?.taskId]);
 
     /** Set by a commit, so the close that follows it is not taken for a cancel. */
     const committedRef = useRef(false);
@@ -383,7 +453,7 @@ export function ExamRunner({
             />
 
             <div className="container mx-auto p-3 sm:p-4">
-                <header className="mt-2 mb-4 sm:mt-3 sm:mb-6">
+                <header dir={dir} className="mt-2 mb-4 sm:mt-3 sm:mb-6">
                     <p className="text-gm-ink-dim [font-family:var(--font-code)] text-xs sm:text-sm">
                         {fill(t("exam.task.counter"), { n: index + 1, total: tasks.length })} · {t("exam.title")} ·{" "}
                         {t(`difficulty.${course}`)}
@@ -397,7 +467,7 @@ export function ExamRunner({
                 </header>
 
                 <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
-                    <Card className="order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[580px]">
+                    <Card dir={dir} className="order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[580px]">
                         <CardHeader className="shrink-0 p-3 pb-3 sm:p-5 sm:pb-4">
                             <div
                                 role="tablist"
@@ -509,6 +579,8 @@ export function ExamRunner({
                                     role="tabpanel"
                                     id="exam-panel-graph"
                                     aria-labelledby="exam-tab-graph"
+                                    // The graph is drawn left to right in every language.
+                                    dir="ltr"
                                     className="flex min-h-0 flex-1 flex-col">
                                     <ClientOnly>
                                         <LevelVisualizer
@@ -551,9 +623,11 @@ export function ExamRunner({
                 onClose={handleEditorClose}
                 fileName={editor?.path ?? ""}
                 initialContent={editor?.content ?? ""}
-                onSave={handleEditorSave}
-                repository={session.gitRepository}
+                mergetool={editor?.mergetool}
+                target={editorTarget}
             />
+
+            <PatchDialog controller={patchController} />
 
             <CommitDialog
                 controller={{
@@ -564,7 +638,7 @@ export function ExamRunner({
             />
 
             <Dialog open={confirm === "reset"} onOpenChange={open => !open && setConfirm(null)}>
-                <DialogContent>
+                <DialogContent dir={dir}>
                     <DialogHeader>
                         <DialogTitle>{t("exam.reset.title")}</DialogTitle>
                         <DialogDescription>{t("exam.reset.body")}</DialogDescription>
@@ -582,7 +656,7 @@ export function ExamRunner({
             </Dialog>
 
             <Dialog open={confirm === "submit"} onOpenChange={open => !open && setConfirm(null)}>
-                <DialogContent>
+                <DialogContent dir={dir}>
                     <DialogHeader>
                         <DialogTitle>{t("exam.submitDialog.title")}</DialogTitle>
                         <DialogDescription>

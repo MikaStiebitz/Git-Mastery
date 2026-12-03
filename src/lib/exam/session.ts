@@ -5,15 +5,33 @@ import { LevelManager } from "~/models/LevelManager";
 import type { ProgressManager } from "~/models/ProgressManager";
 import { atEngineTime } from "~/models/engineClock";
 import { normalizeCommandLine, parseCommand, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
+import {
+    OPEN_MERGETOOL_MARKER,
+    currentMergetoolPath,
+    mergetoolAborted,
+    mergetoolResolved,
+} from "~/commands/git/MergetoolCommand";
 import { OPEN_EDITOR_MARKER } from "~/commands/git/RebaseCommand";
+import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
+import type { PatchSession } from "~/models/GitRepository";
 import { resolvePath } from "~/lib/utils";
 import type { ExamEnv, ExamTask } from "./types";
 
-/** What the UI has to do after a command: open the editor on a file, or ask for a commit message. */
+/**
+ * What the UI has to do after a command: open the editor on a file, ask for a commit message, show
+ * the hunk picker (`git add -p`), or open the conflict editor for `git mergetool`.
+ */
 export interface ExamCommandEffect {
     openEditor?: string;
     openCommitDialog?: boolean;
+    openPatch?: boolean;
+    /** The absolute path `git mergetool` waits on. */
+    openMergetool?: string;
 }
+
+/** Lines a command prints only to steer the UI; the terminal never shows them. */
+const isUiMarker = (line: string) =>
+    line.startsWith(OPEN_EDITOR_MARKER) || line.startsWith(OPEN_MERGETOOL_MARKER) || line === OPEN_PATCH_MARKER;
 
 /**
  * One thing the player did in a task, and when.
@@ -28,7 +46,13 @@ export type ExamAction =
     | { type: "save"; at: number; path: string; content: string }
     | { type: "commit"; at: number; message: string }
     /** The editor or the commit dialog was closed without saving. Changes nothing but what is owed. */
-    | { type: "dismiss"; at: number };
+    | { type: "dismiss"; at: number }
+    /** The hunk picker was answered, as the keys a terminal session would have taken ("q" to close). */
+    | { type: "patch"; at: number; answers: PatchAnswer[] }
+    /** The conflict editor `git mergetool` opened was saved with every conflict resolved. */
+    | { type: "mergetool"; at: number; path: string; content: string }
+    /** ...or closed without saving, which ends the mergetool run. */
+    | { type: "mergetoolAbort"; at: number; path: string };
 
 /** The few lines a session prints itself. Passed in so the session stays free of React. */
 export interface ExamSessionText {
@@ -98,6 +122,11 @@ export class ExamTaskSession {
         return { repo: this.gitRepository, fs: this.fileSystem, marks: this.marks };
     }
 
+    /** The `git add -p` (or `reset -p`, `restore -p`) waiting for the hunk picker, if any. */
+    get patchSession(): PatchSession | null {
+        return this.gitRepository.getPatchSession();
+    }
+
     /** Back to the very start of the task: fresh repository, fresh terminal, empty journal. */
     reset(): void {
         atEngineTime(this.epoch, () => this.setUp());
@@ -164,6 +193,24 @@ export class ExamTaskSession {
         this.perform({ type: "dismiss", at: Date.now() });
     }
 
+    /** Answer the hunk picker. Closing it unanswered is `["q"]`, as in a terminal. */
+    answerPatch(answers: PatchAnswer[]): void {
+        this.perform({ type: "patch", at: Date.now(), answers: [...answers] });
+    }
+
+    /**
+     * Save the conflict editor `git mergetool` opened: the file is marked resolved and mergetool
+     * moves on, possibly asking for the editor on the next file.
+     */
+    resolveMergetool(path: string, content: string): ExamCommandEffect {
+        return this.perform({ type: "mergetool", at: Date.now(), path, content });
+    }
+
+    /** Close the conflict editor `git mergetool` opened without saving: the run ends there. */
+    abortMergetool(path: string): void {
+        this.perform({ type: "mergetoolAbort", at: Date.now(), path });
+    }
+
     /**
      * Save a file from the editor. If Git opened it (the `git rebase -i` todo list), saving hands
      * control back to Git, which may in turn ask for the editor again.
@@ -179,6 +226,12 @@ export class ExamTaskSession {
             if (action.type === "run") return this.runCommand(action.command);
             if (action.type === "save") return this.writeFile(action.path, action.content);
             if (action.type === "commit") this.commitWithMessage(action.message);
+            if (action.type === "patch")
+                this.print(...this.gitRepository.finishPatchSession(action.answers).transcript);
+            if (action.type === "mergetool") return this.finishMergetoolFile(action.path, action.content);
+            if (action.type === "mergetoolAbort" && this.isMergetoolFile(action.path)) {
+                this.print(...mergetoolAborted(this.gitRepository));
+            }
             return {};
         });
     }
@@ -208,13 +261,11 @@ export class ExamTaskSession {
 
         const headBefore = this.gitRepository.getHeadCommitId();
         const raw = this.commandProcessor.processCommand(command);
-        const editorRequest = raw.find(line => line.startsWith(OPEN_EDITOR_MARKER));
-        const output = raw.filter(line => !line.startsWith(OPEN_EDITOR_MARKER));
+        const output = raw.filter(line => !isUiMarker(line));
         this.print(...output);
 
-        if (editorRequest) {
-            return { openEditor: this.resolve(editorRequest.substring(OPEN_EDITOR_MARKER.length)) };
-        }
+        const request = this.uiRequest(raw);
+        if (request) return request;
 
         // `git commit` without a message prints nothing and leaves HEAD alone: that is the signal to
         // ask for the message, exactly as the level terminal does (see GameContext.handleCommand).
@@ -248,9 +299,36 @@ export class ExamTaskSession {
         if (!followUp) return {};
 
         const raw = this.commandProcessor.processCommand(followUp);
-        const editorRequest = raw.find(line => line.startsWith(OPEN_EDITOR_MARKER));
-        this.print(...raw.filter(line => !line.startsWith(OPEN_EDITOR_MARKER)));
-        return editorRequest ? { openEditor: this.resolve(editorRequest.substring(OPEN_EDITOR_MARKER.length)) } : {};
+        this.print(...raw.filter(line => !isUiMarker(line)));
+        return this.uiRequest(raw) ?? {};
+    }
+
+    /** What a command's marker lines ask the UI for, as GameContext.handleCommand reads them. */
+    private uiRequest(raw: readonly string[]): ExamCommandEffect | null {
+        const editor = raw.find(line => line.startsWith(OPEN_EDITOR_MARKER));
+        if (editor) return { openEditor: this.resolve(editor.substring(OPEN_EDITOR_MARKER.length)) };
+        if (raw.includes(OPEN_PATCH_MARKER) && this.gitRepository.getPatchSession()) return { openPatch: true };
+        const mergetool = raw.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
+        if (mergetool) {
+            return { openMergetool: this.gitRepository.toFsPath(mergetool.substring(OPEN_MERGETOOL_MARKER.length)) };
+        }
+        return null;
+    }
+
+    /** Whether `git mergetool` is waiting on this file (an absolute path). */
+    private isMergetoolFile(path: string): boolean {
+        const waiting = currentMergetoolPath(this.gitRepository);
+        return waiting !== null && this.gitRepository.toFsPath(waiting) === path;
+    }
+
+    /** The merge tool was saved resolved: write the file, let mergetool stage it and go on. */
+    private finishMergetoolFile(path: string, content: string): ExamCommandEffect {
+        // A second save of the same editor finds mergetool on another file already: nothing happens.
+        if (!this.isMergetoolFile(path)) return {};
+        this.fileSystem.writeFile(path, content);
+        const raw = mergetoolResolved(this.gitRepository);
+        this.print(...raw.filter(line => !isUiMarker(line)));
+        return this.uiRequest(raw) ?? {};
     }
 
     /** Which goals hold right now, in the task's order. A check that throws counts as not met. */
@@ -280,14 +358,20 @@ export class ExamTaskSession {
     }
 }
 
+/** Whether an effect asks the UI for anything at all. */
+export function asksForSomething(effect: ExamCommandEffect): boolean {
+    return Boolean(effect.openEditor || effect.openCommitDialog || effect.openPatch || effect.openMergetool);
+}
+
 /**
  * What is still waiting for the player after one more action. A new request replaces the old one;
- * saving answers the editor, a commit message answers the dialog, closing answers either. A plain
- * command leaves an open dialog open: in `git commit && git status` the status runs while the
- * dialog waits.
+ * saving answers the editor, a commit message answers the dialog, the picked hunks answer the hunk
+ * picker, and saving or closing the merge tool answers it; closing answers the editor or the dialog.
+ * A plain command leaves an open dialog open: in `git commit && git status` the status runs while
+ * the dialog waits.
  */
 function stillOwed(owed: ExamCommandEffect, action: ExamAction, effect: ExamCommandEffect): ExamCommandEffect {
-    if (effect.openEditor || effect.openCommitDialog) return effect;
+    if (asksForSomething(effect)) return effect;
     switch (action.type) {
         case "dismiss":
             return {};
@@ -295,6 +379,11 @@ function stillOwed(owed: ExamCommandEffect, action: ExamAction, effect: ExamComm
             return owed.openEditor ? {} : owed;
         case "commit":
             return owed.openCommitDialog ? {} : owed;
+        case "patch":
+            return owed.openPatch ? {} : owed;
+        case "mergetool":
+        case "mergetoolAbort":
+            return owed.openMergetool ? {} : owed;
         case "run":
             return owed;
     }

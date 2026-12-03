@@ -1,3 +1,10 @@
+/**
+ * Writing direction for the exam's prose, by the rule the emergency finder follows: the app around
+ * it does not switch to right-to-left yet, but briefs, rules and results are running text, so Persian
+ * readers get them the right way round. The terminal stays left to right, as code does.
+ */
+export { textDirection } from "~/lib/rescue/links";
+
 /** Fill `{name}` placeholders, every occurrence of each (unlike a single `String.replace`). */
 export function fill(template: string, params: Record<string, string | number>): string {
     return template.replace(/\{(\w+)\}/g, (match, name: string) =>

@@ -211,6 +211,108 @@ describe("ExamTaskSession", () => {
     });
 });
 
+describe("interactive Git in a task", () => {
+    /** Two changes far apart in notes.txt, so `git add -p` has two hunks to ask about. */
+    function twoHunks() {
+        const session = start();
+        session.run("git init");
+        session.saveFile("/notes.txt", Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join("\n") + "\n");
+        session.run("git add .");
+        session.run("git commit -m 'Twelve lines'");
+        const lines = session.readFile("/notes.txt").split("\n");
+        lines[0] = "line 1, changed";
+        lines[11] = "line 12, changed";
+        session.saveFile("/notes.txt", lines.join("\n"));
+        return session;
+    }
+
+    /** `main` and `feature` both changed the first line of notes.txt; the merge stops on it. */
+    function conflicted() {
+        const session = start();
+        session.run("git init");
+        session.run("git add .");
+        session.run("git commit -m 'Start'");
+        session.run("git switch -c feature");
+        session.saveFile("/notes.txt", "feature\n");
+        session.run("git commit -am 'Feature'");
+        session.run("git switch main");
+        session.saveFile("/notes.txt", "main\n");
+        session.run("git commit -am 'Main'");
+        session.run("git merge feature");
+        return session;
+    }
+
+    it("asks the hunk picker for `git add -p` and stages only the picked hunks", () => {
+        const session = twoHunks();
+        expect(session.run("git add -p")).toEqual({ openPatch: true });
+        expect(session.patchSession?.files).toHaveLength(1);
+        expect(session.output.some(line => line.includes("__OPEN"))).toBe(false);
+
+        session.answerPatch(["y", "n"]);
+        expect(session.patchSession).toBeNull();
+        expect(transcriptOf(session)).toContain("Stage this hunk");
+
+        const before = session.output.length;
+        session.run("git diff --cached");
+        const cached = session.output.slice(before).join("\n");
+        expect(cached).toContain("+line 1, changed");
+        expect(cached).not.toContain("+line 12, changed");
+    });
+
+    it("stages nothing when the picker is closed, and replays both the answer and an open picker", () => {
+        const closed = twoHunks();
+        closed.run("git add -p");
+        closed.answerPatch(["q"]);
+        const reloadedClosed = start();
+        expect(reloadedClosed.replay(closed.journal)).toEqual({});
+        expect(reloadedClosed.gitRepository.getStatus()).toEqual(closed.gitRepository.getStatus());
+
+        const open = twoHunks();
+        open.run("git add -p");
+        const reloadedOpen = start();
+        expect(reloadedOpen.replay(open.journal)).toEqual({ openPatch: true });
+        expect(reloadedOpen.patchSession).not.toBeNull();
+
+        open.answerPatch(["n", "y"]);
+        const reloadedAnswered = start();
+        expect(reloadedAnswered.replay(open.journal)).toEqual({});
+        expect(reloadedAnswered.gitRepository.getStatus()).toEqual(open.gitRepository.getStatus());
+        expect(reloadedAnswered.output).toEqual(open.output);
+    });
+
+    it("opens the conflict editor for `git mergetool` and stages the file once it is saved resolved", () => {
+        const session = conflicted();
+        expect(session.gitRepository.getUnmergedPaths()).toEqual(["notes.txt"]);
+
+        expect(session.run("git mergetool")).toEqual({ openMergetool: "/notes.txt" });
+        expect(session.output.some(line => line.includes("__OPEN"))).toBe(false);
+        expect(session.resolveMergetool("/notes.txt", "main and feature\n")).toEqual({});
+        expect(session.gitRepository.getUnmergedPaths()).toEqual([]);
+
+        session.run("git commit -m 'Merge feature'");
+        expect(session.readFile("/notes.txt")).toBe("main and feature\n");
+
+        const reloaded = start();
+        expect(reloaded.replay(session.journal)).toEqual({});
+        expect(reloaded.gitRepository.getHeadCommitId()).toBe(session.gitRepository.getHeadCommitId());
+    });
+
+    it("leaves the file unmerged when the merge tool is closed, and reopens a tool left open", () => {
+        const aborted = conflicted();
+        aborted.run("git mergetool");
+        aborted.abortMergetool("/notes.txt");
+        expect(aborted.gitRepository.getUnmergedPaths()).toEqual(["notes.txt"]);
+        expect(transcriptOf(aborted)).toContain("merge of notes.txt failed");
+        expect(start().replay(aborted.journal)).toEqual({});
+
+        const open = conflicted();
+        open.run("git mergetool");
+        expect(start().replay(open.journal)).toEqual({ openMergetool: "/notes.txt" });
+    });
+});
+
+const transcriptOf = (session: ExamTaskSession) => session.output.join("\n");
+
 describe("engine clock", () => {
     it("is the wall clock unless pinned, and unpins even when the work throws", () => {
         const before = Date.now();

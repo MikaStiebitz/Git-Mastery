@@ -267,6 +267,23 @@ describe("attempt storage", () => {
         });
     });
 
+    it("keeps hunk picker and merge tool answers, and drops keys Git does not know", () => {
+        const interactive = [
+            { type: "patch", at: START, answers: ["y", "s", "n", "q"] },
+            { type: "mergetool", at: START, path: "/a.txt", content: "merged" },
+            { type: "mergetoolAbort", at: START, path: "/a.txt" },
+        ];
+        localStorage.setItem(
+            journalStorageKey("beginner"),
+            JSON.stringify({
+                a1: interactive,
+                b1: [{ type: "patch", at: START, answers: ["y", "x"] }],
+                c1: [{ type: "mergetool", at: START, path: "/a.txt" }],
+            }),
+        );
+        expect(loadJournals("beginner", ["a1", "b1", "c1"])).toEqual({ a1: interactive });
+    });
+
     it("clears the attempt together with its journals", () => {
         saveAttempt(attemptOf(["a1"]));
         saveJournals("beginner", { a1: [{ type: "run", at: START, command: "ls" }] });

@@ -1,4 +1,5 @@
 import type { DifficultyLevel } from "~/types";
+import type { PatchAnswer } from "~/models/git/patch";
 import type { ExamAction } from "./session";
 import type { ExamTask } from "./types";
 
@@ -253,6 +254,9 @@ export function journalStorageKey(course: DifficultyLevel): string {
     return `${JOURNAL_KEY_PREFIX}${course}`;
 }
 
+/** The keys a `git add -p` session takes; see PatchAnswer. */
+const PATCH_KEYS: ReadonlySet<string> = new Set(["y", "n", "a", "d", "q", "s"] satisfies PatchAnswer[]);
+
 function isExamAction(value: unknown): value is ExamAction {
     if (!value || typeof value !== "object") return false;
     const action = value as Record<string, unknown>;
@@ -266,6 +270,15 @@ function isExamAction(value: unknown): value is ExamAction {
             return typeof action.message === "string";
         case "dismiss":
             return true;
+        case "patch":
+            return (
+                Array.isArray(action.answers) &&
+                action.answers.every(answer => typeof answer === "string" && PATCH_KEYS.has(answer))
+            );
+        case "mergetool":
+            return typeof action.path === "string" && typeof action.content === "string";
+        case "mergetoolAbort":
+            return typeof action.path === "string";
         default:
             return false;
     }

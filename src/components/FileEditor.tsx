@@ -19,6 +19,17 @@ import { ConflictResolver } from "./editor/ConflictResolver";
 import { applyResolutions, parseConflicts, type ConflictResolution } from "~/models/git/conflicts";
 import { cn } from "~/lib/utils";
 
+/**
+ * Where the editor's saves go and which repository it shows paths for. The game's current level
+ * by default; the exam hands in its own task, which no save may leak out of.
+ */
+export interface FileEditorTarget {
+    save: (fileName: string, content: string) => void;
+    resolveMergetool: (fileName: string, content: string) => void;
+    abortMergetool: (fileName: string) => void;
+    repository: GitRepository;
+}
+
 interface FileEditorProps {
     isOpen: boolean;
     onClose: () => void;
@@ -26,10 +37,7 @@ interface FileEditorProps {
     initialContent?: string;
     /** Opened by `git mergetool`: saving marks the file resolved, so it needs every conflict gone. */
     mergetool?: boolean;
-    /** Where a save goes. Defaults to the game's current level; the exam saves into its own task. */
-    onSave?: (fileName: string, content: string) => void;
-    /** The repository the file lives in, for the paths the editor shows. Defaults to the game's. */
-    repository?: GitRepository;
+    target?: FileEditorTarget;
 }
 
 type View = "resolve" | "text";
@@ -40,17 +48,13 @@ export function FileEditor({
     fileName,
     initialContent = "",
     mergetool = false,
-    onSave,
-    repository,
+    target,
 }: FileEditorProps) {
-    const {
-        handleFileEdit: gameHandleFileEdit,
-        resolveMergetoolFile,
-        abortMergetool,
-        gitRepository: gameRepository,
-    } = useGameContext();
-    const handleFileEdit = onSave ?? gameHandleFileEdit;
-    const gitRepository = repository ?? gameRepository;
+    const game = useGameContext();
+    const handleFileEdit = target?.save ?? game.handleFileEdit;
+    const resolveMergetoolFile = target?.resolveMergetool ?? game.resolveMergetoolFile;
+    const abortMergetool = target?.abortMergetool ?? game.abortMergetool;
+    const gitRepository = target?.repository ?? game.gitRepository;
     const { t } = useLanguage();
     const [content, setContent] = useState(initialContent);
     const [isDirty, setIsDirty] = useState(false);

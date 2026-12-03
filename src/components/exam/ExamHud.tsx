@@ -121,7 +121,8 @@ export const ExamHud = memo(function ExamHud({
                     </ol>
                 </nav>
 
-                <p className="text-gm-ink-dim hidden min-w-0 truncate text-sm md:block">
+                {/* "auto": a Persian line that starts with a number reads in its own direction. */}
+                <p dir="auto" className="text-gm-ink-dim hidden min-w-0 truncate text-sm md:block">
                     {fill(t("exam.hud.progress"), { solved, total: tasks.length, passMark })}
                 </p>
 
