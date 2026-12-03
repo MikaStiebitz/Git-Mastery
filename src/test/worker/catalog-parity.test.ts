@@ -1,13 +1,17 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it, expect } from "vitest";
 
 import { allStages } from "~/levels";
 import { MINIGAMES } from "~/components/minigames/registry";
 import { coinMultiplier } from "~/lib/seasonalEvents";
+import { maxScore as reflogRescueMaxScore } from "~/lib/reflogRescue";
 import {
     LEVEL_COINS,
     LEVEL_SCORE,
     MAX_COIN_MULTIPLIER,
     MINIGAME_COINS,
+    MINIGAME_SCORE_CEILING,
     SHOP_PRICES,
     STAGE_LEVELS,
     maxEarnableCoins,
@@ -31,11 +35,7 @@ import {
 function shopPricesFromSource(): Record<string, number> {
     // Read as text rather than imported: Shop.tsx builds its list inside a React component, with
     // JSX icons and `t()` calls that need a rendering context this test has no reason to create.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const source = require("node:fs").readFileSync(
-        require("node:path").join(process.cwd(), "src/components/Shop.tsx"),
-        "utf8",
-    ) as string;
+    const source = readFileSync(join(process.cwd(), "src/components/Shop.tsx"), "utf8");
 
     const prices: Record<string, number> = {};
     const entry = /id:\s*"([a-z0-9-]+)"[\s\S]{0,400}?price:\s*(\d+)/g;
@@ -76,6 +76,12 @@ describe("the Worker's catalog matches the game", () => {
         expect({ ...SHOP_PRICES }).toEqual(fromShop);
     });
 
+    it("caps Reflog Rescue at the highest score its rules can produce", () => {
+        // The ceiling clamps leaderboard claims. Below the real maximum it would clamp a perfect
+        // run; above it, it would accept a score no run can reach.
+        expect(MINIGAME_SCORE_CEILING["reflog-rescue"]).toBe(reflogRescueMaxScore());
+    });
+
     it("pays a level what ProgressManager pays a level", () => {
         // `completeLevel(stage, level, score = 10)` is called without an explicit score everywhere
         // in the app, so the default is the real per-level award.
@@ -90,13 +96,31 @@ describe("the economy ceiling", () => {
      * the cap is arithmetic rather than something anyone has to enforce. Pinned here so a pricing
      * change that widens it has to be a deliberate edit to this line.
      */
-    it("is 755 coins, below the 1,020 the whole shop costs", () => {
+    it("is 785 coins, below the 1,020 the whole shop costs", () => {
         const shopTotal = Object.values(SHOP_PRICES).reduce((sum, price) => sum + price, 0);
 
-        expect(maxEarnableCoins()).toBe(755);
+        expect(maxEarnableCoins()).toBe(785);
         // 780 for the regular shop plus 3 x 80 for the limited seasonal themes.
         expect(shopTotal).toBe(1020);
         expect(maxEarnableCoins()).toBeLessThan(shopTotal);
+    });
+
+    it("is stated correctly in the Worker README", () => {
+        const readme = readFileSync(join(process.cwd(), "worker/README.md"), "utf8");
+        const prose = readme.replace(/\s+/g, " ");
+        const shopTotal = Object.values(SHOP_PRICES).reduce((sum, price) => sum + price, 0);
+
+        expect(prose).toContain(
+            `the most an account can ever mint at the standard rate is ${maxEarnableCoins()} coins`,
+        );
+        expect(prose).toContain(`The whole shop costs ${shopTotal.toLocaleString("en-US")},`);
+        // No stale coin total may linger anywhere in it. Numbers are read whole, thousands
+        // separators included, so "1,430 coins" is 1430 and not 430; any total it states has to be
+        // the ceiling itself or a whole multiple of it (what a doubled window would mint).
+        const totals = [...prose.matchAll(/(?<![\d,.])(\d{1,3}(?:,\d{3})+|\d+)[- ]coins?\b/g)].map(match =>
+            Number(match[1]!.replaceAll(",", "")),
+        );
+        expect(totals.filter(total => total > 100 && total % maxEarnableCoins() !== 0)).toEqual([]);
     });
 
     it("never pays a row more than twice its base, so twice the base game is the absolute ceiling", () => {

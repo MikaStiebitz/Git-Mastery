@@ -303,7 +303,7 @@ const common = {
     "achievement.star-collector.name": "ستاره‌جمع‌کن",
     "achievement.star-collector.desc": "۷۵ ستاره جمع کن.",
     "achievement.arcade-regular.name": "مشتری ثابت آرکید",
-    "achievement.arcade-regular.desc": "همه‌ی مینی‌بازی‌های آرکید را ببر.",
+    "achievement.arcade-regular.desc": "چهار مینی‌بازی مختلف آرکید را ببر.",
     "achievement.maintainer.name": "نگهدارنده",
     "achievement.maintainer.desc": "به رتبه‌ی نگهدارنده برس.",
     "achievement.git-legend.name": "افسانه‌ی گیت",

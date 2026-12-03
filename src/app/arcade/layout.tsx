@@ -4,7 +4,7 @@ import { getPageUrl } from "~/lib/site";
 export const metadata: Metadata = {
     title: "Git Arcade - Git Mastery | Play Git Minigames",
     description:
-        "Sharpen your Git skills with quick arcade minigames: order commands to build a graph, race to create branches, write commit messages, and resolve merge conflicts.",
+        "Sharpen your Git skills with quick arcade minigames: order commands to build a graph, race to create branches, write commit messages, resolve merge conflicts, and rescue lost commits from the reflog.",
     openGraph: {
         title: "Git Arcade - Git Mastery",
         description: "Play quick Git minigames and earn coins",

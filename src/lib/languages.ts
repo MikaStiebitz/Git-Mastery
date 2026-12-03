@@ -65,6 +65,17 @@ export const LANGUAGES: LanguageConfig[] = [
     },
 ];
 
+/** Languages written right to left. */
+const RTL_LANGUAGES: ReadonlySet<Language> = new Set<Language>(["fa"]);
+
+/**
+ * The writing direction of a language. The site shell is still laid out left to right in every
+ * language; a component built with logical properties sets this on its own root, so a Persian
+ * sentence that mixes in Git commands reads in the right order instead of being split into
+ * left-to-right runs.
+ */
+export const textDirection = (language: Language): "ltr" | "rtl" => (RTL_LANGUAGES.has(language) ? "rtl" : "ltr");
+
 export const isLanguage = (value: unknown): value is Language =>
     typeof value === "string" && LANGUAGES.some(l => l.code === value);
 

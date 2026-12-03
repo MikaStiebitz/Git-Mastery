@@ -146,6 +146,13 @@ describe("minigame bests are clamped to what a run can score", () => {
         });
     });
 
+    it("keeps Reflog Rescue bests for its arcade board, up to its own ceiling", () => {
+        expect(sanitizeBests({ "reflog-rescue": 180 })).toEqual({ "reflog-rescue": 180 });
+        expect(sanitizeBests({ "reflog-rescue": 9_999 })).toEqual({
+            "reflog-rescue": MINIGAME_SCORE_CEILING["reflog-rescue"],
+        });
+    });
+
     it("leaves a missing map alone", () => {
         expect(sanitizeBests(undefined)).toBeUndefined();
     });

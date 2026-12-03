@@ -86,11 +86,14 @@ validation; it has nowhere to go. There is no field it could travel in.
 
 The ledger in D1 is append-only with `PRIMARY KEY (user_id, key)`, and **the server builds every
 key itself** from a catalog-validated fact. That is what caps the economy: the key space is finite —
-one row per level, minigame, shop item and egg — so the most an account can ever mint is 755 coins at
-the base rate (`maxEarnableCoins()`), and no row is ever worth more than twice its base
-(`MAX_COIN_MULTIPLIER`), so 1,510 with every row earned doubled. Not "hard to exceed"; arithmetically
-unable to. The whole shop costs 1,020, so the ceiling is load-bearing rather than decorative: a
-full-price player cannot own everything without having played through a doubling.
+one row per level, minigame, shop item and egg — so the most an account can ever mint at the
+standard rate is 785 coins: every level, every minigame's advertised reward and the egg, as
+`maxEarnableCoins()` in `src/catalog.ts` adds them up. No row is ever worth more than twice its base
+(`MAX_COIN_MULTIPLIER`), so 1,570 coins with every row earned doubled. Not "hard to exceed";
+arithmetically unable to. The whole shop costs 1,020, so the ceiling is load-bearing rather than
+decorative: a full-price player cannot own everything without having played through a doubling.
+`src/test/worker/catalog-parity.test.ts` checks the numbers in this paragraph against the catalog, so
+they cannot go stale.
 
 Accepting a client-chosen `key` would void all of this, which is why `ClientEvent` in `types.ts`
 does not have one.
@@ -146,7 +149,7 @@ since the account was created — so in those cases the balance drops by the dou
 What backdating can do: a fact's time is clamped to no earlier than the account's creation or the last
 fact it synced, and no later than now. A forged client that has not synced since November can therefore claim its
 January levels happened in December and be paid 2x for them — exactly what Double XP would have paid,
-and still inside the 1,510 ceiling. That is the same bounded, deliberate cheating as everything above.
+and still inside the 1,570 ceiling. That is the same bounded, deliberate cheating as everything above.
 
 **Deploy the Worker before the site.** The site deploys on every push to `main`; this Worker is deployed
 by hand (`npm run deploy` here). A site that knows about seasonal events talking to a Worker that does

@@ -66,6 +66,7 @@ export const MINIGAME_COINS: Readonly<Record<string, number>> = Object.freeze({
     "graph-puzzle": 25,
     "commit-champion": 20,
     "merge-master": 30,
+    "reflog-rescue": 30,
 });
 
 /**
@@ -82,6 +83,8 @@ export const MINIGAME_COINS: Readonly<Record<string, number>> = Object.freeze({
  * - commit-champion:  5 messages x 15 plus up to 90 s left                = 75 + 90   = 165
  * - merge-master:     3 conflicts x 25 plus half of up to 120 s left      = 75 + 60   = 135
  * - graph-puzzle:     5 puzzles x (20 + up to 10 time bonus)              = 150
+ * - reflog-rescue:    5 rounds x (30 + up to 10 time bonus)               = 200
+ *                     (`maxScore()` in `src/lib/reflogRescue.ts`, which the parity test compares)
  *
  * A game that gains points or rounds must raise its ceiling here, or its best scores are clamped.
  */
@@ -90,6 +93,7 @@ export const MINIGAME_SCORE_CEILING: Readonly<Record<string, number>> = Object.f
     "commit-champion": 165,
     "merge-master": 135,
     "graph-puzzle": 150,
+    "reflog-rescue": 200,
 });
 
 /**

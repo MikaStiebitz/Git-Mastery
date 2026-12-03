@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLanguage } from "~/lib/languages";
+import { LANGUAGES, detectLanguage, textDirection } from "~/lib/languages";
 
 describe("detectLanguage", () => {
     it("uses the browser language when the language allows auto-detection", () => {
@@ -29,5 +29,12 @@ describe("detectLanguage", () => {
     it("defaults to English", () => {
         expect(detectLanguage([])).toBe("en");
         expect(detectLanguage(["ja-JP"], "Asia/Tokyo")).toBe("en");
+    });
+});
+
+describe("textDirection", () => {
+    it("writes Persian right to left and every other language left to right", () => {
+        expect(textDirection("fa")).toBe("rtl");
+        for (const { code } of LANGUAGES.filter(l => l.code !== "fa")) expect(textDirection(code)).toBe("ltr");
     });
 });

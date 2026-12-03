@@ -474,9 +474,9 @@ export class ProgressManager {
     /**
      * A safety valve, not a real limit.
      *
-     * Only 69 distinct events exist in the whole game and the queue is deduplicated by key, so
-     * this ceiling is unreachable in normal play. It is here so that a bug elsewhere cannot grow
-     * localStorage without bound.
+     * The game has one distinct event per level, minigame, shop item and egg (well under a
+     * hundred) and the queue is deduplicated by key, so this ceiling is unreachable in normal play.
+     * It is here so that a bug elsewhere cannot grow localStorage without bound.
      */
     private readonly MAX_OUTBOX = 300;
 

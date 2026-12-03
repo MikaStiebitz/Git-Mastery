@@ -98,7 +98,7 @@ export function ReflogDialog() {
                 </p>
 
                 <p className="text-gm-ink-dim text-xs leading-relaxed">
-                    GitMastery — 13 stages, 55 levels, 4 mini games, 6 languages, and one branch that never got merged.
+                    GitMastery — 13 stages, 55 levels, 5 mini games, 6 languages, and one branch that never got merged.
                     Built by Mika Stiebitz.
                 </p>
 

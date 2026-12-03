@@ -1,9 +1,10 @@
 import type { ReactNode, ComponentType } from "react";
-import { GitBranch, GitCommit, GitMerge, GitGraph } from "lucide-react";
+import { GitBranch, GitCommit, GitMerge, GitGraph, LifeBuoy } from "lucide-react";
 import { BranchMaster } from "./BranchMaster";
 import { CommitChampion } from "./CommitChampion";
 import { MergeMaster } from "./MergeMaster";
 import { GraphPuzzle } from "./GraphPuzzle";
+import { ReflogRescue } from "./ReflogRescue";
 
 export type MinigameDifficulty = "easy" | "medium" | "hard";
 
@@ -66,5 +67,17 @@ export const MINIGAMES: MinigameDef[] = [
         coins: 30,
         icon: <GitMerge className="h-6 w-6" />,
         Component: MergeMaster,
+    },
+    {
+        // Recovering lost work is an advanced topic, so it pays like the other hard game. Its
+        // rules, scenarios and maximum score live in `src/lib/reflogRescue.ts`.
+        id: "reflog-rescue",
+        nameKey: "minigame.reflogRescue.name",
+        descriptionKey: "minigame.reflogRescue.description",
+        categoryKey: "minigame.reflogRescue.category",
+        difficulty: "hard",
+        coins: 30,
+        icon: <LifeBuoy className="h-6 w-6" />,
+        Component: ReflogRescue,
     },
 ];

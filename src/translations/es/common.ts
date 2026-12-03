@@ -310,7 +310,7 @@ const common = {
     "achievement.star-collector.name": "Coleccionista de estrellas",
     "achievement.star-collector.desc": "Reúne 75 estrellas.",
     "achievement.arcade-regular.name": "Habitual del arcade",
-    "achievement.arcade-regular.desc": "Supera todos los minijuegos del arcade.",
+    "achievement.arcade-regular.desc": "Supera cuatro minijuegos distintos del arcade.",
     "achievement.maintainer.name": "Maintainer",
     "achievement.maintainer.desc": "Alcanza el rango Maintainer.",
     "achievement.git-legend.name": "Leyenda de Git",

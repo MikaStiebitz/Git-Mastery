@@ -305,7 +305,7 @@ const common = {
     "achievement.star-collector.name": "Yıldız Koleksiyoncusu",
     "achievement.star-collector.desc": "75 yıldız topla.",
     "achievement.arcade-regular.name": "Salon Müdavimi",
-    "achievement.arcade-regular.desc": "Salondaki her mini oyunu yen.",
+    "achievement.arcade-regular.desc": "Salondaki dört farklı mini oyunu yen.",
     "achievement.maintainer.name": "Maintainer",
     "achievement.maintainer.desc": "Maintainer rütbesine ulaş.",
     "achievement.git-legend.name": "Git Efsanesi",

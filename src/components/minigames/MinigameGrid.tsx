@@ -40,12 +40,15 @@ const TILE_ACCENTS = {
     },
 } as const;
 
-// cyan = feature branch, grape = main history, lime = commit, coral = conflict / fix.
+// cyan = feature branch, grape = main history, lime = commit, coral = conflict / fix. Rescuing a
+// lost commit is a fix, so Reflog Rescue shares coral with Merge Master rather than borrowing a
+// colour that means something else.
 const GAME_ACCENTS: Record<string, keyof typeof TILE_ACCENTS> = {
     "branch-master": "cyan",
     "graph-puzzle": "grape",
     "commit-champion": "lime",
     "merge-master": "coral",
+    "reflog-rescue": "coral",
 };
 
 export function MinigameGrid({ completedMinigames, onPlay, className = "" }: MinigameGridProps) {

@@ -266,8 +266,8 @@ export function foldEvents(input: FoldInput): FoldResult {
  *
  * `score` and `coins` are sums over frozen deltas, so there is no materialised balance to drift
  * from the rows and no cache to invalidate. That is affordable only because a ledger is bounded
- * at one row per level, minigame, shop item and egg — 69 rows at today's content. It would be
- * the wrong choice for an unbounded event stream.
+ * at one row per level, minigame, shop item and egg, well under a hundred rows at today's
+ * content. It would be the wrong choice for an unbounded event stream.
  */
 export function deriveState(
     rows: readonly LedgerRow[],

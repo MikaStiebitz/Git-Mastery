@@ -298,7 +298,7 @@ const common = {
     "achievement.star-collector.name": "सितारा संग्राहक",
     "achievement.star-collector.desc": "75 सितारे जमा करें।",
     "achievement.arcade-regular.name": "आर्केड नियमित",
-    "achievement.arcade-regular.desc": "आर्केड का हर मिनी गेम जीतें।",
+    "achievement.arcade-regular.desc": "आर्केड के चार अलग-अलग मिनी गेम जीतें।",
     "achievement.maintainer.name": "मेंटेनर",
     "achievement.maintainer.desc": "मेंटेनर रैंक तक पहुँचें।",
     "achievement.git-legend.name": "गिट लेजेंड",

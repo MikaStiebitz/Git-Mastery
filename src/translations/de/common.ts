@@ -314,7 +314,7 @@ const common = {
     "achievement.star-collector.name": "Sternensammler",
     "achievement.star-collector.desc": "Sammle 75 Sterne.",
     "achievement.arcade-regular.name": "Arcade-Stammgast",
-    "achievement.arcade-regular.desc": "Schlage jedes Minispiel in der Arcade.",
+    "achievement.arcade-regular.desc": "Schlage vier verschiedene Minispiele in der Arcade.",
     "achievement.maintainer.name": "Maintainer",
     "achievement.maintainer.desc": "Erreiche den Rang Maintainer.",
     "achievement.git-legend.name": "Git-Legende",

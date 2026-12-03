@@ -35,6 +35,13 @@ export type AchievementId = (typeof ACHIEVEMENT_IDS)[number];
 const PERFECTIONIST_TARGET = 20;
 const STAR_COLLECTOR_TARGET = 75;
 
+/**
+ * Mini games "arcade-regular" asks for. It shipped as "beat every mini game" when there were
+ * four, and badges are derived rather than stored, so counting every game would revoke it from
+ * everyone who earned it each time a game is added. `src/lib/achievements.ts` has the same number.
+ */
+export const ARCADE_REGULAR_TARGET = 4;
+
 /** Everything the rules need to know about one account. */
 export interface AchievementInput {
     /** Cleared levels as "stage/level", the ledger's own subject spelling. */
@@ -106,7 +113,8 @@ export function unlockedAchievements(input: AchievementInput): AchievementId[] {
         perfectionist: threeStarLevels >= PERFECTIONIST_TARGET,
         "flawless-stage": flawlessStages >= 1,
         "star-collector": starTotal >= STAR_COLLECTOR_TARGET,
-        "arcade-regular": input.minigamesCleared >= Math.max(1, Object.keys(MINIGAME_COINS).length),
+        "arcade-regular":
+            input.minigamesCleared >= Math.max(1, Math.min(ARCADE_REGULAR_TARGET, Object.keys(MINIGAME_COINS).length)),
         maintainer: input.score >= MAINTAINER_MIN_SCORE,
         "git-legend": input.purchases.has("git-legend"),
         "git-gud": input.eggFound,
