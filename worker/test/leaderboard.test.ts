@@ -415,7 +415,7 @@ describe.skipIf(sqlite === null)("leaderboard SQL", () => {
                     "INSERT INTO events (user_id, key, seq, kind, subject, score_delta, coins_delta, occurred_at) VALUES (6, ?, 1, ?, ?, 0, 0, 1)",
                 )
                 .run(key, kind, subject);
-        for (const level of [1, 2, 3, 4]) event(`level:intro:${level}`, "level", `intro/${level}`);
+        for (const level of [1, 2, 3, 4, 5]) event(`level:intro:${level}`, "level", `intro/${level}`);
         event("purchase:git-legend", "purchase", "git-legend");
         event("egg:gitgud", "egg", "gitgud");
         database.exec("INSERT INTO level_stars (user_id, subject, stars) VALUES (6, 'intro/1', 3)");
@@ -427,7 +427,7 @@ describe.skipIf(sqlite === null)("leaderboard SQL", () => {
         const profile = snapshot.profiles[6]!;
 
         expect(profile.since).toBe(1700000000);
-        expect(profile.levels).toBe(4);
+        expect(profile.levels).toBe(5);
         expect(profile.bests).toEqual({ "graph-puzzle": 10 });
         expect(profile.achievements).toEqual(["first-step", "stage-clear", "flawless", "git-legend", "git-gud"]);
     });

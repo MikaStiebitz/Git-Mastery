@@ -35,8 +35,13 @@ export class CommandProcessor {
             progressManager: this.progressManager,
         };
 
-        // Delegate command execution to the registry
-        return commandRegistry.execute(command, context);
+        // Delegate command execution to the registry, with any Git alias replaced by what it means
+        return commandRegistry.execute(this.expandAlias(command), context);
+    }
+
+    /** The command a Git alias stands for (`git st` → `git status`), or the command unchanged. */
+    public expandAlias(command: string): string {
+        return commandRegistry.expandAlias(command, key => this.gitRepository.getConfig(key));
     }
 
     // Get current directory (needed for UI display)

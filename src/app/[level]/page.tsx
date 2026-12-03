@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "~/components/ui/card";
 import { Button } from "~/components/ui/button";
 import { FileEditor } from "~/components/FileEditor";
+import { PatchDialog } from "~/components/PatchDialog";
 import { ProgressBar } from "~/components/ProgressBar";
 import { RequirementChecklist } from "~/components/RequirementChecklist";
 import { useGameContext } from "~/contexts/GameContext";
@@ -78,6 +79,7 @@ function LevelPageContent() {
         getEditableFiles,
         handleCommand,
         currentFile,
+        patchSession,
         openFileEditor,
         syncURLWithCurrentLevel,
         handleLevelFromUrl,
@@ -631,7 +633,7 @@ function LevelPageContent() {
                             <div className="hidden sm:block">{playModeSwitch}</div>
                             <GitMascot
                                 isActive={progressManager.getPurchasedItems().includes("git-mascot")}
-                                suppressed={isFileEditorOpen || shouldShowStoryDialog}
+                                suppressed={isFileEditorOpen || patchSession !== null || shouldShowStoryDialog}
                             />
                         </div>
                     </header>
@@ -786,7 +788,10 @@ function LevelPageContent() {
                     onClose={() => setIsFileEditorOpen(false)}
                     fileName={currentFile.name}
                     initialContent={currentFile.content}
+                    mergetool={currentFile.mergetool}
                 />
+
+                <PatchDialog />
 
                 <CommitDialog />
             </div>

@@ -97,6 +97,8 @@ const branchesLevel3 = createLevel({
             command: "git switch",
             alternativeCommands: ["git checkout"],
             requiresArgs: ["any"],
+            // `git switch main` while on main ("Already on 'main'") is not switching anywhere.
+            checkCurrentBranchNot: "main",
             description: "branches.level3.requirement1.description",
             successMessage: "branches.level3.requirement1.success",
             id: "git-switch-2",
@@ -137,6 +139,9 @@ const branchesLevel4 = createLevel({
     requirements: [
         createRequirement({
             command: "git checkout",
+            // A bare `git checkout` (or one naming the branch you are on) moves nowhere.
+            requiresArgs: ["any"],
+            checkCurrentBranchNot: "main",
             description: "branches.level4.requirement1.description",
             successMessage: "branches.level4.requirement1.success",
             id: "git-checkout",
@@ -176,13 +181,16 @@ const branchesLevel5 = createLevel({
     hints: ["branches.level5.hint1", "branches.level5.hint2"],
     requirements: [
         createRequirement({
-            command: "git switch",
-            requiresArgs: ["-c"],
+            // Level 2 teaches `git switch -c`; this one teaches the classic `git checkout -b` you will
+            // meet in older tutorials, mirroring levels 3 (switch) and 4 (checkout). `git switch -c`
+            // still counts, since it does exactly the same.
+            command: "git checkout",
+            requiresArgs: ["-b"],
             // "git branch" used to be listed here, which made `git branch -c x` complete this level
             // without creating or switching to anything. It is not an equivalent: real `git branch -c`
             // copies a branch and leaves you where you are. The guard below enforces the "and switch"
             // half of the task, so only a command that actually moved HEAD counts.
-            alternativeCommands: ["git checkout"],
+            alternativeCommands: ["git switch"],
             checkCurrentBranchNot: "main",
             description: "branches.level5.requirement1.description",
             successMessage: "branches.level5.requirement1.success",

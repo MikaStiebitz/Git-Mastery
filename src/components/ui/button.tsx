@@ -22,6 +22,10 @@ const buttonVariants = cva(
                     "border-gm-lime-edge bg-gm-lime text-gm-void shadow-[0_4px_0_var(--color-gm-lime-edge)] hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_6px_0_var(--color-gm-lime-edge)] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-lime-edge)] motion-reduce:hover:shadow-[0_4px_0_var(--color-gm-lime-edge)]",
                 secondary:
                     "border-gm-grape-edge bg-gm-grape text-gm-ink shadow-[0_4px_0_var(--color-gm-grape-edge)] hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_6px_0_var(--color-gm-grape-edge)] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-grape-edge)] motion-reduce:hover:shadow-[0_4px_0_var(--color-gm-grape-edge)]",
+                // Cyan is the feature branch in the Git legend: only for actions about another
+                // line of history (taking "theirs" in a conflict), never as a generic accent.
+                feature:
+                    "border-gm-cyan-edge bg-gm-cyan text-gm-void shadow-[0_4px_0_var(--color-gm-cyan-edge)] hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_6px_0_var(--color-gm-cyan-edge)] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-cyan-edge)] motion-reduce:hover:shadow-[0_4px_0_var(--color-gm-cyan-edge)]",
                 destructive:
                     "border-gm-coral-edge bg-gm-coral text-gm-void shadow-[0_4px_0_var(--color-gm-coral-edge)] hover:-translate-y-0.5 hover:brightness-105 hover:shadow-[0_6px_0_var(--color-gm-coral-edge)] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-coral-edge)] motion-reduce:hover:shadow-[0_4px_0_var(--color-gm-coral-edge)]",
                 outline:

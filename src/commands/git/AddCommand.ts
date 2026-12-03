@@ -2,12 +2,21 @@ import type { Command, CommandArgs, CommandContext, FlagSpec } from "../base/Com
 import { getAllFiles } from "~/lib/utils";
 import { hint, pathSuggestionHints, unknownFlagError } from "../base/GitErrors";
 import { displayPath, matchPathspec, requireRepository, toRepoPath } from "../helpers/gitFormat";
+import { patchCommandLine, startPatchSession } from "../helpers/patchMode";
 
 export class AddCommand implements Command {
     name = "git add";
     description = "Add file contents to the index";
     usage = "git add [<options>] [--] <pathspec>...";
-    examples = ["git add file.txt", "git add .", "git add src/", "git add -A", "git add -u", "git add '*.js'"];
+    examples = [
+        "git add file.txt",
+        "git add .",
+        "git add src/",
+        "git add -A",
+        "git add -u",
+        "git add -p",
+        "git add '*.js'",
+    ];
     includeInTabCompletion = true;
     supportsFileCompletion = true;
 
@@ -52,16 +61,18 @@ export class AddCommand implements Command {
         const verbose = args.flags.v !== undefined || args.flags.verbose !== undefined || dryRun;
         const ignoreRemoval = args.flags["ignore-removal"] !== undefined || args.flags["no-all"] !== undefined;
 
-        if (
-            args.flags.p !== undefined ||
-            args.flags.patch !== undefined ||
-            args.flags.i !== undefined ||
-            args.flags.interactive !== undefined
-        ) {
+        if (args.flags.i !== undefined || args.flags.interactive !== undefined) {
+            // The menu of `git add -i` needs a real terminal; its "patch" entry is `git add -p`.
             return [
                 "error: interactive staging needs a real terminal and is not available here.",
-                hint("Stage whole files instead: git add <file>"),
+                hint("To pick which changes to stage, use: git add -p"),
             ];
+        }
+
+        if (args.flags.p !== undefined || args.flags.patch !== undefined) {
+            if (dryRun) return ["fatal: options '--dry-run' and '--interactive/--patch' cannot be used together"];
+            // Like Git, -A, -u and -f mean nothing in patch mode: it only ever offers tracked files.
+            return startPatchSession(context, "add", args.positionalArgs, patchCommandLine("git add", args.args));
         }
 
         let specs = args.positionalArgs;
