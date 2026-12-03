@@ -1,5 +1,5 @@
 import { GitRepository } from "~/models/GitRepository";
-import type { ActionTone, CommitInfo, GraphAction, GraphGesture, RepoSnapshot } from "./types";
+import type { ActionTone, CommitInfo, GraphAction, GraphGesture, RepoOperation, RepoSnapshot } from "./types";
 
 /**
  * What the graph's gestures and tap menus can do, as real command lines.
@@ -12,6 +12,7 @@ import type { ActionTone, CommitInfo, GraphAction, GraphGesture, RepoSnapshot } 
  * Every decision is made from the snapshot alone, and follows what real Git would do with the
  * command: an action that Git would refuse for a reason the graph can already see is not offered,
  * and an action that makes commits unreachable is flagged as dangerous and says so in its hint.
+ * Uncommitted changes are the one exception: Git's "commit or stash them" is a lesson of its own.
  */
 
 export interface ActionContext {
@@ -59,8 +60,9 @@ type ActionKind =
  *  - FastForward: the branch only moves forward; no merge commit, nothing replayed
  *  - UpToDate:    there is nothing to merge or replay; Git says so and changes nothing
  *  - Merge:       a switch that is the first half of merging the dragged branch
+ *  - Upstream:    `git branch -d` checks the branch's upstream, which has every commit HEAD lacks
  */
-type HintVariant = "Lost" | "FastForward" | "UpToDate" | "Merge";
+type HintVariant = "Lost" | "FastForward" | "UpToDate" | "Merge" | "Upstream";
 
 interface KindInfo {
     /** Cards from the visual deck that spell this command; a level dealing one prefers it. */
@@ -112,14 +114,51 @@ const MAX_HEAD_SWITCHES = 6;
 
 const deals = (ctx: ActionContext, card: string): boolean => ctx.levelCards?.has(card) ?? false;
 
+/** Operations that stop half-way and wait for the player to continue or abort them. */
+const STOPPING: ReadonlySet<RepoOperation | null> = new Set(["merge", "rebase", "cherry-pick", "revert"]);
+
+/**
+ * Whether Git is in the middle of something it will not leave by itself: a stopped merge, rebase,
+ * cherry-pick or revert, or unmerged paths (a `git stash pop` that conflicted).
+ */
+const midOperation = (snapshot: RepoSnapshot): boolean =>
+    STOPPING.has(snapshot.operation) || snapshot.work.conflicted.length > 0;
+
+/**
+ * What Git refuses in the middle of an operation: moving HEAD ("cannot switch branch while
+ * merging"), starting another merge, rebase, cherry-pick or revert ("you have unmerged files"), and
+ * a soft reset ("Cannot do a soft reset in the middle of a merge"). Naming commits, moving or
+ * deleting other branches, showing a commit and a mixed or hard reset still work.
+ */
+const REFUSED_MID_OPERATION: ReadonlySet<ActionKind> = new Set([
+    "switch",
+    "checkout",
+    "detach",
+    "checkout-detach",
+    "switch-create",
+    "checkout-create",
+    "merge",
+    "merge-ff",
+    "rebase",
+    "rebase-onto",
+    "rebase-interactive",
+    "cherry-pick",
+    "revert",
+    "reset-soft",
+]);
+
 /**
  * Turn drafts into actions. Actions whose command the level deals as a card move to the front
  * (keeping their order otherwise), because that is the command the level is waiting for. Ids stay
- * unique within the list, since the UI keys and arms rows by id.
+ * unique within the list, since the UI keys and arms rows by id. In the middle of an operation,
+ * what Git refuses there is left out.
  */
 function finish(drafts: Draft[], ctx: ActionContext): GraphAction[] {
+    const allowed = midOperation(ctx.snapshot)
+        ? drafts.filter(draft => !REFUSED_MID_OPERATION.has(draft.kind))
+        : drafts;
     const dealt = (draft: Draft) => KINDS[draft.kind].cards.some(card => deals(ctx, card));
-    const ordered = [...drafts.filter(dealt), ...drafts.filter(draft => !dealt(draft))];
+    const ordered = [...allowed.filter(dealt), ...allowed.filter(draft => !dealt(draft))];
     const seen = new Map<ActionKind, number>();
     return ordered.map(draft => {
         const count = (seen.get(draft.kind) ?? 0) + 1;
@@ -193,11 +232,14 @@ function detachDraft(ctx: ActionContext, commit: CommitInfo): Draft {
 
 /**
  * A new branch where HEAD is. Normally created and switched to in one go; a level that only deals
- * `git branch <name>` gets exactly that, because that is the command it checks for.
+ * `git branch <name>` gets exactly that, because that is the command it checks for. So does the
+ * middle of an operation, where Git refuses to switch.
  */
 function createAtHeadDraft(ctx: ActionContext, commit: CommitInfo): Draft {
     const params = { commit: label(commit), sha: commit.shortId };
-    const plainOnly = deals(ctx, "branch-create") && !deals(ctx, "switch-create") && !deals(ctx, "checkout-create");
+    const plainOnly =
+        midOperation(ctx.snapshot) ||
+        (deals(ctx, "branch-create") && !deals(ctx, "switch-create") && !deals(ctx, "checkout-create"));
     if (plainOnly) return { kind: "branch-create", command: "git branch {name}", params, needs: "branchName" };
     const checkout = useCheckout(ctx, "switch-create", "checkout-create");
     return {
@@ -379,17 +421,20 @@ function canCherryPick(snapshot: RepoSnapshot, commit: CommitInfo): boolean {
 }
 
 /**
- * Whether `git branch -d` will delete the branch. Git checks that it is merged into its upstream if
- * it has one, else into HEAD. The snapshot does not know upstreams, so a same-named remote-tracking
- * branch counts as one, and both have to contain the tip: then -d succeeds either way.
+ * Whether `git branch -d` deletes the branch at `tip`. Git checks that it is merged into its
+ * upstream when one is configured and exists, else into HEAD (branch_merged in builtin/branch.c,
+ * and the engine's BranchCommand). `upstream` is set when only the upstream has all its commits,
+ * so the hint can say what keeps them.
  */
-function safeToDelete(snapshot: RepoSnapshot, branch: string): boolean {
-    const tip = snapshot.branches[branch];
+function deleteCheck(snapshot: RepoSnapshot, branch: string, tip: string): { safe: boolean; upstream?: string } {
     const headId = snapshot.head.id;
-    if (!tip || !headId || !isAncestorIn(snapshot, tip, headId)) return false;
-    return Object.entries(snapshot.remoteBranches).every(
-        ([name, id]) => name.slice(name.indexOf("/") + 1) !== branch || isAncestorIn(snapshot, tip, id),
-    );
+    const inHead = headId !== null && isAncestorIn(snapshot, tip, headId);
+    const upstream = snapshot.upstreams && own(snapshot.upstreams, branch);
+    // A remote upstream is a remote-tracking branch; a local one (`git branch -u main`) a branch.
+    const upstreamTip = upstream && (own(snapshot.remoteBranches, upstream) ?? tipOf(snapshot, upstream));
+    if (!upstream || !upstreamTip) return { safe: inHead };
+    if (!isAncestorIn(snapshot, tip, upstreamTip)) return { safe: false };
+    return inHead ? { safe: true } : { safe: true, upstream };
 }
 
 // ── Reading the snapshot ─────────────────────────────────────────────────────────────────────
@@ -398,13 +443,15 @@ function safeToDelete(snapshot: RepoSnapshot, branch: string): boolean {
 const label = (commit: CommitInfo): string => `C${commit.seq}`;
 
 /**
- * A branch's tip, or a commit, by a name or id the UI hands in. Only the record's own entries
- * count: an unknown name like `constructor` must not find a member of Object.prototype.
+ * A record's entry for a name or id the UI hands in. Only the record's own entries count: an
+ * unknown name like `constructor` must not find a member of Object.prototype.
  */
-const tipOf = (snapshot: RepoSnapshot, branch: string): string | undefined =>
-    Object.hasOwn(snapshot.branches, branch) ? snapshot.branches[branch] : undefined;
-const commitOf = (snapshot: RepoSnapshot, id: string): CommitInfo | undefined =>
-    Object.hasOwn(snapshot.commits, id) ? snapshot.commits[id] : undefined;
+const own = <T>(record: Record<string, T>, key: string): T | undefined =>
+    Object.hasOwn(record, key) ? record[key] : undefined;
+
+/** A branch's tip, or a commit, by a name or id the UI hands in. */
+const tipOf = (snapshot: RepoSnapshot, branch: string): string | undefined => own(snapshot.branches, branch);
+const commitOf = (snapshot: RepoSnapshot, id: string): CommitInfo | undefined => own(snapshot.commits, id);
 
 /** The checked-out branch, or null when HEAD is detached. */
 const currentBranch = (snapshot: RepoSnapshot): string | null =>
@@ -720,8 +767,14 @@ export function branchActions(branch: string, ctx: ActionContext): GraphAction[]
     }
 
     const params = { branch, current: headName(snapshot) };
-    if (safeToDelete(snapshot, branch)) {
-        drafts.push({ kind: "branch-delete", command: `git branch -d ${quoteArg(branch)}`, params });
+    const { safe, upstream } = deleteCheck(snapshot, branch, tip);
+    if (safe) {
+        drafts.push({
+            kind: "branch-delete",
+            command: `git branch -d ${quoteArg(branch)}`,
+            params: upstream ? { ...params, upstream } : params,
+            variant: upstream ? "Upstream" : undefined,
+        });
     } else {
         drafts.push({
             kind: "branch-force-delete",

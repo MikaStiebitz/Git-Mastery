@@ -1,4 +1,4 @@
-import type { GitRepository } from "~/models/GitRepository";
+import { GitRepository } from "~/models/GitRepository";
 import type { CommitInfo, HeadRef, RepoOperation, RepoSnapshot, WorkState } from "./types";
 
 /**
@@ -42,6 +42,16 @@ function readWork(repo: GitRepository): WorkState {
         else if (entry.worktree !== " ") work.modified.push(entry.path);
     }
     return work;
+}
+
+/** Every local branch that has an upstream, and that upstream as Git names it ("origin/main"). */
+function readUpstreams(repo: GitRepository): Record<string, string> {
+    const upstreams: Record<string, string> = {};
+    for (const branch of Object.keys(repo.getBranchHeads())) {
+        const upstream = repo.getUpstream(branch);
+        if (upstream) upstreams[branch] = GitRepository.upstreamRefName(upstream);
+    }
+    return sortedKeys(upstreams);
 }
 
 function readHead(repo: GitRepository): HeadRef {
@@ -90,6 +100,7 @@ export function takeSnapshot(repo: GitRepository): RepoSnapshot {
         branches: sortedKeys(repo.getBranchHeads()),
         remoteBranches: sortedKeys(repo.getRemoteTrackingRefs()),
         tags: sortedKeys(Object.fromEntries(repo.getTags())),
+        upstreams: readUpstreams(repo),
         head: readHead(repo),
         work: readWork(repo),
         stashCount: repo.getStashEntries().length,

@@ -31,6 +31,7 @@ const graph = {
     "graph.canvas.headOn": "HEAD, on branch {branch}",
     "graph.canvas.headAt": "HEAD, detached at {commit}",
     "graph.canvas.branch": "Branch {name}, at {commit}",
+    "graph.canvas.branchUnborn": "Branch {name}, no commits yet",
     "graph.canvas.tag": "Tag {name}, at {commit}",
     "graph.canvas.remote": "Remote branch {name}, at {commit}",
     "graph.canvas.wasHere": "{name} was here before",
@@ -54,6 +55,7 @@ const graph = {
     "graph.work.state.changed": "changed",
     "graph.work.state.new": "new",
     "graph.work.state.conflict": "conflict",
+    "graph.work.state.removed": "deletion staged",
 
     // What the working directory, HEAD and the empty graph offer (workActions.ts)
     "graph.work.init.label": "Create a repository here",
@@ -75,6 +77,7 @@ const graph = {
     "graph.work.addAll.label": "Stage all changes",
     "graph.work.addAll.hint": "Puts all {count} changed files into the staging area at once.",
     "graph.work.commit.label": "Commit the staged changes",
+    "graph.work.commit.labelMerge": "Finish the merge",
     "graph.work.commit.hint":
         "Opens the message box, then saves a new commit on {branch}. The branch moves forward to it.",
     "graph.work.commit.hintFirst":
@@ -91,10 +94,18 @@ const graph = {
     "graph.work.continueRebase.label": "Continue the rebase",
     "graph.work.continueRebase.hint":
         "Saves the resolved commit and replays the next one. Git stops again if another conflict comes up.",
+    "graph.work.continueRebase.hintNothing":
+        "Nothing is staged, so no new commit is made here. Git moves on with the rest of the rebase.",
     "graph.work.continueCherryPick.label": "Finish the cherry-pick",
     "graph.work.continueCherryPick.hint": "Saves the copied commit, with your resolution, on {branch}.",
     "graph.work.continueRevert.label": "Finish the revert",
     "graph.work.continueRevert.hint": "Saves the undoing commit, with your resolution, on {branch}.",
+    "graph.work.skipCherryPick.label": "Skip this cherry-pick",
+    "graph.work.skipCherryPick.hint":
+        "Nothing is left to copy, so Git skips this commit and goes on with the next one, if any.",
+    "graph.work.skipRevert.label": "Skip this revert",
+    "graph.work.skipRevert.hint":
+        "Nothing is left to undo, so Git skips this commit and goes on with the next one, if any.",
     "graph.work.abortMerge.label": "Abort the merge",
     "graph.work.abortMerge.hint":
         "Stops the merge and puts the branch, the staging area and your files back as they were.",
@@ -110,6 +121,9 @@ const graph = {
     "graph.work.diffStaged.hint": "Lists the changes the next commit will contain.",
     "graph.work.unstage.label": "Unstage {file}",
     "graph.work.unstage.hint": "Takes {file} out of the next commit. Your edits stay in the file.",
+    "graph.work.unstage.hintRemoved": "The next commit no longer deletes {file}. The file stays deleted on disk.",
+    "graph.work.unstage.hintTracked":
+        "The next commit keeps {file} instead of deleting it. The file on disk stays as it is.",
     "graph.work.discard.label": "Discard the edits in {file}",
     "graph.work.discard.hint":
         "Brings back the last saved version of {file}. Edits that are not staged are lost for good.",
@@ -120,6 +134,9 @@ const graph = {
     "graph.menu.empty": "Nothing to do here right now.",
     "graph.menu.confirm": "Press again to run it",
     "graph.menu.danger": "Changes history",
+    "graph.menu.dangerEdits": "Loses unstaged edits",
+    "graph.menu.armed": "{action}: press again to run it.",
+    "graph.menu.disarmed": "{action} was not run.",
     "graph.menu.run": "Run",
     "graph.menu.branchName": "branch name",
     "graph.menu.tagName": "tag name",

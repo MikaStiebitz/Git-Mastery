@@ -33,6 +33,7 @@ export function Terminal({
     const {
         terminalOutput,
         handleCommand,
+        handleCommandLine,
         resetCurrentLevel,
         commandProcessor,
         fileSystem,
@@ -40,16 +41,14 @@ export function Terminal({
         currentStage,
         currentLevel,
         isLevelCompleted,
-        openFileEditor,
-        openCommitDialog,
     } = useGameContext();
 
     const { t } = useLanguage();
 
     // Initialize OOP service classes - use useMemo to maintain instances across renders
     const commandService = useMemo(
-        () => new CommandService(handleCommand, isPlaygroundMode, isLevelCompleted, openFileEditor, openCommitDialog),
-        [handleCommand, isPlaygroundMode, isLevelCompleted, openFileEditor, openCommitDialog],
+        () => new CommandService(handleCommandLine, isPlaygroundMode),
+        [handleCommandLine, isPlaygroundMode],
     );
 
     const historyService = useMemo(() => new HistoryService(), []);

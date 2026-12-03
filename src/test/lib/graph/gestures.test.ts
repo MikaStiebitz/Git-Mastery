@@ -4,7 +4,7 @@ import { GitRepository } from "~/models/GitRepository";
 import { ProgressManager } from "~/models/ProgressManager";
 import { CommandProcessor } from "~/models/CommandProcessor";
 import { LevelManager } from "~/models/LevelManager";
-import { didCommandFail } from "~/models/commandOutcome";
+import { didCommandFail, isMistake } from "~/models/commandOutcome";
 import { splitChainedCommands, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
 import { findCardForCommand, getLevelHand } from "~/lib/visualCards";
 import { translations } from "~/translations";
@@ -913,15 +913,45 @@ describe("branchActions", () => {
         });
     });
 
-    it("treats a same-named remote-tracking branch as the upstream -d checks", () => {
+    it("checks -d against the branch's configured upstream, else HEAD, as Git does", () => {
+        // A same-named remote branch that is behind is not an upstream unless configured as one.
         const behind = snap(BASE, {
             branches: { main: "c", old: "b" },
             remoteBranches: { "origin/old": "a" },
             head: onBranch("main", "c"),
         });
-        expect(branchMenu("old", ctxOf(behind)).at(-1)).toMatchObject({ command: "git branch -D old", danger: false });
-        const pushed = { ...behind, remoteBranches: { "origin/old": "b" } };
-        expect(branchMenu("old", ctxOf(pushed)).at(-1)).toMatchObject({ command: "git branch -d old" });
+        expect(branchMenu("old", ctxOf(behind)).at(-1)).toMatchObject({
+            command: "git branch -d old",
+            hintKey: "graph.action.branch-delete.hint",
+        });
+        // Tracking origin/old, -d checks that instead, and it lacks b: HEAD still keeps it.
+        expect(branchMenu("old", ctxOf({ ...behind, upstreams: { old: "origin/old" } })).at(-1)).toMatchObject({
+            command: "git branch -D old",
+            danger: false,
+            hintKey: "graph.action.branch-force-delete.hint",
+        });
+        // An upstream that is gone counts as none.
+        expect(branchMenu("old", ctxOf({ ...behind, upstreams: { old: "origin/gone" } })).at(-1)).toMatchObject({
+            command: "git branch -d old",
+        });
+    });
+
+    it("deletes with -d when only the upstream has the branch's commits, and says so", () => {
+        const pushed = base(onBranch("main", "c"), { remoteBranches: { "origin/feature": "e" } });
+        expect(branchMenu("feature", ctxOf(pushed)).at(-1)).toMatchObject({ command: "git branch -D feature" });
+        const tracking = { ...pushed, upstreams: { feature: "origin/feature" } };
+        expect(branchMenu("feature", ctxOf(tracking)).at(-1)).toMatchObject({
+            command: "git branch -d feature",
+            danger: false,
+            hintKey: "graph.action.branch-delete.hintUpstream",
+            params: { branch: "feature", current: "main", upstream: "origin/feature" },
+        });
+        // A local upstream (`git branch -u main old`) is a branch, and HEAD need not have it.
+        const local = snap(BASE, { branches: { main: "c", old: "b" }, head: detachedAt("a") });
+        expect(branchMenu("old", ctxOf({ ...local, upstreams: { old: "main" } })).at(-1)).toMatchObject({
+            command: "git branch -d old",
+            params: { upstream: "main" },
+        });
     });
 
     it("offers no merge or rebase from a detached HEAD", () => {
@@ -995,6 +1025,98 @@ describe("headActions", () => {
         expect(
             headMenu(ctxOf({ ...base(), initialized: false, commits: {}, branches: {}, head: onBranch("main", null) })),
         ).toEqual([]);
+    });
+});
+
+describe("in the middle of a merge, rebase, cherry-pick or revert", () => {
+    /** Kinds Git refuses until the operation is finished or aborted. */
+    const REFUSED = [
+        "switch",
+        "checkout",
+        "detach",
+        "checkout-detach",
+        "switch-create",
+        "checkout-create",
+        "merge",
+        "merge-ff",
+        "rebase",
+        "rebase-onto",
+        "rebase-interactive",
+        "cherry-pick",
+        "revert",
+        "reset-soft",
+    ];
+    const conflicted = { staged: [], modified: [], untracked: [], conflicted: ["f.txt"] };
+    const stopped = (operation: RepoSnapshot["operation"], work = conflicted): RepoSnapshot => ({
+        ...base(),
+        operation,
+        work,
+    });
+
+    it.each(["merge", "rebase", "cherry-pick", "revert"] as const)(
+        "offers nothing Git refuses while a %s is stopped",
+        operation => {
+            // Resolved or not: the operation itself is what Git refuses to leave.
+            for (const snapshot of [stopped(operation), stopped(operation, { ...conflicted, conflicted: [] })]) {
+                const ctx = ctxOf(snapshot, "switch-create", "checkout", "rebase-interactive", "rebase-onto");
+                const all = [
+                    ...headMenu(ctx),
+                    ...branchMenu("main", ctx),
+                    ...branchMenu("feature", ctx),
+                    ...["a", "b", "c", "d", "e"].flatMap(id => commitMenu(id, ctx)),
+                    ...["a", "b", "d", "e"].flatMap(id => [
+                        ...gesture({ type: "moveHead", to: { kind: "commit", id } }, ctx),
+                        ...gesture({ type: "moveBranch", branch: "main", to: id }, ctx),
+                        ...gesture({ type: "commitOntoHead", commit: id }, ctx),
+                    ]),
+                    ...gesture({ type: "moveHead", to: { kind: "branch", name: "feature" } }, ctx),
+                    ...gesture({ type: "branchOntoBranch", source: "feature", target: "main" }, ctx),
+                    ...gesture({ type: "branchOntoBranch", source: "main", target: "feature" }, ctx),
+                ];
+                expect(all.map(kindOf).filter(kind => REFUSED.includes(kind))).toEqual([]);
+                expect(new Set(all.map(kindOf))).toEqual(
+                    new Set([
+                        "branch-create",
+                        "branch-rename",
+                        "branch-force-delete",
+                        "reset",
+                        "reset-hard",
+                        "tag",
+                        "show",
+                    ]),
+                );
+            }
+        },
+    );
+
+    it("keeps naming, showing and hard or mixed resets, and creates a branch without switching", () => {
+        const ctx = ctxOf(stopped("merge"));
+        expect(headMenu(ctx)).toEqual([]);
+        expect(gesture({ type: "moveHead", to: { kind: "branch", name: "feature" } }, ctx)).toEqual([]);
+        expect(branchMenu("main", ctx).map(a => [a.id, a.command])).toEqual([
+            ["branch-create", "git branch {name}"],
+            ["branch-rename", "git branch -m {name}"],
+        ]);
+        expect(commands(commitMenu("a", ctx))).toEqual([
+            `git branch {name} ${sha("a")}`,
+            `git reset ${sha("a")}`,
+            `git reset --hard ${sha("a")}`,
+            `git tag {name} ${sha("a")}`,
+            `git show ${sha("a")}`,
+        ]);
+        expect(commands(commitMenu("c", ctx))).toEqual(["git branch {name}", "git tag {name}", `git show ${sha("c")}`]);
+    });
+
+    it("treats unmerged paths without an operation (a conflicted stash pop) the same way", () => {
+        const ctx = ctxOf(stopped(null));
+        expect(headMenu(ctx)).toEqual([]);
+        expect(gesture({ type: "branchOntoBranch", source: "feature", target: "main" }, ctx)).toEqual([]);
+        expect(ids(commitMenu("e", ctx))).toEqual(["branch-create", "reset", "reset-hard", "tag", "show"]);
+    });
+
+    it("still offers everything during a bisect, which expects HEAD to move", () => {
+        const ctx = ctxOf(stopped("bisect", { ...conflicted, conflicted: [] }));
+        expect(commands(headMenu(ctx))).toEqual(["git switch feature"]);
     });
 });
 
@@ -1647,6 +1769,174 @@ describe("every action runs on the real engine and does what it says", () => {
         expect(branchMenu("main", ctx)).toEqual([]);
         expect(gesture({ type: "moveHead", to: { kind: "branch", name: "main" } }, ctx)).toEqual([]);
         expect(gesture({ type: "branchOntoBranch", source: "main", target: "main" }, ctx)).toEqual([]);
+    });
+});
+
+// ── The real engine, in the middle of an operation ──────────────────────────────────────────
+
+/** main C1 ─ C2 ─ C4, feature C2 ─ C3, side C1 ─ C5, tag v1 on C2, HEAD on main. C3 and C4 both change f.txt. */
+function forked(): Session {
+    const s = new Session();
+    s.commit("a.txt", "C1");
+    s.commit("f.txt", "C2");
+    s.run("git tag v1", "git switch -c feature");
+    s.commit("f.txt", "C3");
+    s.run("git switch main");
+    s.commit("f.txt", "C4");
+    s.run("git switch -c side main~2");
+    s.commit("s.txt", "C5");
+    s.run("git switch main");
+    return s;
+}
+
+/** `forked()` (plus `extra`), then `command`, which stops on a conflict in f.txt. */
+const stoppedBy = (command: string, extra?: (s: Session) => void) => (): Session => {
+    const s = forked();
+    extra?.(s);
+    s.cp.processCommand(command);
+    expect(s.snapshot().work.conflicted, command).toEqual(["f.txt"]);
+    return s;
+};
+
+const STOPPED: Scenario[] = [
+    { name: "a merge stopped on a conflict", build: stoppedBy("git merge feature") },
+    {
+        name: "a merge whose resolution matches HEAD, so nothing is staged",
+        build: () => {
+            const s = stoppedBy("git merge feature")();
+            s.fs.writeFile("/f.txt", "C4\n");
+            s.run("git add f.txt");
+            return s;
+        },
+    },
+    {
+        name: "a merge without a conflict, stopped by --no-commit",
+        build: () => {
+            const s = forked();
+            s.run("git merge --no-commit --no-ff side");
+            expect(s.snapshot().operation).toBe("merge");
+            return s;
+        },
+    },
+    { name: "a rebase stopped on a conflict", build: stoppedBy("git rebase feature") },
+    { name: "a cherry-pick stopped on a conflict", build: stoppedBy("git cherry-pick feature") },
+    {
+        name: "a revert stopped on a conflict",
+        build: stoppedBy("git revert HEAD~1", s => s.commit("f.txt", "C6")),
+    },
+    {
+        name: "a stash pop that conflicted",
+        build: () => {
+            const s = forked();
+            s.fs.writeFile("/f.txt", "stashed\n");
+            s.run("git stash");
+            s.commit("f.txt", "C6");
+            s.cp.processCommand("git stash pop");
+            expect(s.snapshot()).toMatchObject({ operation: null, work: { conflicted: ["f.txt"] } });
+            return s;
+        },
+    },
+    {
+        name: "the merge conflict, in a level that teaches checkout",
+        build: stoppedBy("git merge feature"),
+        levelCards: ["checkout", "checkout-create"],
+    },
+];
+
+describe("in the middle of an operation, every action runs on the real engine without an error", () => {
+    for (const scenario of STOPPED) {
+        it(scenario.name, () => {
+            const ctxFor = (snapshot: RepoSnapshot): ActionContext => ({
+                snapshot,
+                levelCards: new Set(scenario.levelCards ?? []),
+            });
+            const first = scenario.build().snapshot();
+            const seen = new Set<string>();
+            for (const source of allSources(first)) {
+                source.actions(first, ctxFor(first)).forEach((action, index) => {
+                    if (seen.has(action.command)) return;
+                    seen.add(action.command);
+                    const session = scenario.build();
+                    const twin = source.actions(session.snapshot(), ctxFor(session.snapshot()))[index]!;
+                    const command = twin.needs ? fillName(twin, TYPED[twin.needs]) : twin.command;
+                    const out = session.cp.processCommand(command);
+                    const where = `${scenario.name} / ${source.name} / ${command}\n${out.join("\n")}`;
+                    expect(isMistake(out, command), where).toBe(false);
+                });
+            }
+            // Naming, showing and the hard reset are still there.
+            expect(seen.size, scenario.name).toBeGreaterThan(5);
+        });
+    }
+});
+
+describe("deleting a branch with an upstream, on the real engine", () => {
+    /** A repository with one commit and a remote to push to. */
+    const withRemote = (): Session => {
+        const s = new Session();
+        s.commit("a.txt", "C1");
+        s.run("git remote add origin https://github.com/octocat/Hello-World.git");
+        return s;
+    };
+
+    /** The branch menu's delete row, run: it has to work and remove the branch. */
+    const deleteRow = (s: Session, branch: string): GraphAction => {
+        const row = branchMenu(branch, { snapshot: s.snapshot() }).at(-1)!;
+        s.run(row.command);
+        expect(branch in s.snapshot().branches).toBe(false);
+        return row;
+    };
+
+    it("forces it when the upstream lacks commits HEAD has, which -d refuses", () => {
+        const s = withRemote();
+        s.run("git push -u origin main", "git switch -c fix origin/main");
+        s.commit("f.txt", "C2");
+        s.run("git switch main", "git merge fix");
+        expect(s.snapshot().upstreams).toEqual({ fix: "origin/main", main: "origin/main" });
+        expect(s.cp.processCommand("git branch -d fix")[0]).toBe("error: the branch 'fix' is not fully merged");
+        expect(deleteRow(s, "fix")).toMatchObject({
+            command: "git branch -D fix",
+            danger: false,
+            hintKey: "graph.action.branch-force-delete.hint",
+        });
+    });
+
+    it("deletes with -d when the upstream has every commit HEAD lacks, and names it", () => {
+        const s = withRemote();
+        s.run("git switch -c feat");
+        s.commit("f.txt", "C2");
+        s.run("git push -u origin feat", "git switch main");
+        expect(deleteRow(s, "feat")).toMatchObject({
+            command: "git branch -d feat",
+            hintKey: "graph.action.branch-delete.hintUpstream",
+            params: { upstream: "origin/feat" },
+        });
+        expect(Object.keys(s.snapshot().commits)).toHaveLength(2);
+    });
+
+    it("checks HEAD for a branch pushed without -u, which has no upstream", () => {
+        const s = withRemote();
+        s.run("git switch -c feat");
+        s.commit("f.txt", "C2");
+        s.run("git push origin feat");
+        s.commit("g.txt", "C3");
+        s.run("git switch main", "git merge feat");
+        expect(deleteRow(s, "feat")).toMatchObject({
+            command: "git branch -d feat",
+            hintKey: "graph.action.branch-delete.hint",
+        });
+    });
+
+    it("follows a local upstream", () => {
+        const s = withRemote();
+        s.run("git switch -c topic");
+        s.commit("t.txt", "C2");
+        s.run("git switch main", "git merge topic", "git branch -u main topic", "git switch --detach HEAD~1");
+        expect(deleteRow(s, "topic")).toMatchObject({
+            command: "git branch -d topic",
+            hintKey: "graph.action.branch-delete.hintUpstream",
+            params: { upstream: "main", current: "HEAD" },
+        });
     });
 });
 

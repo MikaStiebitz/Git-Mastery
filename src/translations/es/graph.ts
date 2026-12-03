@@ -158,6 +158,23 @@ const graph = {
         "Toca un commit o una etiqueta para ver qué es. Las acciones en el grafo están desactivadas en esta sesión.",
     "graph.tabNews": "El grafo tiene un cambio nuevo que mostrar",
     "graph.emptyCommitHint": "Crea un archivo y prepáralo con git add: tu próximo commit aparecerá aquí.",
+    "graph.canvas.branchUnborn": "Rama {name}, todavía sin commits",
+    "graph.work.state.removed": "eliminación preparada",
+    "graph.work.commit.labelMerge": "Termina la fusión",
+    "graph.work.continueRebase.hintNothing":
+        "No hay nada preparado, así que aquí no se crea ningún commit nuevo. Git sigue con el resto del rebase.",
+    "graph.work.skipCherryPick.label": "Omite este cherry-pick",
+    "graph.work.skipCherryPick.hint":
+        "No queda nada por copiar, así que Git omite este commit y sigue con el siguiente, si lo hay.",
+    "graph.work.skipRevert.label": "Omite este revert",
+    "graph.work.skipRevert.hint":
+        "No queda nada por deshacer, así que Git omite este commit y sigue con el siguiente, si lo hay.",
+    "graph.work.unstage.hintRemoved": "El próximo commit ya no elimina {file}. El archivo sigue borrado en el disco.",
+    "graph.work.unstage.hintTracked":
+        "El próximo commit conserva {file} en lugar de eliminarlo. El archivo en el disco se queda como está.",
+    "graph.menu.dangerEdits": "Pierde los cambios sin preparar",
+    "graph.menu.armed": "{action}: presiona de nuevo para ejecutarlo.",
+    "graph.menu.disarmed": "{action} no se ejecutó.",
 };
 
 export default graph;

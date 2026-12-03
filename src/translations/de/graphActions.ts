@@ -79,6 +79,8 @@ const graphActions = {
         "Setzt {branch} auf {commit}. Commits, die nur {branch} erreicht hat, werden unerreichbar.",
     "graph.action.branch-delete.label": "{branch} löschen",
     "graph.action.branch-delete.hint": "Nur das Label verschwindet: {current} enthält schon alle seine Commits.",
+    "graph.action.branch-delete.hintUpstream":
+        "Nur das Label verschwindet: Sein Upstream {upstream} hat alle seine Commits.",
     "graph.action.branch-force-delete.label": "{branch} erzwungen löschen",
     "graph.action.branch-force-delete.hint":
         "Git hält ihn nicht für gemergt, aber andere Refs erreichen noch alle seine Commits.",

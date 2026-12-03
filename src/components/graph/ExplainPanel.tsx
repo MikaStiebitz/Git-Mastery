@@ -154,9 +154,11 @@ function RefToken({
             : kind === "remote"
               ? { borderColor: role.stroke, color: "var(--color-gm-ink-soft)" }
               : { borderColor: "var(--color-gm-ink-dim)", color: "var(--color-gm-ink)" };
+    // A name longer than the line is cut, and the full name is one hover away.
     return (
         <span
-            className={`inline-flex h-[18px] max-w-[16ch] items-center gap-1 border-2 px-1.5 align-[-3px] [font-family:var(--font-code)] text-[10px] leading-none font-semibold ${
+            title={name}
+            className={`inline-flex h-[18px] max-w-full min-w-0 items-center gap-1 border-2 px-1.5 align-[-3px] [font-family:var(--font-code)] text-[10px] leading-none font-semibold ${
                 kind === "tag" ? "bg-gm-deep rounded-[5px]" : "rounded-full"
             } ${kind === "remote" ? "bg-gm-void border-dashed" : ""}`}
             style={style}>
@@ -278,19 +280,22 @@ interface ChipProps {
 }
 
 function ChipBody({ chip, lookup, t }: ChipProps) {
-    const files = (paths: string[], key: string) => {
-        const shown = paths.slice(0, 2).join(", ");
-        const more = paths.length > 2 ? ` +${paths.length - 2}` : "";
-        return (
-            <>
-                <span className="text-gm-ink-soft">{t(key)}</span>
-                <span className="text-gm-ink max-w-[22ch] truncate [font-family:var(--font-code)] text-[11px]">
-                    {shown}
-                    {more}
+    // Long paths are cut; the count of the files not named always shows.
+    const files = (paths: string[], key: string) => (
+        <>
+            <span className="text-gm-ink-soft">{t(key)}</span>
+            <span
+                title={paths.join(", ")}
+                className="text-gm-ink max-w-[22ch] truncate [font-family:var(--font-code)] text-[11px]">
+                {paths.slice(0, 2).join(", ")}
+            </span>
+            {paths.length > 2 && (
+                <span className="text-gm-ink shrink-0 [font-family:var(--font-code)] text-[11px] tabular-nums">
+                    +{paths.length - 2}
                 </span>
-            </>
-        );
-    };
+            )}
+        </>
+    );
     switch (chip.type) {
         case "newCommit":
             return (
@@ -400,6 +405,11 @@ interface ExplainPanelProps {
     onFocus: (key: string | null) => void;
     /** Before/after and replay need a change to show, and a repository that existed before it. */
     canShowBefore: boolean;
+    /**
+     * Nothing to tell yet, in a graph with nothing to show: the card stays out of sight, but its
+     * live region is already there, so the first story is read out when it arrives.
+     */
+    quiet?: boolean;
 }
 
 export function ExplainPanel({
@@ -412,12 +422,14 @@ export function ExplainPanel({
     onReplay,
     onFocus,
     canShowBefore,
+    quiet = false,
 }: ExplainPanelProps) {
     const Icon = explanation ? KIND_ICON[explanation.kind] : MousePointerClick;
     const keycap = explanation ? TONE_KEYCAP[explanation.tone] : TONE_KEYCAP.info;
     const hasStep = explanation !== null;
 
     const sentence = (() => {
+        if (quiet) return null;
         if (!explanation) return t("graph.panel.empty");
         if (view === "before")
             return renderSentence(
@@ -480,27 +492,31 @@ export function ExplainPanel({
 
     return (
         <section
-            aria-labelledby="graph-explain-title"
-            className="gm-inset flex shrink-0 flex-col gap-1 p-3"
+            aria-labelledby={quiet ? undefined : "graph-explain-title"}
+            className={
+                quiet ? "sr-only" : "gm-inset gm-scroll flex max-h-full min-h-0 flex-col gap-1 overflow-y-auto p-3"
+            }
             data-testid="graph-explain">
-            <div className="flex min-w-0 items-center gap-3">
-                <span
-                    aria-hidden="true"
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] border-2 ${keycap}`}>
-                    <Icon className="h-[18px] w-[18px]" />
-                </span>
-                <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
-                    <h3 id="graph-explain-title" className="text-gm-ink shrink-0 text-sm font-semibold">
-                        {t("graph.panel.title")}
-                    </h3>
-                    {command && (
-                        <code className="text-gm-ink-dim max-w-full min-w-0 flex-1 basis-24 truncate [font-family:var(--font-code)] text-[11px]">
-                            $ {command}
-                        </code>
-                    )}
-                    {controls}
+            {!quiet && (
+                <div className="flex min-w-0 items-center gap-3">
+                    <span
+                        aria-hidden="true"
+                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] border-2 ${keycap}`}>
+                        <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <h3 id="graph-explain-title" className="text-gm-ink shrink-0 text-sm font-semibold">
+                            {t("graph.panel.title")}
+                        </h3>
+                        {command && (
+                            <code className="text-gm-ink-dim max-w-full min-w-0 flex-1 basis-24 truncate [font-family:var(--font-code)] text-[11px]">
+                                $ {command}
+                            </code>
+                        )}
+                        {controls}
+                    </div>
                 </div>
-            </div>
+            )}
             {/* The story reads under the title; on a phone it takes the whole width. */}
             <div className="min-w-0 sm:ps-12">
                 <p aria-live="polite" className="text-gm-ink-soft mt-1 text-[13px] leading-[1.7] [text-wrap:pretty]">
@@ -515,7 +531,7 @@ export function ExplainPanel({
                                     key={i}
                                     onPointerEnter={focusKey ? () => onFocus(focusKey) : undefined}
                                     onPointerLeave={focusKey ? () => onFocus(null) : undefined}
-                                    className="border-gm-line bg-gm-night flex min-h-7 items-center gap-1.5 rounded-full border-2 px-2 text-[11px] font-semibold">
+                                    className="border-gm-line bg-gm-night flex min-h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full border-2 px-2 text-[11px] font-semibold">
                                     <ChipBody chip={chip} lookup={lookup} t={t} />
                                 </li>
                             );
@@ -526,7 +542,8 @@ export function ExplainPanel({
                                     type="button"
                                     onClick={() => setShowAll(true)}
                                     className="border-gm-line text-gm-ink-soft hover:border-gm-grape-hi hover:text-gm-ink focus-visible:outline-gm-cyan flex min-h-7 cursor-pointer items-center rounded-full border-2 border-dashed px-2 text-[11px] font-semibold tabular-nums transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2"
-                                    aria-label={t("graph.panel.moreChanges")}>
+                                    // The name starts with what the button shows, so "+2" is how a voice reaches it.
+                                    aria-label={`+${chips.length - shown.length} ${t("graph.panel.moreChanges")}`}>
                                     +{chips.length - shown.length}
                                 </button>
                             </li>

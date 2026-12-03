@@ -156,6 +156,23 @@ const graph = {
     "graph.hintLocked": "روی یک کامیت یا برچسب بزنید تا ببینید چیست. اقدام‌های داخل گراف در این جلسه غیرفعال‌اند.",
     "graph.tabNews": "گراف تغییر تازه‌ای برای نمایش دارد",
     "graph.emptyCommitHint": "یک فایل بسازید و با git add آن را استیج کنید: کامیت بعدی شما اینجا ظاهر می‌شود.",
+    "graph.canvas.branchUnborn": "شاخهٔ {name}، هنوز کامیتی ندارد",
+    "graph.work.state.removed": "حذف استیج‌شده",
+    "graph.work.commit.labelMerge": "تمام کردن ادغام",
+    "graph.work.continueRebase.hintNothing":
+        "چیزی استیج نشده است، پس اینجا کامیت تازه‌ای ساخته نمی‌شود. Git با بقیهٔ rebase ادامه می‌دهد.",
+    "graph.work.skipCherryPick.label": "رد کردن این cherry-pick",
+    "graph.work.skipCherryPick.hint":
+        "چیزی برای کپی کردن نمانده است، پس Git این کامیت را رد می‌کند و اگر کامیت بعدی هست سراغ آن می‌رود.",
+    "graph.work.skipRevert.label": "رد کردن این revert",
+    "graph.work.skipRevert.hint":
+        "چیزی برای واگرد کردن نمانده است، پس Git این کامیت را رد می‌کند و اگر کامیت بعدی هست سراغ آن می‌رود.",
+    "graph.work.unstage.hintRemoved": "کامیت بعدی دیگر {file} را حذف نمی‌کند. فایل روی دیسک همچنان حذف‌شده می‌ماند.",
+    "graph.work.unstage.hintTracked":
+        "کامیت بعدی {file} را به‌جای حذف نگه می‌دارد. فایل روی دیسک همان‌طور که هست می‌ماند.",
+    "graph.menu.dangerEdits": "ویرایش‌های استیج‌نشده را از دست می‌دهد",
+    "graph.menu.armed": "{action}: برای اجرا دوباره بزنید.",
+    "graph.menu.disarmed": "{action} اجرا نشد.",
 };
 
 export default graph;

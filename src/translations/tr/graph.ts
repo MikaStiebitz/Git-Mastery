@@ -156,6 +156,24 @@ const graph = {
         "Ne olduğunu görmek için bir commit'e ya da etikete dokun. Bu oturumda grafikteki eylemler kapalı.",
     "graph.tabNews": "Grafikte gösterilecek yeni bir değişiklik var",
     "graph.emptyCommitHint": "Bir dosya oluştur ve git add ile hazırla: sonraki commit'in burada görünecek.",
+    "graph.canvas.branchUnborn": "Branch {name}, henüz commit yok",
+    "graph.work.state.removed": "silme hazırlandı",
+    "graph.work.commit.labelMerge": "Merge'ü tamamla",
+    "graph.work.continueRebase.hintNothing":
+        "Hazırlanan bir şey yok, bu yüzden burada yeni bir commit oluşmaz. Git rebase'in geri kalanıyla devam eder.",
+    "graph.work.skipCherryPick.label": "Bu cherry-pick'i atla",
+    "graph.work.skipCherryPick.hint":
+        "Kopyalanacak bir şey kalmadı, bu yüzden Git bu commit'i atlar ve varsa sıradakiyle devam eder.",
+    "graph.work.skipRevert.label": "Bu revert'ü atla",
+    "graph.work.skipRevert.hint":
+        "Geri alınacak bir şey kalmadı, bu yüzden Git bu commit'i atlar ve varsa sıradakiyle devam eder.",
+    "graph.work.unstage.hintRemoved":
+        "Sonraki commit artık {file} dosyasını silmez. Dosya diskte silinmiş olarak kalır.",
+    "graph.work.unstage.hintTracked":
+        "Sonraki commit {file} dosyasını silmek yerine korur. Diskteki dosya olduğu gibi kalır.",
+    "graph.menu.dangerEdits": "Hazırlanmamış düzenlemeleri kaybettirir",
+    "graph.menu.armed": "{action}: çalıştırmak için tekrar bas.",
+    "graph.menu.disarmed": "{action} çalıştırılmadı.",
 };
 
 export default graph;

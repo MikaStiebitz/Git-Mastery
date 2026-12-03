@@ -264,6 +264,30 @@ const graphExplain = {
         "कुछ नहीं बदला: {command} के बाद commits, branches और फ़ाइलें ठीक वैसी ही हैं जैसी पहले थीं।",
     "graph.explain.readOnly.nothing": "कुछ नहीं बदला: commits, branches और फ़ाइलें ठीक वैसी ही हैं जैसी पहले थीं।",
     "graph.explain.other": "आपकी कमांड ने रिपॉज़िटरी बदली: नीचे की सूची ठीक-ठीक दिखाती है कि क्या बदला।",
+    "graph.explain.unstage.removed.one":
+        "{file} अब आपके अगले commit से नहीं हटेगी। फ़ाइल डिस्क पर अब भी ग़ायब है, इसलिए अब वह बिना staged किया हुआ बदलाव गिनी जाती है।",
+    "graph.explain.unstage.removed.other":
+        "{count} फ़ाइलें अब आपके अगले commit से नहीं हटेंगी। वे डिस्क पर अब भी ग़ायब हैं, इसलिए अब वे बिना staged किए बदलाव गिनी जाती हैं।",
+    "graph.explain.unstage.tracked.one":
+        "{file} फिर से ट्रैक हो रही है: आपका अगला commit उसे हटाने की जगह रखेगा, और डिस्क की फ़ाइल नहीं बदली।",
+    "graph.explain.unstage.tracked.other":
+        "{count} फ़ाइलें फिर से ट्रैक हो रही हैं: आपका अगला commit उन्हें हटाने की जगह रखेगा, और डिस्क की फ़ाइलें नहीं बदलीं।",
+    "graph.explain.deleted.one":
+        "{file} मिटा दी गई: Git ने उसे कभी ट्रैक नहीं किया, इसलिए किसी commit में उसकी कॉपी नहीं है। इसे वापस नहीं लाया जा सकता।",
+    "graph.explain.deleted.other":
+        "{count} अनट्रैक्ड फ़ाइलें मिटा दी गईं: Git ने उन्हें कभी ट्रैक नहीं किया, इसलिए किसी commit में उनकी कॉपी नहीं है। इन्हें वापस नहीं लाया जा सकता।",
+    "graph.explain.patch.stage":
+        "{command} ने आपके चुने हुए बदलाव staged कर दिए: वे आपके अगले commit में जाएँगे। जो आपने छोड़े, वे आपकी फ़ाइलों में बिना staged किए रहते हैं।",
+    "graph.explain.patch.unstage":
+        "{command} ने आपके चुने हुए बदलाव staging area से बाहर निकाल दिए: वे आपकी फ़ाइलों में हैं, बस अगले commit में नहीं।",
+    "graph.explain.patch.discard":
+        "{command} ने आपके चुने हुए बदलाव मिटा दिए: वे आपकी फ़ाइलों से हमेशा के लिए चले गए। जो आपने छोड़े, वे अब भी वहीं हैं।",
+    "graph.explain.cd":
+        "अब आप {folder} में हैं: यहाँ से Git कमांड इस repository पर काम करते हैं। Commits, branches और फ़ाइलें नहीं बदलीं।",
+    "graph.explain.cd.moved":
+        "टर्मिनल {folder} में चला गया। Git कमांड सिर्फ़ repository के अंदर चलते हैं, और repository में कुछ नहीं बदला।",
+    "graph.explain.cd.noRepo":
+        "अब आप {folder} में हैं। यहाँ अभी कोई repository नहीं है: {command} ठीक यहीं एक बना देता है।",
 };
 
 export default graphExplain;

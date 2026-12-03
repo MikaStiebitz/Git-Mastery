@@ -38,8 +38,11 @@ export interface MotionRegistry {
 
 const DURATION = 0.85;
 const INTRO_DURATION = 0.45;
-const GHOST_NODE_OPACITY = 0.5;
-const GHOST_PILL_OPACITY = 0.6;
+/**
+ * Edges to and between unreachable commits fade. Ghost nodes, pills and texts stay opaque: their
+ * dim ink and dashed outline say "ghost", and their labels have to stay readable.
+ */
+export const GHOST_EDGE_OPACITY = 0.5;
 
 /** When each kind of element moves, as a window of the whole timeline. */
 const WINDOWS: Record<string, [number, number]> = {
@@ -70,14 +73,8 @@ function kindOf(key: string): Kind {
 /** Where each element of a scene sits when nothing is moving. */
 function restingPlacements(scene: Scene): Map<string, Placement> {
     const out = new Map<string, Placement>();
-    for (const node of scene.nodes.values()) {
-        out.set(node.key, { x: node.x, y: node.y, opacity: node.ghost ? GHOST_NODE_OPACITY : 1, scale: 1 });
-    }
-    for (const pill of scene.pills.values()) {
-        out.set(pill.key, { x: pill.x, y: pill.y, opacity: pill.ghost ? GHOST_PILL_OPACITY : 1, scale: 1 });
-    }
-    for (const text of scene.texts.values()) {
-        out.set(text.key, { x: text.x, y: text.y, opacity: text.ghost ? 0.7 : 1, scale: 1 });
+    for (const item of [...scene.nodes.values(), ...scene.pills.values(), ...scene.texts.values()]) {
+        out.set(item.key, { x: item.x, y: item.y, opacity: 1, scale: 1 });
     }
     return out;
 }
@@ -99,22 +96,16 @@ export function restingStyle(key: string, scene: Scene): { transform: string; op
     if (kind === "node") {
         const node = scene.nodes.get(key);
         if (!node) return undefined;
-        return {
-            transform: `translate(${node.x - NODE_R}px, ${node.y - NODE_R}px) scale(1)`,
-            opacity: node.ghost ? GHOST_NODE_OPACITY : 1,
-        };
+        return { transform: `translate(${node.x - NODE_R}px, ${node.y - NODE_R}px) scale(1)`, opacity: 1 };
     }
     if (kind === "pill") {
         const pill = scene.pills.get(key);
         if (!pill) return undefined;
-        return {
-            transform: `translate(${pill.x}px, ${pill.y}px) scale(1)`,
-            opacity: pill.ghost ? GHOST_PILL_OPACITY : 1,
-        };
+        return { transform: `translate(${pill.x}px, ${pill.y}px) scale(1)`, opacity: 1 };
     }
     const text = scene.texts.get(key);
     if (!text) return undefined;
-    return { transform: `translate(${text.x}px, ${text.y}px)`, opacity: text.ghost ? 0.7 : 1 };
+    return { transform: `translate(${text.x}px, ${text.y}px)`, opacity: 1 };
 }
 
 /** The scene plus whatever is still on screen from the previous one, marked as leaving. */
@@ -338,7 +329,7 @@ export function useSceneMotion(scene: Scene, reducedMotion: boolean): SceneMotio
                 }
                 path.setAttribute("d", edgePath(parent, child, edge.merge));
                 const visible = Math.min(child.opacity, parent.opacity, 1);
-                path.style.opacity = String(edge.ghost ? Math.min(visible, GHOST_NODE_OPACITY) : visible);
+                path.style.opacity = String(edge.ghost ? Math.min(visible, GHOST_EDGE_OPACITY) : visible);
             }
             displayed.current = current;
         };

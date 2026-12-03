@@ -100,6 +100,8 @@ const graphActions = {
     "graph.action.tag.hint": "{commit} पर एक पक्का नाम लगाता है, जो कभी नहीं हिलता।",
     "graph.action.show.label": "{commit} दिखाएँ",
     "graph.action.show.hint": "उसका मैसेज और बदलाव दिखाता है। रिपॉज़िटरी में कुछ नहीं बदलता।",
+    "graph.action.branch-delete.hintUpstream":
+        "सिर्फ़ लेबल हटता है: उसके upstream {upstream} में उसके सारे commits पहले से हैं।",
 };
 
 export default graphActions;

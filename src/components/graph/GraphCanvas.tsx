@@ -3,9 +3,9 @@
 import type { CSSProperties, DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { Cloud, FilePen, GitBranch, Ghost, Plus, Tag } from "lucide-react";
 import type { DragSource, DropKey } from "~/lib/graph/drop";
-import type { LaneRole } from "~/lib/graph/types";
+import type { LaneRole, WorkState } from "~/lib/graph/types";
 import { NODE_R, PILL_H, arrowPath, edgePath, type SceneNode, type ScenePill } from "./scene";
-import { restingStyle, type MotionRegistry, type RenderedScene } from "./useSceneMotion";
+import { GHOST_EDGE_OPACITY, restingStyle, type MotionRegistry, type RenderedScene } from "./useSceneMotion";
 
 /**
  * Draws a scene: edges and ref-move arrows in one SVG layer, commits, ref pills and row texts as
@@ -63,13 +63,19 @@ export interface CanvasInteraction {
     canDrag: boolean;
 }
 
+/** How the working-directory node reads for one state of the files. */
+export interface DraftText {
+    title: string;
+    detail: string;
+    /** Something is staged: the node is the next commit, not just edits. */
+    ready: boolean;
+}
+
 export interface CanvasLabels {
     commit: (node: SceneNode) => string;
     pill: (pill: ScenePill) => string;
-    draftTitle: string;
-    draftDetail: string;
-    /** The working-directory node holds staged changes: it is the next commit, not just edits. */
-    draftReady: boolean;
+    /** The working-directory node's text, for the files the node itself carries. */
+    draft: (work: WorkState) => DraftText;
     unreachable: string;
     copyOf: (label: string) => string;
     newMark: string;
@@ -94,6 +100,9 @@ interface GraphCanvasProps {
 
 const dropKeyOfPill = (pill: ScenePill): DropKey | null =>
     pill.ghost ? null : pill.kind === "head" ? "head" : pill.kind === "branch" ? `branch:${pill.name}` : null;
+
+/** A branch with no commits yet rides on the draft row: there is nothing to do with it until then. */
+const isUnborn = (pill: ScenePill): boolean => pill.kind === "branch" && pill.commitId === "draft";
 
 export function GraphCanvas({
     scene,
@@ -162,7 +171,7 @@ export function GraphCanvas({
                             strokeLinecap="round"
                             strokeDasharray={edge.ghost || edge.draft ? "2 6" : undefined}
                             className={`transition-[stroke-opacity] duration-300 ${dimmed ? "[stroke-opacity:0.15]" : ""}`}
-                            style={{ opacity: edge.ghost ? 0.5 : 1 }}
+                            style={{ opacity: edge.ghost ? GHOST_EDGE_OPACITY : 1 }}
                         />
                     );
                 })}
@@ -186,6 +195,15 @@ export function GraphCanvas({
                 const node = scene.nodes.get(`n:${text.id}`);
                 if (!node) return null;
                 const dimmed = highlight && !highlight.has(text.id);
+                const draft = node.work ? labels.draft(node.work) : null;
+                const draftText = draft && (
+                    <>
+                        <span className={`font-semibold ${draft.ready ? "text-gm-lime" : "text-gm-ink"}`}>
+                            {draft.title}
+                        </span>
+                        <span className="text-gm-ink-soft">{draft.detail}</span>
+                    </>
+                );
                 return (
                     <div
                         key={text.key}
@@ -196,7 +214,9 @@ export function GraphCanvas({
                             className={`flex h-5 -translate-y-1/2 items-center gap-2 whitespace-nowrap transition-opacity duration-300 ${
                                 dimmed ? "opacity-20" : ""
                             }`}>
-                            {node.kind === "draft" ? (
+                            {draftText && scene.exiting.has(text.key) ? (
+                                <span className="flex items-center gap-1.5 text-[12px]">{draftText}</span>
+                            ) : draftText ? (
                                 <button
                                     type="button"
                                     onClick={e => {
@@ -204,11 +224,7 @@ export function GraphCanvas({
                                         onDraft();
                                     }}
                                     className="focus-visible:outline-gm-cyan flex cursor-pointer items-center gap-1.5 rounded-md text-[12px] focus-visible:outline-3 focus-visible:outline-offset-2">
-                                    <span
-                                        className={`font-semibold ${labels.draftReady ? "text-gm-lime" : "text-gm-ink"}`}>
-                                        {labels.draftTitle}
-                                    </span>
-                                    <span className="text-gm-ink-soft">{labels.draftDetail}</span>
+                                    {draftText}
                                 </button>
                             ) : (
                                 <>
@@ -245,9 +261,13 @@ export function GraphCanvas({
                 .map(pill => {
                     const dropKey = dropKeyOfPill(pill);
                     const state = targetState(dropKey);
-                    const pickable = !!pick && pill.kind === "branch" && !pill.ghost && pick.branches;
-                    const draggable =
-                        canDrag && !pick && !pill.ghost && (pill.kind === "branch" || pill.kind === "head");
+                    const interactive =
+                        !pill.ghost &&
+                        !scene.exiting.has(pill.key) &&
+                        !isUnborn(pill) &&
+                        (pill.kind === "branch" || pill.kind === "head");
+                    const pickable = !!pick && pick.branches && interactive && pill.kind === "branch";
+                    const draggable = canDrag && !pick && interactive;
                     const created = pill.changed && !pill.ghost && !ghostRefs.has(pill.ref);
                     const focused = focus === pill.ref;
                     const dragging =
@@ -266,7 +286,7 @@ export function GraphCanvas({
                             <PillFace
                                 pill={pill}
                                 label={labels.pill(pill)}
-                                interactive={!pill.ghost && (pill.kind === "branch" || pill.kind === "head")}
+                                interactive={interactive}
                                 draggable={draggable}
                                 pickable={pickable}
                                 dropState={state}
@@ -296,9 +316,10 @@ export function GraphCanvas({
 
             {/* Commit nodes last, so they paint on top and a drag can always find them. */}
             {[...scene.nodes.values()].map(node => {
-                const dropKey: DropKey | null = node.kind === "commit" && !node.ghost ? `commit:${node.id}` : null;
+                const interactive = !node.ghost && !scene.exiting.has(node.key);
+                const dropKey: DropKey | null = node.kind === "commit" && interactive ? `commit:${node.id}` : null;
                 const state = targetState(dropKey);
-                const pickable = !!pick && pick.commits && node.kind === "commit" && !node.ghost;
+                const pickable = !!pick && pick.commits && node.kind === "commit" && interactive;
                 const dimmed = highlight && !highlight.has(node.id);
                 return (
                     <div
@@ -309,14 +330,15 @@ export function GraphCanvas({
                         <NodeFace
                             node={node}
                             label={labels.commit(node)}
+                            interactive={interactive}
                             selected={selectedCommit === node.id}
                             dimmed={!!dimmed}
                             pickable={pickable}
                             dropState={state}
                             focused={focus === `commit:${node.id}`}
                             lifted={!!drag && drag.source.type === "commit" && drag.source.id === node.id}
-                            draggable={canDrag && !pick && node.kind === "commit" && !node.ghost}
-                            draftReady={labels.draftReady}
+                            draggable={canDrag && !pick && node.kind === "commit" && interactive}
+                            draftReady={node.work ? labels.draft(node.work).ready : false}
                             newLabel={labels.newMark}
                             markEpoch={markEpoch}
                             onActivate={() => (node.kind === "draft" ? onDraft() : onCommit(node.id))}
@@ -351,9 +373,21 @@ function targetOutline(pickable: boolean, dropState: FaceProps["dropState"], foc
     return "";
 }
 
+/**
+ * A selected commit is filled with its lane colour. Main's ring colour (grape-hi) is too light to
+ * carry text, so main takes its grape fill and light ink instead.
+ */
+function selectedFace(role: LaneRole): CSSProperties {
+    const style = ROLE_STYLE[role];
+    return role === "main"
+        ? { background: style.fill, color: style.ink }
+        : { background: style.stroke, color: "var(--color-gm-void)" };
+}
+
 function NodeFace({
     node,
     label,
+    interactive,
     selected,
     dimmed,
     pickable,
@@ -369,6 +403,8 @@ function NodeFace({
     cardDrop,
 }: FaceProps & {
     node: SceneNode;
+    /** Off for a ghost and for a node on its way out: there is nothing left to do with them. */
+    interactive: boolean;
     selected: boolean;
     dimmed: boolean;
     draggable: boolean;
@@ -387,21 +423,35 @@ function NodeFace({
     const draftInk = draftReady ? "var(--color-gm-lime)" : "var(--color-gm-ink-soft)";
     const style: CSSProperties = {
         borderColor: isDraft ? draftInk : role.stroke,
-        background: selected ? role.stroke : isDraft || node.ghost ? "var(--color-gm-void)" : "var(--color-gm-night)",
-        color: selected
-            ? "var(--color-gm-void)"
-            : isDraft
-              ? draftInk
-              : node.ghost
-                ? "var(--color-gm-ink-dim)"
-                : "var(--color-gm-ink)",
+        background: isDraft || node.ghost ? "var(--color-gm-void)" : "var(--color-gm-night)",
+        color: isDraft ? draftInk : node.ghost ? "var(--color-gm-ink-dim)" : "var(--color-gm-ink)",
         boxShadow: rings.join(", ") || undefined,
+        ...(selected ? selectedFace(node.role) : {}),
     };
+    const className = `relative flex h-full w-full items-center justify-center rounded-full border-[3px] [font-family:var(--font-code)] text-[10px] leading-none font-bold transition-[transform,opacity,filter] duration-200 ease-[var(--ease-out-expo)] select-none motion-reduce:transition-none ${
+        node.ghost || isDraft ? "border-dashed" : ""
+    } ${dimmed ? "opacity-20" : ""} ${targetOutline(pickable, dropState, focused)}`;
+    const face = isDraft ? (
+        draftReady ? (
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={3} />
+        ) : (
+            <FilePen className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={2.5} />
+        )
+    ) : (
+        node.label
+    );
+    if (!interactive) {
+        return (
+            <span role="img" aria-label={label} style={style} className={className}>
+                {face}
+            </span>
+        );
+    }
     return (
         <>
             <button
                 type="button"
-                data-drop={!node.ghost && !isDraft ? `commit:${node.id}` : undefined}
+                data-drop={!isDraft ? `commit:${node.id}` : undefined}
                 aria-label={label}
                 aria-pressed={pickable || isDraft ? undefined : selected}
                 onClick={e => {
@@ -411,22 +461,12 @@ function NodeFace({
                 onPointerDown={draggable ? onPointerDown : undefined}
                 {...cardDrop}
                 style={style}
-                className={`focus-visible:outline-gm-cyan relative flex h-full w-full cursor-pointer items-center justify-center rounded-full border-[3px] [font-family:var(--font-code)] text-[10px] leading-none font-bold transition-[transform,opacity,filter] duration-200 ease-[var(--ease-out-expo)] select-none hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
-                    node.ghost || isDraft ? "border-dashed" : ""
-                } ${draggable ? "touch-none" : ""} ${dimmed ? "opacity-20" : ""} ${
-                    lifted ? "scale-90 opacity-40" : dropState === "over" ? "scale-110" : ""
-                } ${targetOutline(pickable, dropState, focused)}`}>
-                {isDraft ? (
-                    draftReady ? (
-                        <Plus className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={3} />
-                    ) : (
-                        <FilePen className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={2.5} />
-                    )
-                ) : (
-                    node.label
-                )}
+                className={`${className} focus-visible:outline-gm-cyan cursor-pointer hover:-translate-y-0.5 focus-visible:outline-3 focus-visible:outline-offset-3 motion-reduce:hover:translate-y-0 ${
+                    draggable ? "touch-none" : ""
+                } ${lifted ? "scale-90 opacity-40" : dropState === "over" ? "scale-110" : ""}`}>
+                {face}
             </button>
-            {node.isNew && !node.ghost && (
+            {node.isNew && (
                 <span
                     key={markEpoch}
                     role="img"

@@ -53,7 +53,7 @@ interface CommandWords {
 
 interface ParsedCommand {
     commands: CommandWords[];
-    /** How the sentence names the command: `git status`, `ls`. */
+    /** How the sentence names the command: `git status`, `ls`, `git add && git commit`. */
     display: string;
 }
 
@@ -75,17 +75,33 @@ function parseLine(line: string): CommandWords | null {
     return { program, sub, flags, positional };
 }
 
+/**
+ * Splits a line into its commands. A chained line is named by every command in it, joined the way
+ * it was typed, because a sentence about the whole step cannot tell which one did the work.
+ */
 function parseCommandLine(command: string): ParsedCommand {
-    const commands = splitChainedCommands(command)
-        .map(parseLine)
-        .filter((words): words is CommandWords => words !== null);
-    const last = commands[commands.length - 1];
-    const display = last ? (last.sub ? `${last.program} ${last.sub}` : last.program) : command.trim();
-    return { commands, display };
+    const commands: CommandWords[] = [];
+    let display = "";
+    let rest = command;
+    for (const part of splitChainedCommands(command)) {
+        // Every part is a verbatim slice of the line, so what comes before it is its separator.
+        const at = rest.indexOf(part);
+        const separator = rest.slice(0, at).trim();
+        rest = rest.slice(at + part.length);
+        const words = parseLine(part);
+        if (words === null) continue;
+        commands.push(words);
+        const name = words.sub ? `${words.program} ${words.sub}` : words.program;
+        display = display === "" ? name : `${display}${separator.endsWith(";") ? ";" : " &&"} ${name}`;
+    }
+    return { commands, display: display || command.trim() };
 }
 
-/** Programs that only show something. Anything else that changed nothing still may have edited a file. */
-const LOOKING_PROGRAMS = new Set(["ls", "ll", "la", "cat", "pwd", "cd", "clear", "help", "next", "less", "more"]);
+/**
+ * Programs that only show something. Anything else that changed nothing still may have edited a
+ * file; `cd` moves the terminal, which gets a story of its own.
+ */
+const LOOKING_PROGRAMS = new Set(["ls", "ll", "la", "cat", "pwd", "clear", "help", "next", "less", "more"]);
 const LOOKING_GIT = new Set([
     "status",
     "log",
@@ -124,6 +140,8 @@ function isLooking(command: CommandWords): boolean {
             return first === "list" || first === "show";
         case "bisect":
             return first === "log" || first === "view" || first === "visualize";
+        case "clean":
+            return command.flags.has("n") || command.flags.has("dry-run");
         case "config":
             return (
                 command.flags.has("l") ||
@@ -450,7 +468,8 @@ function tipMove(ctx: Context): RefMove | null {
     const { before, after, diff } = ctx;
     if (after.head.kind === "branch") {
         const name = after.head.name;
-        return diff.branches.find(move => move.name === name) ?? null;
+        const move = diff.branches.find(move => move.name === name) ?? null;
+        return move?.kind === "created" ? bornWithCommits(ctx, move) : move;
     }
     const rebasing = ran(ctx, "rebase") || after.operation === "rebase";
     if (before.head.kind !== "detached" && !rebasing) return null;
@@ -463,6 +482,25 @@ function tipMove(ctx: Context): RefMove | null {
           ? "backward"
           : "rewritten";
     return { name: "HEAD", from, to, kind };
+}
+
+/**
+ * A branch created in a line that also committed on it (`git switch -c topic && git commit`). It
+ * was born on the commit its new line grows from, so the step is told as a move from there. A
+ * branch with no new commit on top stays created, and so does one born from an unborn HEAD: the
+ * first commit and the pull into an empty branch have their own stories. So does one created after
+ * the commits (`git commit && git switch -c topic`): they moved the branch HEAD was on before.
+ */
+function bornWithCommits(ctx: Context, move: RefMove): RefMove {
+    const { before, after, diff } = ctx;
+    if (move.to === null || before.head.id === null) return move;
+    const added = new Set(diff.added);
+    const previous = before.head.kind === "branch" ? before.head.name : null;
+    if (diff.branches.some(other => other.name === previous && other.to !== null && added.has(other.to))) return move;
+    let start: string | null = move.to;
+    while (start !== null && added.has(start)) start = after.commits[start]?.parents[0] ?? null;
+    if (start === null || start === move.to) return move;
+    return { ...move, from: start, kind: "forward" };
 }
 
 function resetStory(ctx: Context, move: RefMove & { from: string; to: string }): Story {
@@ -987,15 +1025,68 @@ function resolvedConflicts(ctx: Context): { staged: string[]; discarded: string[
     const conflictedNow = new Set(after.work.conflicted);
     const dirtyNow = new Set([...after.work.modified, ...after.work.untracked]);
     const resolved = before.work.conflicted.filter(path => !conflictedNow.has(path) && !dirtyNow.has(path));
-    return overwritesFiles(ctx) ? { staged: [], discarded: resolved } : { staged: resolved, discarded: [] };
+    return resetsIndex(ctx) ? { staged: [], discarded: resolved } : { staged: resolved, discarded: [] };
 }
 
 /** The line ran commands, and none of them was Git: the staging area cannot have changed. */
 const onlyOtherPrograms = (ctx: Context): boolean =>
     ctx.cmd.commands.length > 0 && ctx.cmd.commands.every(command => command.program !== "git");
 
-/** Commands that write a committed or staged version over the file in the working tree. */
-const overwritesFiles = (ctx: Context): boolean => ["reset", "restore", "checkout"].some(sub => ran(ctx, sub));
+/** Commands that put a committed version back into the index, throwing a conflicted version away. */
+const resetsIndex = (ctx: Context): boolean => ["reset", "restore", "checkout"].some(sub => ran(ctx, sub));
+
+/**
+ * Commands that write a committed or staged version over files in the working tree. `git reset`
+ * without `--hard`, `--merge` or `--keep`, and `git restore --staged`, only touch the index.
+ */
+const overwritesFiles = (ctx: Context): boolean =>
+    ctx.cmd.commands.some(command => {
+        if (command.program !== "git") return false;
+        const has = (...flags: string[]): boolean => flags.some(flag => command.flags.has(flag));
+        if (command.sub === "reset") return has("hard", "merge", "keep");
+        if (command.sub === "restore") return !has("staged", "S") || has("worktree", "W");
+        return command.sub === "checkout";
+    });
+
+/**
+ * Untracked files the step left on disk as they were. The copy of a staged removal
+ * (`git rm --cached`) loses nothing when `git add` or `git restore --staged` tracks it again.
+ */
+const keptOnDisk = (ctx: Context): Set<string> => new Set(overwritesFiles(ctx) ? [] : ctx.before.work.untracked);
+
+/**
+ * What the hunk picker did, when the line ran it: `git add -p` stages, `git reset -p` and
+ * `git restore -p --staged` unstage, `git restore -p` discards from the working tree.
+ */
+function patchMode(ctx: Context): "stage" | "unstage" | "discard" | null {
+    for (const command of ctx.cmd.commands) {
+        if (command.program !== "git" || !(command.flags.has("p") || command.flags.has("patch"))) continue;
+        if (command.sub === "add") return "stage";
+        if (command.sub === "reset") return "unstage";
+        if (command.sub === "restore") {
+            return command.flags.has("staged") || command.flags.has("S") ? "unstage" : "discard";
+        }
+    }
+    return null;
+}
+
+/**
+ * Untracked files that `git clean` or `rm` deleted: untracked before, and in no list afterwards.
+ * Editing `.gitignore` takes paths off the untracked list too, but leaves the files where they are.
+ * The untracked copy of a staged removal is no such file: the commit before still has it.
+ */
+function deletedUntracked(ctx: Context): string[] {
+    const { before, after } = ctx;
+    if (!ran(ctx, "clean") && !ctx.cmd.commands.some(command => command.program === "rm")) return [];
+    const stagedBefore = new Set(before.work.staged);
+    const listed = new Set([
+        ...after.work.staged,
+        ...after.work.modified,
+        ...after.work.untracked,
+        ...after.work.conflicted,
+    ]);
+    return before.work.untracked.filter(path => !stagedBefore.has(path) && !listed.has(path));
+}
 
 /**
  * Paths staged in this step: newly staged, staged again after another edit, resolved, or whose
@@ -1007,8 +1098,11 @@ function stagedInStep(ctx: Context): string[] {
     // staged cleans the working tree, but stages nothing.
     if (onlyOtherPrograms(ctx)) return diff.work.staged;
     const stagedNow = new Set(after.work.staged);
-    // A path already staged once and now staged again moves from the "changed" column into the index.
-    const restaged = diff.work.cleaned.filter(path => stagedNow.has(path));
+    // A path already staged once and now staged again moves from the "changed" column into the
+    // index. Restoring the staged version over the file (`git restore`, `git checkout --`) or
+    // deleting the file (`git clean`) clears that column too, but stages nothing.
+    const writesFiles = overwritesFiles(ctx) || ran(ctx, "clean");
+    const restaged = writesFiles ? [] : diff.work.cleaned.filter(path => stagedNow.has(path));
     // Staged and untracked at once is a staged removal whose file is still on disk.
     const removalBefore = new Set(before.work.staged.filter(path => before.work.untracked.includes(path)));
     const removals = after.work.staged.filter(path => after.work.untracked.includes(path) && !removalBefore.has(path));
@@ -1034,8 +1128,26 @@ function createdPaths(ctx: Context, paths: string[]): string[] {
     return paths.filter(path => untracked.has(path) && !stagedNow.has(path) && !known.has(path));
 }
 
+/**
+ * The hunk picker can stage, unstage or discard part of a file, which the path lists cannot show:
+ * a file that stays partly staged, or stays changed, looks the same before and after. Told by what
+ * the picker does, when some file is left where such a change hides.
+ */
+function patchStory(ctx: Context): Story | null {
+    const mode = patchMode(ctx);
+    if (mode === null) return null;
+    const { staged, modified } = ctx.after.work;
+    const changedNow = new Set(modified);
+    // Staging or unstaging part of a file leaves no trace on a file with changes on both sides.
+    const hidden = mode === "discard" ? modified : staged.filter(path => changedNow.has(path));
+    if (hidden.length === 0) return null;
+    return story(mode, `patch.${mode}`, mode === "discard" ? "danger" : "info", {
+        command: codeToken(ctx.cmd.display),
+    });
+}
+
 function workStory(ctx: Context): Story | null {
-    const { after, diff } = ctx;
+    const { before, after, diff } = ctx;
     const { unstaged, changed, cleaned } = diff.work;
     const stagedNow = new Set(after.work.staged);
     const newlyStaged = stagedInStep(ctx);
@@ -1049,28 +1161,53 @@ function workStory(ctx: Context): Story | null {
     if (newlyStaged.length > 0) {
         // `git rm` stages a removal, not the file: the next commit no longer has it. After
         // `git rm --cached` the path is staged and untracked at once, which only a removal can be.
-        const untrackedNow = new Set(after.work.untracked);
+        const removedNow = new Set([...(after.work.removed ?? []), ...after.work.untracked]);
         const removal =
-            newlyStaged.every(path => untrackedNow.has(path)) || (ctx.cmd.commands.length === 1 && ran(ctx, "rm"));
+            newlyStaged.every(path => removedNow.has(path)) || (ctx.cmd.commands.length === 1 && ran(ctx, "rm"));
         const key = removal ? `stage.removed.${plural(newlyStaged.length)}` : `stage.${plural(newlyStaged.length)}`;
         return story("stage", key, "info", files(newlyStaged));
     }
 
     // Unstaging keeps the change in the file; a path that leaves the index and is clean afterwards
-    // lost its change (`git reset --hard`, `git restore --staged --worktree`). A staged removal
-    // whose file was still on disk (`git rm --cached`) loses nothing when `git add` tracks it again.
+    // lost its change (`git reset --hard`, `git restore --staged --worktree`), and so did one whose
+    // staged version was written back over the file (`git restore`, `git checkout --`). A staged
+    // removal whose file was still on disk (`git rm --cached`) loses nothing when it is tracked again.
     const dirtyNow = new Set([...after.work.modified, ...after.work.untracked]);
-    const keptOnDisk = new Set(overwritesFiles(ctx) ? [] : ctx.before.work.untracked);
+    const kept = keptOnDisk(ctx);
+    const overwrites = overwritesFiles(ctx);
+    const deleted = deletedUntracked(ctx);
     const thrownAway = [
         ...new Set([
-            ...cleaned.filter(path => !stagedNow.has(path) && !(keptOnDisk.has(path) && unstaged.includes(path))),
-            ...unstaged.filter(path => !dirtyNow.has(path) && !keptOnDisk.has(path)),
+            ...cleaned.filter(
+                path =>
+                    (overwrites || !stagedNow.has(path)) &&
+                    !deleted.includes(path) &&
+                    !(kept.has(path) && unstaged.includes(path)),
+            ),
+            ...unstaged.filter(path => !dirtyNow.has(path) && !kept.has(path)),
             ...resolvedConflicts(ctx).discarded,
         ]),
     ].sort();
     if (thrownAway.length > 0 && isGit)
         return story("discard", `discard.${plural(thrownAway.length)}`, "danger", files(thrownAway));
-    if (unstaged.length > 0) return story("unstage", `unstage.${plural(unstaged.length)}`, "info", files(unstaged));
+    // Git never had a copy of an untracked file, so nothing brings a deleted one back.
+    if (deleted.length > 0)
+        return story(isGit ? "discard" : "worktree", `deleted.${plural(deleted.length)}`, "danger", files(deleted));
+
+    if (unstaged.length > 0) {
+        // Unstaging a removal puts the file back into the next commit, but not back on disk. A
+        // path that was staged and untracked at once was a removal whose file stayed on disk.
+        const removedBefore = new Set(before.work.removed ?? []);
+        const onDiskBefore = new Set(before.work.untracked);
+        const count = plural(unstaged.length);
+        if (unstaged.every(path => removedBefore.has(path) && !onDiskBefore.has(path)))
+            return story("unstage", `unstage.removed.${count}`, "info", files(unstaged));
+        if (unstaged.every(path => onDiskBefore.has(path)))
+            return story("unstage", `unstage.tracked.${count}`, "info", files(unstaged));
+        return story("unstage", `unstage.${count}`, "info", files(unstaged));
+    }
+    const patched = patchStory(ctx);
+    if (patched) return patched;
     const touched = [...new Set([...changed, ...cleaned])].sort();
     // Only new files: Git sees them, but does not track them until they are staged.
     if (touched.length > 0 && createdPaths(ctx, touched).length === touched.length)
@@ -1079,13 +1216,30 @@ function workStory(ctx: Context): Story | null {
     return null;
 }
 
+/**
+ * `cd` moved the terminal: Git commands now work on whatever repository holds the new folder. A
+ * folder below the current one is inside the repository the terminal was in, or is the one a
+ * clone just made; `..`, `~` and absolute paths can lead anywhere.
+ */
+function cdStory(ctx: Context, cd: CommandWords): Story {
+    const target = cd.positional[0] ?? "~";
+    const folder: ExplainToken = { type: "file", path: target.replace(/(.)\/+$/, "$1") };
+    if (!ctx.after.initialized) return story("other", "cd.noRepo", "info", { folder, command: codeToken("git init") });
+    const parts = target.split("/").filter(part => part !== "" && part !== ".");
+    const below = !/^[~/]/.test(target) && parts.length > 0 && !parts.includes("..");
+    return story("other", below ? "cd" : "cd.moved", "info", { folder });
+}
+
 /** Nothing changed: a command that only looks, a no-op, or a file edit Git's summary cannot see. */
 function quietStory(ctx: Context): Story {
     const command = codeToken(ctx.cmd.display);
     const commands = ctx.cmd.commands;
+    // Where the terminal is matters more than a look or a new folder in the same line.
+    const cd = [...commands].reverse().find(c => c.program === "cd");
+    if (cd && commands.every(c => c.program !== "git" || isLooking(c))) return cdStory(ctx, cd);
     const looking = commands.length > 0 && commands.every(isLooking);
     if (looking) return story("readOnly", "readOnly", "neutral", { command });
-    if (commands.some(c => c.program !== "git" && !LOOKING_PROGRAMS.has(c.program))) {
+    if (commands.some(c => c.program !== "git" && c.program !== "cd" && !LOOKING_PROGRAMS.has(c.program))) {
         return story("worktree", "worktree.unchanged", "neutral", { command });
     }
     return story("readOnly", "readOnly.noop", "neutral", { command });
@@ -1142,15 +1296,30 @@ function buildChips(ctx: Context, kind: ExplainKind): ExplainChip[] {
     if (diff.head) chips.push({ type: "head", from: diff.head.before, to: diff.head.after });
     const staged = stagedInStep(ctx);
     if (staged.length > 0) chips.push({ type: "staged", paths: staged });
-    // Files a new commit took along left the staging area by being committed, not unstaged, and
-    // a file that went from the working tree into the staging area did not change on disk.
+    // Files a new commit took along left the staging area by being committed, not unstaged. A file
+    // that went from the working tree into the staging area, or back out of it, did not change on
+    // disk, and neither did one `git rm --cached` only stopped tracking, nor any file the hunk
+    // picker staged or unstaged parts of.
     const committed = diff.added.length > 0;
-    if (diff.work.unstaged.length > 0 && !committed) chips.push({ type: "unstaged", paths: diff.work.unstaged });
+    const { unstaged } = diff.work;
+    if (unstaged.length > 0 && !committed) chips.push({ type: "unstaged", paths: unstaged });
+    const mode = patchMode(ctx);
+    const indexOnly = mode === "stage" || mode === "unstage";
     const stagedHere = new Set(staged);
+    const kept = keptOnDisk(ctx);
     const cleaned = committed
         ? []
-        : [...diff.work.cleaned.filter(path => !stagedHere.has(path)), ...resolvedConflicts(ctx).discarded];
-    const touched = [...new Set([...diff.work.changed, ...cleaned])].sort();
+        : [
+              ...diff.work.cleaned.filter(
+                  path => !stagedHere.has(path) && !(kept.has(path) && unstaged.includes(path)),
+              ),
+              ...resolvedConflicts(ctx).discarded,
+          ];
+    const untrackedNow = new Set(ctx.after.work.untracked);
+    const changed = diff.work.changed.filter(
+        path => !unstaged.includes(path) && !(stagedHere.has(path) && untrackedNow.has(path)),
+    );
+    const touched = indexOnly ? [] : [...new Set([...changed, ...cleaned])].sort();
     const created = createdPaths(ctx, touched);
     const worktree = touched.filter(path => !created.includes(path));
     if (created.length > 0) chips.push({ type: "created", paths: created });

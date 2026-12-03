@@ -157,6 +157,22 @@ const graph = {
         "कोई commit या लेबल क्या है, यह देखने के लिए उस पर टैप करें। इस सेशन में ग्राफ़ के एक्शन बंद हैं।",
     "graph.tabNews": "ग्राफ़ में दिखाने के लिए एक नया बदलाव है",
     "graph.emptyCommitHint": "एक फ़ाइल बनाएँ और git add से उसे stage करें: आपका अगला commit यहाँ दिखेगा।",
+    "graph.canvas.branchUnborn": "Branch {name}, अभी कोई commit नहीं",
+    "graph.work.state.removed": "हटाना staged",
+    "graph.work.commit.labelMerge": "Merge पूरा करें",
+    "graph.work.continueRebase.hintNothing":
+        "कुछ भी staged नहीं है, इसलिए यहाँ कोई नया commit नहीं बनता। Git rebase के बाक़ी हिस्से के साथ आगे बढ़ता है।",
+    "graph.work.skipCherryPick.label": "यह cherry-pick छोड़ें",
+    "graph.work.skipCherryPick.hint":
+        "कॉपी करने को कुछ नहीं बचा, इसलिए Git यह commit छोड़ देता है और अगला (अगर हो) शुरू करता है।",
+    "graph.work.skipRevert.label": "यह revert छोड़ें",
+    "graph.work.skipRevert.hint":
+        "पलटने को कुछ नहीं बचा, इसलिए Git यह commit छोड़ देता है और अगला (अगर हो) शुरू करता है।",
+    "graph.work.unstage.hintRemoved": "अगला commit अब {file} को नहीं हटाएगा। फ़ाइल डिस्क पर हटी हुई ही रहती है।",
+    "graph.work.unstage.hintTracked": "अगला commit {file} को हटाने की जगह रखेगा। डिस्क की फ़ाइल जैसी है वैसी रहती है।",
+    "graph.menu.dangerEdits": "बिना staged किए बदलाव खो जाते हैं",
+    "graph.menu.armed": "{action}: चलाने के लिए फिर से दबाएँ।",
+    "graph.menu.disarmed": "{action} नहीं चलाया गया।",
 };
 
 export default graph;

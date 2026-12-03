@@ -70,6 +70,12 @@ export interface RepoSnapshot {
     remoteBranches: Record<string, string>;
     /** Tag name → commit id it points at. */
     tags: Record<string, string>;
+    /**
+     * Local branch → its configured upstream, named the way Git writes it in a revision
+     * ("origin/main", or "main" for a local upstream). Optional so hand-built snapshots can leave
+     * it out; missing means no branch has one.
+     */
+    upstreams?: Record<string, string>;
     head: HeadRef;
     work: WorkState;
     stashCount: number;

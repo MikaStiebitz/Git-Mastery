@@ -5,7 +5,8 @@
  * the player wants ("Merge feature into main") and the hint says what happens to the repository.
  * `{placeholders}` are display-ready: branch names, `C4` commit labels, short hashes. A `.hint…`
  * variant is the hint for a special case of the same command: `Lost` when commits become
- * unreachable, `FastForward` / `UpToDate` when a merge or rebase has little or nothing to do.
+ * unreachable, `FastForward` / `UpToDate` when a merge or rebase has little or nothing to do,
+ * `Upstream` when `git branch -d` is safe because the branch's upstream has its commits.
  */
 const graphActions = {
     // Moving HEAD
@@ -77,6 +78,7 @@ const graphActions = {
         "Points {branch} at {commit}. Commits that only {branch} reached become unreachable.",
     "graph.action.branch-delete.label": "Delete {branch}",
     "graph.action.branch-delete.hint": "Only the label goes: {current} already contains all of its commits.",
+    "graph.action.branch-delete.hintUpstream": "Only the label goes: its upstream {upstream} has all of its commits.",
     "graph.action.branch-force-delete.label": "Force-delete {branch}",
     "graph.action.branch-force-delete.hint":
         "Git does not see it as merged, but other refs still reach all of its commits.",

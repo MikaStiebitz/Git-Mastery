@@ -102,6 +102,8 @@ const graphActions = {
     "graph.action.tag.hint": "{commit} commit'ine hiç yerinden oynamayan sabit bir ad iliştirir.",
     "graph.action.show.label": "{commit} commit'ini göster",
     "graph.action.show.hint": "Mesajını ve değişikliklerini yazdırır. Depoda hiçbir şey değişmez.",
+    "graph.action.branch-delete.hintUpstream":
+        "Yalnızca etiket gider: upstream'i {upstream} onun tüm commit'lerini zaten içeriyor.",
 };
 
 export default graphActions;

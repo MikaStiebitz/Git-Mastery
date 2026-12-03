@@ -268,14 +268,22 @@ export interface GameContextProps {
     isCommitDialogOpen: boolean;
     /**
      * The last command the player ran, with the repository before and after it. The commit graph
-     * animates and explains it ("Was ist passiert?"). Null after a level (re)starts.
+     * animates and explains it ("Was ist passiert?"). A typed line (`a && b`) is one step. A
+     * command that leaves the repository as it was does not replace a change the graph has not
+     * shown yet. Null after a level (re)starts.
      */
     graphStep: GraphStep | null;
+    /** The id of the newest step the graph has shown the player. */
+    seenGraphStep: number;
     /** A `git add -p` / `git reset -p` / `git restore -p` session waiting for the hunk picker. */
     patchSession: PatchSession | null;
 
     // Functions
     handleCommand: (command: string, isPlaygroundMode?: boolean) => void;
+    /** Run a typed line: each command of `a && b` / `a; b` on its own, recorded as one graph step. */
+    handleCommandLine: (line: string, isPlaygroundMode?: boolean) => void;
+    /** The graph has shown the player the step with this id. */
+    markGraphStepSeen: (id: number) => void;
     handleNextLevel: () => { stageId?: string; levelId: number } | null;
     handleFileEdit: (path: string, content: string) => void;
     resetCurrentLevel: () => void;

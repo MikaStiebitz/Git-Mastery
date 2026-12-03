@@ -96,6 +96,8 @@ const graphActions = {
     "graph.action.tag.hint": "یک نام ثابت روی {commit} می‌گذارد که هرگز جابه‌جا نمی‌شود.",
     "graph.action.show.label": "نمایش {commit}",
     "graph.action.show.hint": "پیام و تغییرات آن را نشان می‌دهد. در مخزن چیزی تغییر نمی‌کند.",
+    "graph.action.branch-delete.hintUpstream":
+        "فقط نام شاخه حذف می‌شود: upstream آن، یعنی {upstream}، از قبل همهٔ کامیت‌هایش را در خود دارد.",
 };
 
 export default graphActions;

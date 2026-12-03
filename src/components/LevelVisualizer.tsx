@@ -34,14 +34,21 @@ import {
     isValidRefName,
     type ActionContext,
 } from "~/lib/graph/gestures";
-import type { CommitInfo, GraphAction, GraphLayout, GraphStep, LaneRole, RepoSnapshot } from "~/lib/graph/types";
+import type {
+    CommitInfo,
+    GraphAction,
+    GraphLayout,
+    GraphStep,
+    LaneRole,
+    RepoSnapshot,
+    WorkState,
+} from "~/lib/graph/types";
 import { gestureFor, historyOf } from "~/lib/graph/drop";
 import {
     hasWork,
     inspectActions,
     isValidFileName,
     startActions,
-    unstagedPaths,
     workspaceActions,
     type WorkContext,
 } from "~/lib/graph/workActions";
@@ -52,6 +59,7 @@ import {
     ROLE_STYLE,
     cardDropProps,
     type CanvasLabels,
+    type DraftText,
     type DragSource,
     type DropKey,
 } from "~/components/graph/GraphCanvas";
@@ -119,6 +127,8 @@ const ZOOM_MAX = 1.6;
 const ZOOM_STEP = 0.15;
 const AUTO_FIT_MIN = 0.85;
 const clampZoom = (zoom: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom));
+/** Under reduced motion a replay shows the picture before the command this long, then the result. */
+const REPLAY_HOLD_MS = 1200;
 
 /**
  * Steps whose transition the player has already watched. The graph tab unmounts while the
@@ -137,6 +147,13 @@ function layoutOf(snapshot: RepoSnapshot, extra: Record<string, CommitInfo> = {}
         // The working directory gets a node above HEAD as soon as it holds any change.
         draft: snapshot.initialized && hasWork(snapshot),
     });
+}
+
+/** `path` relative to the folder `dir` ("" for the folder itself), or null when it is not inside. */
+function below(dir: string, path: string): string | null {
+    if (path === dir) return "";
+    const base = dir === "/" ? "/" : `${dir}/`;
+    return path.startsWith(base) ? path.slice(base.length) : null;
 }
 
 /** Names offered for a new file when the level suggests none. */
@@ -165,6 +182,9 @@ export function LevelVisualizer({
         graphStep,
         handleCommand,
         levelManager,
+        isCommitDialogOpen,
+        isFileEditorOpen,
+        patchSession,
     } = useGameContext();
     const { t, language } = useLanguage();
     const reducedMotion = usePrefersReducedMotion();
@@ -220,15 +240,15 @@ export function LevelVisualizer({
         const cloneCard = getCard("clone");
         const cloneUrl =
             levelCards.has("clone") && cloneCard ? (getSlotSuggestions(level ?? null, cloneCard, 0)[0] ?? null) : null;
-        // After `git clone` the terminal still sits in the folder above the new repository.
+        // After `git clone` the terminal still sits in the folder above the new repository. Inside
+        // it, per-file commands are written from the terminal's folder.
         const root = gitRepository.getRepositoryRoot();
-        const cwd = commandProcessor.getCurrentDirectory();
-        let enterPath: string | null = null;
-        if (snapshot.initialized && root && !gitRepository.isInRepository(cwd)) {
-            const base = cwd === "/" ? "/" : `${cwd}/`;
-            enterPath = root.startsWith(base) ? root.slice(base.length) : root;
+        const terminal = commandProcessor.getCurrentDirectory();
+        if (snapshot.initialized && root && !gitRepository.isInRepository(terminal)) {
+            return { snapshot, levelCards, cloneUrl, enterPath: below(terminal, root) ?? root };
         }
-        return { snapshot, levelCards, cloneUrl, enterPath };
+        const cwd = (root && below(root, terminal)) ?? "";
+        return { snapshot, levelCards, cloneUrl, enterPath: null, cwd };
         // refreshKey (through snapshot) follows every command, including `cd`.
     }, [snapshot, levelCards, level, gitRepository, commandProcessor]);
 
@@ -267,8 +287,17 @@ export function LevelVisualizer({
     const displayed: Scene = showingBefore ? before.scene : after.scene;
     const motion = useSceneMotion(displayed, reducedMotion);
 
+    // Under reduced motion a replay is a still picture of the state before, shown for a moment.
+    const replayHold = useRef<number | null>(null);
+    const stopReplayHold = () => {
+        if (replayHold.current !== null) window.clearTimeout(replayHold.current);
+        replayHold.current = null;
+    };
+    useEffect(() => stopReplayHold, []);
+
     // A new step shows its result, closes whatever menu was open and forgets the old focus.
     useEffect(() => {
+        stopReplayHold();
         setView("after");
         setMenu(null);
         setFocus(null);
@@ -291,9 +320,22 @@ export function LevelVisualizer({
 
     const replay = () => {
         if (!before) return;
+        stopReplayHold();
+        if (reducedMotion) {
+            setView("before");
+            replayHold.current = window.setTimeout(() => {
+                replayHold.current = null;
+                setView("after");
+            }, REPLAY_HOLD_MS);
+            return;
+        }
         setView("after");
         motion.replay(before.scene);
         setReplays(n => n + 1);
+    };
+    const showView = (next: "before" | "after") => {
+        stopReplayHold();
+        setView(next);
     };
 
     // ── Labels ───────────────────────────────────────────────────────────────────────────────
@@ -315,31 +357,41 @@ export function LevelVisualizer({
     };
 
     // The working directory node: the next commit once something is staged, plain edits before.
-    const stagedCount = snapshot.work.staged.length;
-    const unstagedList = unstagedPaths(snapshot);
-    const unstagedCount = unstagedList.length;
-    const onlyNewFiles = unstagedList.every(path => snapshot.work.untracked.includes(path));
-    const conflictCount = snapshot.work.conflicted.length;
-    const draftReady = stagedCount > 0;
-    const workTitle = t(draftReady ? "graph.draft.title" : "graph.work.title");
-    const workDetail = [
-        draftReady
-            ? fmt(t(countKey("graph.draft.detail", stagedCount)), { count: stagedCount })
-            : unstagedCount > 0
-              ? fmt(t(countKey(onlyNewFiles ? "graph.work.detailNew" : "graph.work.detail", unstagedCount)), {
-                    count: unstagedCount,
-                })
-              : null,
-        draftReady && unstagedCount > 0
-            ? fmt(t(countKey("graph.work.alsoChanged", unstagedCount)), { count: unstagedCount })
-            : null,
-        conflictCount > 0 ? fmt(t(countKey("graph.work.conflicted", conflictCount)), { count: conflictCount }) : null,
-    ]
-        .filter(Boolean)
-        .join(" · ");
+    // Each draft on the canvas carries its own files, so the before view tells the state before.
+    const draftText = (work: WorkState): DraftText => {
+        const stagedCount = work.staged.length;
+        const unstaged = [...new Set([...work.modified, ...work.untracked])];
+        const onlyNewFiles = unstaged.every(path => work.untracked.includes(path));
+        const conflictCount = work.conflicted.length;
+        const ready = stagedCount > 0;
+        const detail = [
+            ready
+                ? fmt(t(countKey("graph.draft.detail", stagedCount)), { count: stagedCount })
+                : unstaged.length > 0
+                  ? fmt(t(countKey(onlyNewFiles ? "graph.work.detailNew" : "graph.work.detail", unstaged.length)), {
+                        count: unstaged.length,
+                    })
+                  : null,
+            ready && unstaged.length > 0
+                ? fmt(t(countKey("graph.work.alsoChanged", unstaged.length)), { count: unstaged.length })
+                : null,
+            conflictCount > 0
+                ? fmt(t(countKey("graph.work.conflicted", conflictCount)), { count: conflictCount })
+                : null,
+        ]
+            .filter(Boolean)
+            .join(" · ");
+        return { title: t(ready ? "graph.draft.title" : "graph.work.title"), detail, ready };
+    };
+    // The repository the canvas shows: the state before the step in the before view.
+    const shown = showingBefore && step ? step.before : snapshot;
     const labels: CanvasLabels = {
         commit: node => {
-            if (node.kind === "draft") return `${workTitle}: ${workDetail}`;
+            if (node.work) {
+                // Empty while a stopped merge, rebase, cherry-pick or revert left no file to show.
+                const draft = draftText(node.work);
+                return draft.detail ? `${draft.title}: ${draft.detail}` : draft.title;
+            }
             const text = fmt(t(node.ghost ? "graph.canvas.ghostCommit" : "graph.canvas.commit"), {
                 label: node.label,
                 sha: node.commit?.shortId ?? "",
@@ -349,41 +401,72 @@ export function LevelVisualizer({
         },
         pill: pill => {
             if (pill.ghost) return fmt(t("graph.canvas.wasHere"), { name: pill.kind === "head" ? "HEAD" : pill.name });
+            // A branch without commits rides on the draft row.
+            if (pill.commitId === "draft" && pill.kind === "branch")
+                return fmt(t("graph.canvas.branchUnborn"), { name: pill.name });
             const at = labelOf(pill.commitId);
             if (pill.kind === "head") {
                 return pill.detached
                     ? fmt(t("graph.canvas.headAt"), { commit: at })
-                    : fmt(t("graph.canvas.headOn"), {
-                          branch: snapshot.head.kind === "branch" ? snapshot.head.name : "",
-                      });
+                    : fmt(t("graph.canvas.headOn"), { branch: shown.head.kind === "branch" ? shown.head.name : "" });
             }
             return fmt(t(`graph.canvas.${pill.kind}`), { name: pill.name, commit: at });
         },
-        draftTitle: workTitle,
-        draftDetail: workDetail,
-        draftReady,
+        draft: draftText,
         unreachable: t("graph.chip.unreachable"),
         copyOf: label => fmt(t("graph.canvas.copyOf"), { label }),
         newMark: t("graph.canvas.new"),
     };
 
     // ── Menus ────────────────────────────────────────────────────────────────────────────────
+    /** Where the keyboard goes when what it was on is gone: HEAD, else the graph itself. */
+    const focusGraph = () => {
+        const scroller = scrollerRef.current;
+        (scroller?.querySelector<HTMLElement>('[data-drop="head"]') ?? scroller)?.focus({ preventScroll: true });
+    };
     const openMenu = (next: MenuState) => {
         // Escape hands the focus back to what opened the menu, unless that was the menu itself.
         const active = document.activeElement;
-        if (active instanceof HTMLElement && !active.closest("[data-testid=graph-actions]"))
+        if (active instanceof HTMLElement && active !== document.body && !active.closest("[data-testid=graph-actions]"))
             menuTrigger.current = active;
         setMenu(next);
     };
     const closeMenu = (restoreFocus = true) => {
-        setMenu(null);
-        if (restoreFocus) menuTrigger.current?.focus({ preventScroll: true });
+        const trigger = menuTrigger.current;
         menuTrigger.current = null;
+        setMenu(null);
+        if (!restoreFocus) return;
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+        else focusGraph();
     };
+    // A command from the graph is running, and the element to give the keyboard back to after it.
+    const keepFocus = useRef(false);
+    const returnFocus = useRef<HTMLElement | null>(null);
     const run = (command: string) => {
-        closeMenu(false);
+        returnFocus.current = menu ? menuTrigger.current : null;
+        closeMenu(menu !== null);
+        keepFocus.current = true;
         handleCommand(command);
     };
+    // The command can take away what had the focus: the sheet's row, a deleted branch, the empty
+    // graph's quick actions, or a dialog it opened (the commit message, the hunk picker, the
+    // conflict editor), which has no trigger to give the focus back to. Once the step lands and no
+    // dialog is open, a keyboard left on the page's <body> goes back to what opened the menu, or
+    // to HEAD when that is gone.
+    const dialogOpen = isCommitDialogOpen || isFileEditorOpen || patchSession !== null;
+    useEffect(() => {
+        if (!keepFocus.current || dialogOpen) return;
+        keepFocus.current = false;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement && document.activeElement !== document.body) return;
+            const back = returnFocus.current;
+            if (back?.isConnected) back.focus({ preventScroll: true });
+            else focusGraph();
+        });
+        return () => cancelAnimationFrame(frame);
+        // Runs when a step lands or a dialog closes; the rest is read from refs.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [graphStep?.id, dialogOpen]);
 
     const pickCommits = pickTargets?.commits ?? false;
     const pickBranches = pickTargets?.branches ?? false;
@@ -404,18 +487,22 @@ export function LevelVisualizer({
         if (highlightBranch && !snapshot.branches[highlightBranch]) setHighlightBranch(null);
     }, [snapshot, menu, highlightBranch]);
 
+    // While a card waits for a target, only what it can take answers a tap.
     const activateCommit = (id: string) => {
         if (pickCommits) return pickTargets?.onPick({ type: "commit", id });
+        if (picking) return;
         if (menu?.kind === "commit" && menu.id === id) return closeMenu(false);
         openMenu({ kind: "commit", id });
     };
     const activateBranchPill = (name: string) => {
         if (pickBranches) return pickTargets?.onPick({ type: "branch", name });
+        if (picking) return;
         if (menu?.kind === "branch" && menu.name === name) return closeMenu(false);
         openMenu({ kind: "branch", name });
     };
     const activateBranchChip = (name: string) => {
         if (pickBranches) return pickTargets?.onPick({ type: "branch", name });
+        if (picking) return;
         setHighlightBranch(highlightBranch === name ? null : name);
     };
 
@@ -457,6 +544,9 @@ export function LevelVisualizer({
     );
 
     // ── Drag and drop ────────────────────────────────────────────────────────────────────────
+    // Outside the repository (just after `git clone`) every Git command fails: nothing to drag.
+    const outside = Boolean(workCtx.enterPath);
+    const canDrag = interactive && !outside;
     const validTargets = (source: DragSource): ReadonlySet<DropKey> => {
         const valid = new Set<DropKey>();
         const candidates: DropKey[] = [
@@ -488,7 +578,7 @@ export function LevelVisualizer({
         start: startDrag,
         ghostRef,
     } = useGraphDrag({
-        enabled: interactive && !picking && snapshot.initialized,
+        enabled: canDrag && !picking && snapshot.initialized,
         scroller: scrollerRef,
         validTargets,
         onDrop,
@@ -657,7 +747,7 @@ export function LevelVisualizer({
                             )}
                         </>
                     ),
-                    actions: commitActions(commit.id, ctx),
+                    actions: outside ? inspectActions(workCtx) : commitActions(commit.id, ctx),
                 };
             }
             case "branch": {
@@ -672,7 +762,7 @@ export function LevelVisualizer({
                     subtitle: fmt(t(menu.name === currentBranch ? "graph.menu.branchCurrent" : "graph.menu.branchAt"), {
                         commit: labelOf(tip),
                     }),
-                    actions: branchActions(menu.name, ctx),
+                    actions: outside ? inspectActions(workCtx) : branchActions(menu.name, ctx),
                 };
             }
             case "head":
@@ -685,18 +775,20 @@ export function LevelVisualizer({
                         snapshot.head.kind === "branch"
                             ? fmt(t("graph.menu.headOn"), { branch: snapshot.head.name })
                             : fmt(t("graph.menu.headDetached"), { commit: labelOf(snapshot.head.id) }),
-                    actions: [...headActions(ctx), ...inspectActions(workCtx)],
+                    actions: outside ? inspectActions(workCtx) : [...headActions(ctx), ...inspectActions(workCtx)],
                 };
-            case "draft":
+            case "draft": {
+                const draft = draftText(snapshot.work);
                 return {
                     key: "draft",
-                    icon: draftReady ? Plus : FilePen,
-                    tone: draftReady ? "lime" : "grape",
-                    title: workTitle,
-                    subtitle: workDetail,
+                    icon: draft.ready ? Plus : FilePen,
+                    tone: draft.ready ? "lime" : "grape",
+                    title: draft.title,
+                    subtitle: draft.detail,
                     details: <WorkFiles snapshot={snapshot} t={t} />,
-                    actions: workspaceActions(workCtx),
+                    actions: outside ? inspectActions(workCtx) : workspaceActions(workCtx),
                 };
+            }
             case "drop":
                 return {
                     key: `drop:${JSON.stringify(menu.source)}>${menu.target}`,
@@ -762,6 +854,8 @@ export function LevelVisualizer({
         );
     })();
 
+    // Before the first command in an empty graph there is nothing to tell: the card waits unseen.
+    const quietExplain = isEmpty && !story;
     const explainPanel = explainOn ? (
         <ExplainPanel
             explanation={story?.explanation ?? null}
@@ -769,7 +863,7 @@ export function LevelVisualizer({
             view={showingBefore ? "before" : "after"}
             lookup={lookup}
             t={t}
-            onView={setView}
+            onView={showView}
             onReplay={replay}
             onFocus={setFocus}
             canShowBefore={
@@ -778,6 +872,7 @@ export function LevelVisualizer({
                 (story.diff.graphChanged || story.diff.workChanged) &&
                 (before.scene.nodes.size > 0 || after.scene.nodes.size > 0)
             }
+            quiet={quietExplain}
         />
     ) : null;
 
@@ -838,16 +933,20 @@ export function LevelVisualizer({
                     <GitCommit className="h-3 w-3" aria-hidden="true" />
                     {commitCount}
                 </span>
-                <Button
-                    variant="ghost"
-                    size="icon"
+                {/* A toggle, so a keycap: grape and pressed into its edge while explain mode is on. */}
+                <button
+                    type="button"
                     onClick={() => setExplainOn(!explainOn)}
                     aria-pressed={explainOn}
                     aria-label={t("graph.panel.toggle")}
                     title={t("graph.panel.toggle")}
-                    className={explainOn ? "bg-gm-grape text-gm-ink hover:bg-gm-grape" : undefined}>
+                    className={`focus-visible:outline-gm-cyan flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-[0.85rem] border-2 transition-[transform,box-shadow,background-color,color,border-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-4 motion-reduce:transition-[background-color,color,border-color] ${
+                        explainOn
+                            ? "border-gm-grape-edge bg-gm-grape text-gm-ink translate-y-[2px] shadow-[0_1px_0_var(--color-gm-grape-edge)] hover:brightness-110 motion-reduce:translate-y-0"
+                            : "text-gm-ink-soft hover:bg-gm-deep hover:text-gm-ink border-transparent"
+                    }`}>
                     <Lightbulb className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                </button>
                 {!isEmpty && (
                     <>
                         <Button
@@ -878,158 +977,166 @@ export function LevelVisualizer({
     );
 
     // ── Empty state ──────────────────────────────────────────────────────────────────────────
-    if (isEmpty) {
-        // Nothing to draw yet, but already something to do: the first commands, one tap away.
-        const quick = interactive && !picking ? startActions(workCtx) : [];
-        return (
-            <div className={`flex h-full flex-col gap-2 ${className}`}>
-                {snapshot.initialized && toolbar}
-                {explainOn && story && explainPanel}
-                {/* m-auto rather than justify-center: content taller than the box scrolls from its top. */}
-                <div className="gm-inset gm-scroll flex min-h-[240px] flex-1 flex-col overflow-y-auto p-6 text-center">
-                    <div className="m-auto flex w-full flex-col items-center">
-                        <svg
-                            width="120"
-                            height="120"
-                            viewBox="0 0 120 120"
-                            className={quick.length > 0 ? "mb-3 h-20 w-20" : "mb-4"}
-                            aria-hidden="true">
-                            <path
-                                d="M60 96 L60 62 M60 62 C60 40 40 48 40 28 M60 62 C60 40 80 48 80 28"
-                                stroke="var(--color-gm-grape-edge)"
-                                strokeWidth="2.5"
-                                strokeDasharray="5 6"
-                                fill="none"
-                                strokeLinecap="round"
-                            />
-                            <circle
-                                cx="60"
-                                cy="96"
-                                r="9"
-                                fill="var(--color-gm-night)"
-                                stroke="var(--color-gm-grape-hi)"
-                                strokeWidth="2.5"
-                            />
-                            <circle
-                                cx="40"
-                                cy="28"
-                                r="9"
-                                fill="var(--color-gm-night)"
-                                stroke="var(--color-gm-grape-edge)"
-                                strokeWidth="2.5"
-                                strokeDasharray="3 4"
-                            />
-                            <circle
-                                cx="80"
-                                cy="28"
-                                r="9"
-                                fill="var(--color-gm-night)"
-                                stroke="var(--color-gm-grape-edge)"
-                                strokeWidth="2.5"
-                                strokeDasharray="3 4"
-                            />
-                        </svg>
-                        <h3 className="text-gm-ink mb-1 text-base font-semibold">{t("visualizer.emptyTitle")}</h3>
-                        <p className="text-gm-ink-soft max-w-xs text-sm">
-                            {snapshot.initialized ? t("graph.emptyCommitHint") : t("visualizer.emptyInitHint")}
-                        </p>
-                        {quick.length > 0 && (
-                            <ActionList
-                                actions={quick}
-                                resetKey={`start:${snapshot.initialized}`}
-                                autoFocus={quickRan}
-                                label={t("graph.start.title")}
-                                className="mt-5 w-full max-w-sm text-start"
-                                {...runner}
-                                onRun={(_, command) => {
-                                    setQuickRan(true);
-                                    run(command);
-                                }}
-                            />
-                        )}
-                    </div>
-                </div>
+    // Nothing to draw yet, but already something to do: the first commands, one tap away.
+    const quick = isEmpty && interactive && !picking ? startActions(workCtx) : [];
+    const emptyState = (
+        // m-auto rather than justify-center: content taller than the box scrolls from its top.
+        <div className="gm-inset gm-scroll flex min-h-[240px] flex-1 flex-col overflow-y-auto p-6 text-center lg:min-h-24">
+            <div className="m-auto flex w-full flex-col items-center">
+                <svg
+                    width="120"
+                    height="120"
+                    viewBox="0 0 120 120"
+                    className={quick.length > 0 ? "mb-3 h-20 w-20" : "mb-4"}
+                    aria-hidden="true">
+                    <path
+                        d="M60 96 L60 62 M60 62 C60 40 40 48 40 28 M60 62 C60 40 80 48 80 28"
+                        stroke="var(--color-gm-grape-edge)"
+                        strokeWidth="2.5"
+                        strokeDasharray="5 6"
+                        fill="none"
+                        strokeLinecap="round"
+                    />
+                    <circle
+                        cx="60"
+                        cy="96"
+                        r="9"
+                        fill="var(--color-gm-night)"
+                        stroke="var(--color-gm-grape-hi)"
+                        strokeWidth="2.5"
+                    />
+                    <circle
+                        cx="40"
+                        cy="28"
+                        r="9"
+                        fill="var(--color-gm-night)"
+                        stroke="var(--color-gm-grape-edge)"
+                        strokeWidth="2.5"
+                        strokeDasharray="3 4"
+                    />
+                    <circle
+                        cx="80"
+                        cy="28"
+                        r="9"
+                        fill="var(--color-gm-night)"
+                        stroke="var(--color-gm-grape-edge)"
+                        strokeWidth="2.5"
+                        strokeDasharray="3 4"
+                    />
+                </svg>
+                <h3 className="text-gm-ink mb-1 text-base font-semibold">{t("visualizer.emptyTitle")}</h3>
+                <p className="text-gm-ink-soft max-w-xs text-sm">
+                    {snapshot.initialized ? t("graph.emptyCommitHint") : t("visualizer.emptyInitHint")}
+                </p>
+                {quick.length > 0 && (
+                    <ActionList
+                        actions={quick}
+                        resetKey={`start:${snapshot.initialized}`}
+                        autoFocus={quickRan}
+                        label={t("graph.start.title")}
+                        className="mt-5 w-full max-w-sm text-start"
+                        {...runner}
+                        onRun={(_, command) => {
+                            setQuickRan(true);
+                            run(command);
+                        }}
+                    />
+                )}
             </div>
-        );
-    }
+        </div>
+    );
 
     const rendered = motion.rendered;
     return (
         <div className={`flex h-full flex-col ${className}`}>
-            {toolbar}
-            {explainPanel && <div className="mb-2">{explainPanel}</div>}
+            {snapshot.initialized && toolbar}
+            {/* The explain card keeps its place from the empty graph to the drawn one, so its live
+                region stays mounted and every story is read out. In a host of fixed height (the
+                visual board, from lg up) the card scrolls before the graph gives way. */}
+            {explainPanel && (
+                <div className={quietExplain ? undefined : "mb-2 flex min-h-0 flex-col"}>{explainPanel}</div>
+            )}
 
-            <div className="relative flex min-h-[240px] flex-1 flex-col">
-                <div
-                    ref={scrollerRef}
-                    role="region"
-                    aria-label={t("graph.canvas.label")}
-                    aria-describedby={describedBy}
-                    className="gm-inset gm-scroll relative flex-1 overflow-auto [background-image:radial-gradient(var(--color-gm-grape-edge)_1px,transparent_1.1px)] [background-size:22px_22px]"
-                    onClick={() => {
-                        if (menu) closeMenu(false);
-                    }}>
-                    <div style={{ width: rendered.width * zoom, height: rendered.height * zoom }}>
-                        <div
-                            style={{ transform: `scale(${zoom})`, transformOrigin: "top left" }}
-                            className="transition-transform duration-300 ease-[var(--ease-out-expo)] motion-reduce:transition-none">
-                            <GraphCanvas
-                                scene={rendered}
-                                registry={motion.registry}
-                                interaction={{
-                                    pick: picking ? { commits: pickCommits, branches: pickBranches } : null,
-                                    drag,
-                                    selectedCommit: menu?.kind === "commit" ? menu.id : null,
-                                    highlight: highlightSet,
-                                    focus,
-                                    canDrag: interactive,
-                                }}
-                                labels={labels}
-                                labelOf={labelOf}
-                                onCommit={activateCommit}
-                                onPill={pill => {
-                                    if (pill.kind === "head") {
+            {isEmpty ? (
+                emptyState
+            ) : (
+                // Below lg every host grows with its content: the graph keeps a readable height. From
+                // lg up a host can be short (the visual board's column): it gives way instead of
+                // spilling over what follows.
+                <div className="relative flex min-h-[240px] flex-1 flex-col lg:min-h-24">
+                    <div
+                        ref={scrollerRef}
+                        role="region"
+                        aria-label={t("graph.canvas.label")}
+                        aria-describedby={describedBy}
+                        // Takes the focus when what had it is gone (focusGraph), never by Tab.
+                        tabIndex={-1}
+                        className="gm-inset gm-scroll focus-visible:outline-gm-cyan relative flex-1 overflow-auto [background-image:radial-gradient(var(--color-gm-grape-edge)_1px,transparent_1.1px)] [background-size:22px_22px] focus-visible:outline-3 focus-visible:-outline-offset-3"
+                        onClick={() => {
+                            if (menu) closeMenu(false);
+                        }}>
+                        <div style={{ width: rendered.width * zoom, height: rendered.height * zoom }}>
+                            <div
+                                style={{ transform: `scale(${zoom})`, transformOrigin: "top left" }}
+                                className="transition-transform duration-300 ease-[var(--ease-out-expo)] motion-reduce:transition-none">
+                                <GraphCanvas
+                                    scene={rendered}
+                                    registry={motion.registry}
+                                    interaction={{
+                                        pick: picking ? { commits: pickCommits, branches: pickBranches } : null,
+                                        drag,
+                                        selectedCommit: menu?.kind === "commit" ? menu.id : null,
+                                        highlight: highlightSet,
+                                        focus,
+                                        canDrag,
+                                    }}
+                                    labels={labels}
+                                    labelOf={labelOf}
+                                    onCommit={activateCommit}
+                                    onPill={pill => {
+                                        if (pill.kind === "head") {
+                                            if (picking) return;
+                                            if (menu?.kind === "head") return closeMenu(false);
+                                            openMenu({ kind: "head" });
+                                        } else if (pill.kind === "branch") {
+                                            activateBranchPill(pill.name);
+                                        }
+                                    }}
+                                    onDraft={() => {
                                         if (picking) return;
-                                        if (menu?.kind === "head") return closeMenu(false);
-                                        openMenu({ kind: "head" });
-                                    } else if (pill.kind === "branch") {
-                                        activateBranchPill(pill.name);
+                                        if (menu?.kind === "draft") return closeMenu(false);
+                                        openMenu({ kind: "draft" });
+                                    }}
+                                    onDragStart={startDrag}
+                                    cardDrop={target =>
+                                        picking && pickTargets
+                                            ? cardDropProps(() =>
+                                                  pickTargets.onPick(
+                                                      target.type === "commit"
+                                                          ? { type: "commit", id: target.id }
+                                                          : { type: "branch", name: target.name },
+                                                  ),
+                                              )
+                                            : {}
                                     }
-                                }}
-                                onDraft={() => {
-                                    if (picking) return;
-                                    if (menu?.kind === "draft") return closeMenu(false);
-                                    openMenu({ kind: "draft" });
-                                }}
-                                onDragStart={startDrag}
-                                cardDrop={target =>
-                                    picking && pickTargets
-                                        ? cardDropProps(() =>
-                                              pickTargets.onPick(
-                                                  target.type === "commit"
-                                                      ? { type: "commit", id: target.id }
-                                                      : { type: "branch", name: target.name },
-                                              ),
-                                          )
-                                        : {}
-                                }
-                                markEpoch={`${step?.id ?? 0}:${replays}`}
-                            />
+                                    markEpoch={`${step?.id ?? 0}:${replays}`}
+                                />
+                            </div>
                         </div>
+                        {sheetRoom > 0 && <div aria-hidden="true" style={{ height: sheetRoom }} />}
                     </div>
-                    {sheetRoom > 0 && <div aria-hidden="true" style={{ height: sheetRoom }} />}
-                </div>
 
-                {sheet && (
-                    <div className="absolute inset-x-2 bottom-2 flex max-h-[min(70%,26rem)] flex-col justify-end">
-                        <ActionPanel menu={sheet} onClose={() => closeMenu()} {...runner} />
-                    </div>
-                )}
-            </div>
+                    {sheet && (
+                        <div className="absolute inset-x-2 bottom-2 flex max-h-[min(70%,26rem)] flex-col justify-end">
+                            <ActionPanel menu={sheet} onClose={() => closeMenu()} {...runner} />
+                        </div>
+                    )}
+                </div>
+            )}
 
             {dragPreview}
 
-            {!hideHint && (
+            {!isEmpty && !hideHint && (
                 <p className="text-gm-ink-dim mt-2 flex items-center justify-center gap-1.5 text-center text-[11px]">
                     {!interactive && <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />}
                     {t(interactive ? "graph.hint" : "graph.hintLocked")}

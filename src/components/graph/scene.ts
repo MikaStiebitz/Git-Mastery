@@ -6,6 +6,7 @@ import type {
     HeadRef,
     LaneRole,
     RepoSnapshot,
+    WorkState,
 } from "~/lib/graph/types";
 import { branchRole } from "~/lib/graph/legend";
 
@@ -60,6 +61,11 @@ export interface SceneNode {
     isNew: boolean;
     /** Explain mode: the commit this one is a rebased or cherry-picked copy of. */
     copyOf: string | null;
+    /**
+     * The draft's files, from the snapshot this scene shows: the before view, or a draft fading
+     * out after a commit, tells its own state, not the repository's current one. Null on commits.
+     */
+    work: WorkState | null;
 }
 
 export interface ScenePill {
@@ -82,7 +88,10 @@ export interface ScenePill {
     detached: boolean;
     /** Explain mode: where the ref was before the last step. */
     ghost: boolean;
-    /** Explain mode: the ref was created or moved by the last step. */
+    /**
+     * Explain mode: the ref was created or moved by the last step. HEAD only counts when the
+     * repository itself is new: a switch or a move is not a new HEAD.
+     */
     changed: boolean;
     /** Explain mode: a ghost of a deleted ref. */
     deleted: boolean;
@@ -214,6 +223,7 @@ export function buildScene(input: SceneInput): Scene {
             commit,
             isNew: added.has(placed.id),
             copyOf: copies[placed.id] ?? null,
+            work: null,
         });
     }
 
@@ -233,6 +243,7 @@ export function buildScene(input: SceneInput): Scene {
             commit: null,
             isNew: false,
             copyOf: null,
+            work: snapshot.work,
         });
     }
 
@@ -275,7 +286,7 @@ export function buildScene(input: SceneInput): Scene {
         diff.renamed.forEach(rename => changedRefs.add(`branch:${rename.to}`));
         diff.remoteBranches.forEach(move => move.to && changedRefs.add(`remote:${move.name}`));
         diff.tags.forEach(move => move.to && changedRefs.add(`tag:${move.name}`));
-        if (diff.head) changedRefs.add("head");
+        if (diff.head && diff.initialized) changedRefs.add("head");
     }
 
     // The row a ref lives in: its commit, or the draft row for HEAD on a branch with no commits yet.

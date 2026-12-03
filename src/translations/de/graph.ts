@@ -31,6 +31,7 @@ const graph = {
     "graph.canvas.headOn": "HEAD, auf Branch {branch}",
     "graph.canvas.headAt": "HEAD, losgelöst bei {commit}",
     "graph.canvas.branch": "Branch {name}, bei {commit}",
+    "graph.canvas.branchUnborn": "Branch {name}, noch ohne Commits",
     "graph.canvas.tag": "Tag {name}, bei {commit}",
     "graph.canvas.remote": "Remote-Branch {name}, bei {commit}",
     "graph.canvas.wasHere": "Hier war vorher {name}",
@@ -54,6 +55,7 @@ const graph = {
     "graph.work.state.changed": "geändert",
     "graph.work.state.new": "neu",
     "graph.work.state.conflict": "Konflikt",
+    "graph.work.state.removed": "Löschung gestaged",
 
     // Was Arbeitsverzeichnis, HEAD und der leere Graph anbieten (workActions.ts)
     "graph.work.init.label": "Hier ein Repository anlegen",
@@ -75,6 +77,7 @@ const graph = {
     "graph.work.addAll.label": "Alle Änderungen stagen",
     "graph.work.addAll.hint": "Legt alle {count} geänderten Dateien auf einmal in die Staging-Area.",
     "graph.work.commit.label": "Gestagte Änderungen committen",
+    "graph.work.commit.labelMerge": "Merge abschließen",
     "graph.work.commit.hint":
         "Öffnet das Nachrichtenfeld und speichert dann einen neuen Commit auf {branch}. Der Branch rückt zu ihm vor.",
     "graph.work.commit.hintFirst":
@@ -92,10 +95,18 @@ const graph = {
     "graph.work.continueRebase.label": "Rebase fortsetzen",
     "graph.work.continueRebase.hint":
         "Speichert den gelösten Commit und spielt den nächsten ab. Git hält wieder an, wenn noch ein Konflikt kommt.",
+    "graph.work.continueRebase.hintNothing":
+        "Nichts ist gestaged, also entsteht hier kein neuer Commit. Git macht mit dem Rest des Rebase weiter.",
     "graph.work.continueCherryPick.label": "Cherry-Pick abschließen",
     "graph.work.continueCherryPick.hint": "Speichert den kopierten Commit mit deiner Lösung auf {branch}.",
     "graph.work.continueRevert.label": "Revert abschließen",
     "graph.work.continueRevert.hint": "Speichert den rückgängig machenden Commit mit deiner Lösung auf {branch}.",
+    "graph.work.skipCherryPick.label": "Cherry-Pick überspringen",
+    "graph.work.skipCherryPick.hint":
+        "Es bleibt nichts zu kopieren, also überspringt Git diesen Commit und macht mit dem nächsten weiter, falls es einen gibt.",
+    "graph.work.skipRevert.label": "Revert überspringen",
+    "graph.work.skipRevert.hint":
+        "Es bleibt nichts rückgängig zu machen, also überspringt Git diesen Commit und macht mit dem nächsten weiter, falls es einen gibt.",
     "graph.work.abortMerge.label": "Merge abbrechen",
     "graph.work.abortMerge.hint": "Stoppt den Merge und stellt Branch, Staging-Area und Dateien wieder her wie vorher.",
     "graph.work.abortRebase.label": "Rebase abbrechen",
@@ -110,6 +121,10 @@ const graph = {
     "graph.work.diffStaged.hint": "Listet die Änderungen, die im nächsten Commit landen.",
     "graph.work.unstage.label": "{file} aus dem Staging nehmen",
     "graph.work.unstage.hint": "Nimmt {file} aus dem nächsten Commit. Deine Änderungen bleiben in der Datei.",
+    "graph.work.unstage.hintRemoved":
+        "Der nächste Commit löscht {file} nicht mehr. Auf der Festplatte bleibt die Datei gelöscht.",
+    "graph.work.unstage.hintTracked":
+        "Der nächste Commit behält {file}, statt die Datei zu löschen. Auf der Festplatte bleibt sie, wie sie ist.",
     "graph.work.discard.label": "Änderungen in {file} verwerfen",
     "graph.work.discard.hint":
         "Holt den letzten gespeicherten Stand von {file} zurück. Nicht gestagte Änderungen sind dann endgültig weg.",
@@ -120,6 +135,9 @@ const graph = {
     "graph.menu.empty": "Hier gibt es gerade nichts zu tun.",
     "graph.menu.confirm": "Nochmal drücken zum Ausführen",
     "graph.menu.danger": "Verändert die History",
+    "graph.menu.dangerEdits": "Verwirft nicht gestagte Änderungen",
+    "graph.menu.armed": "{action}: Nochmal drücken zum Ausführen.",
+    "graph.menu.disarmed": "{action} wurde nicht ausgeführt.",
     "graph.menu.run": "Los",
     "graph.menu.branchName": "Branch-Name",
     "graph.menu.tagName": "Tag-Name",

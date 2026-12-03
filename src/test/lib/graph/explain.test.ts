@@ -3,6 +3,8 @@ import { FileSystem } from "~/models/FileSystem";
 import { GitRepository } from "~/models/GitRepository";
 import { ProgressManager } from "~/models/ProgressManager";
 import { CommandProcessor } from "~/models/CommandProcessor";
+import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
+import { splitChainedCommands } from "~/commands/base/CommandParser";
 import { takeSnapshot, EMPTY_SNAPSHOT } from "~/lib/graph/snapshot";
 import { diffSnapshots } from "~/lib/graph/diff";
 import { commitLabel, explainStep } from "~/lib/graph/explain";
@@ -53,6 +55,29 @@ class Session {
         let failed = false;
         if (action) action();
         else failed = this.cp.processCommand(command).some(isError);
+        return this.explain(command, before, failed);
+    }
+
+    /** Runs a chained line one command at a time, the way the terminal does, as one step. */
+    chain(line: string): Explanation {
+        const before = takeSnapshot(this.repo);
+        const outputs = splitChainedCommands(line).map(part => this.cp.processCommand(part));
+        return this.explain(
+            line,
+            before,
+            outputs.some(out => out.some(isError)),
+        );
+    }
+
+    /** Opens the hunk picker with `command` and answers it: one step, as the terminal records it. */
+    patch(command: string, answers: PatchAnswer[]): Explanation {
+        return this.step(command, () => {
+            expect(this.cp.processCommand(command)).toEqual([OPEN_PATCH_MARKER]);
+            this.repo.finishPatchSession(answers);
+        });
+    }
+
+    private explain(command: string, before: RepoSnapshot, failed: boolean): Explanation {
         const after = takeSnapshot(this.repo);
         for (const commit of Object.values({ ...before.commits, ...after.commits })) {
             this.labels.set(commit.id, commitLabel(commit));
@@ -889,7 +914,8 @@ describe("explainStep on the real engine", () => {
             expect(e.kind).toBe("unstage");
             expect(e.key).toBe("graph.explain.unstage.one");
             expect(s.params(e)).toEqual({ count: "1", file: "a.txt" });
-            expect(s.chips(e)).toEqual(["unstaged a.txt", "worktree a.txt"]);
+            // The file on disk did not change: only its place in the next commit did.
+            expect(s.chips(e)).toEqual(["unstaged a.txt"]);
         });
 
         it("git restore throws the change away", () => {
@@ -962,6 +988,9 @@ describe("explainStep on the real engine", () => {
             s.write("/b.txt", "b\n");
             const e = s.step("rm b.txt");
             expect(e.kind).toBe("worktree");
+            // Git never had a copy, so the sentence says it is gone for good.
+            expect(e.key).toBe("graph.explain.deleted.one");
+            expect(e.tone).toBe("danger");
         });
 
         it("editing an already modified file again is invisible to Git's summary", () => {
@@ -2403,6 +2432,337 @@ describe("explainStep: edge cases that once told the wrong story", () => {
             expect(e.key).toBe("graph.explain.revert.pending");
             expect(s.params(e)).toEqual({ command: "git commit" });
             expect(s.chips(e)).toEqual(["staged c.txt"]);
+        });
+    });
+});
+
+// ── Discards, deletions, the hunk picker, cd and chained lines (review) ─────────────────────
+
+/** Twenty numbered lines with some of them changed: edits at lines 1, 10 and 20 are separate hunks. */
+const notes = (changes: Record<number, string> = {}): string =>
+    Array.from({ length: 20 }, (_, i) => changes[i + 1] ?? `line ${i + 1}`).join("\n") + "\n";
+
+/** twoCommits plus a committed notes.txt (C3). */
+function withNotes(): Session {
+    const s = twoCommits();
+    s.commit("/notes.txt", notes(), "notes");
+    return s;
+}
+
+describe("explainStep: what a step really did to your files", () => {
+    describe("throwing edits away", () => {
+        it.each(["git restore a.txt", "git restore .", "git checkout -- a.txt"])(
+            "%s on a staged file that was edited again is a discard, not staging",
+            command => {
+                const s = twoCommits();
+                s.write("/a.txt", "two\n");
+                s.run("git add a.txt");
+                s.write("/a.txt", "three\n");
+                const e = s.step(command);
+                expect(s.fs.getFileContents("/a.txt")).toBe("two\n");
+                expect(e.kind).toBe("discard");
+                expect(e.key).toBe("graph.explain.discard.one");
+                expect(e.tone).toBe("danger");
+                expect(s.chips(e)).toEqual(["worktree a.txt"]);
+            },
+        );
+
+        it("git restore -p that throws away the last edit on top of the staged version", () => {
+            const s = withNotes();
+            s.write("/notes.txt", notes({ 1: "one" }));
+            s.run("git add notes.txt");
+            s.write("/notes.txt", notes({ 1: "one", 20: "twenty" }));
+            const e = s.patch("git restore -p", ["y"]);
+            expect(s.fs.getFileContents("/notes.txt")).toBe(notes({ 1: "one" }));
+            expect(e.key).toBe("graph.explain.discard.one");
+            expect(s.chips(e)).toEqual(["worktree notes.txt"]);
+        });
+    });
+
+    describe("git clean", () => {
+        it("deletes an untracked file: no commit ever had it", () => {
+            const s = twoCommits();
+            s.write("/n.txt", "scratch\n");
+            const e = s.step("git clean -f");
+            expect(s.fs.getFileContents("/n.txt")).toBeNull();
+            expect(e.kind).toBe("discard");
+            expect(e.key).toBe("graph.explain.deleted.one");
+            expect(s.params(e)).toEqual({ count: "1", file: "n.txt" });
+            expect(e.tone).toBe("danger");
+            expect(s.chips(e)).toEqual(["worktree n.txt"]);
+        });
+
+        it("git clean -f -d deletes untracked folders too, and leaves tracked edits and ignored files alone", () => {
+            const s = twoCommits();
+            s.commit("/.gitignore", ".env\n", "ignore .env");
+            s.write("/.env", "secret\n");
+            s.write("/a.txt", "work in progress\n");
+            s.write("/npm-debug.log", "npm ERR!\n");
+            s.write("/coverage/index.html", "<h1>Coverage</h1>\n");
+            const e = s.step("git clean -f -d");
+            expect(s.fs.getFileContents("/a.txt")).toBe("work in progress\n");
+            expect(s.fs.getFileContents("/.env")).toBe("secret\n");
+            expect(e.key).toBe("graph.explain.deleted.other");
+            expect(s.params(e)).toEqual({ count: "2", file: "coverage/index.html" });
+            expect(s.chips(e)).toEqual(["worktree coverage/index.html,npm-debug.log"]);
+        });
+
+        it("a dry run only looks", () => {
+            const s = twoCommits();
+            s.write("/n.txt", "scratch\n");
+            const e = s.step("git clean -n");
+            expect(e.key).toBe("graph.explain.readOnly");
+            expect(s.params(e)).toEqual({ command: "git clean" });
+        });
+
+        it("cleaning the untracked copy of a staged removal stages nothing", () => {
+            const s = twoCommits();
+            s.run("git rm --cached a.txt");
+            const e = s.step("git clean -f");
+            expect(s.fs.getFileContents("/a.txt")).toBeNull();
+            expect(e.key).toBe("graph.explain.worktree.one");
+            expect(s.chips(e)).toEqual(["worktree a.txt"]);
+        });
+    });
+
+    describe("the hunk picker", () => {
+        it("the first git add -p of a file names the file", () => {
+            const s = withNotes();
+            s.write("/notes.txt", notes({ 1: "one", 20: "twenty" }));
+            const e = s.patch("git add -p", ["y", "n"]);
+            expect(e.key).toBe("graph.explain.stage.one");
+            expect(s.chips(e)).toEqual(["staged notes.txt"]);
+        });
+
+        it("a second git add -p that stages another part of a partly staged file", () => {
+            const s = withNotes();
+            s.write("/notes.txt", notes({ 1: "one", 10: "ten", 20: "twenty" }));
+            s.patch("git add -p", ["y", "n", "n"]);
+            const e = s.patch("git add -p", ["y", "n"]);
+            expect(s.repo.getIndex()["notes.txt"]).toBe(notes({ 1: "one", 10: "ten" }));
+            expect(e.kind).toBe("stage");
+            expect(e.key).toBe("graph.explain.patch.stage");
+            expect(s.params(e)).toEqual({ command: "git add" });
+            expect(e.tone).toBe("info");
+            expect(e.chips).toEqual([]);
+        });
+
+        it("git restore -p that throws away one of two edits", () => {
+            const s = withNotes();
+            s.write("/notes.txt", notes({ 1: "one", 20: "twenty" }));
+            const e = s.patch("git restore -p", ["y", "n"]);
+            expect(s.fs.getFileContents("/notes.txt")).toBe(notes({ 20: "twenty" }));
+            expect(e.kind).toBe("discard");
+            expect(e.key).toBe("graph.explain.patch.discard");
+            expect(s.params(e)).toEqual({ command: "git restore" });
+            expect(e.tone).toBe("danger");
+            expect(e.chips).toEqual([]);
+        });
+
+        it.each(["git reset -p", "git restore -p --staged"])(
+            "%s that unstages part of a staged file leaves the file on disk alone",
+            command => {
+                const s = withNotes();
+                s.write("/notes.txt", notes({ 1: "one", 20: "twenty" }));
+                s.run("git add notes.txt");
+                const e = s.patch(command, ["y", "n"]);
+                expect(s.repo.getIndex()["notes.txt"]).toBe(notes({ 20: "twenty" }));
+                expect(e.kind).toBe("unstage");
+                expect(e.key).toBe("graph.explain.patch.unstage");
+                expect(e.chips).toEqual([]);
+            },
+        );
+
+        it("git add -p with nothing to pick changes nothing", () => {
+            const s = twoCommits();
+            s.write("/b.txt", "untracked\n");
+            const e = s.step("git add -p");
+            expect(e.key).toBe("graph.explain.readOnly.noop");
+        });
+    });
+
+    describe("unstaging a staged removal", () => {
+        it("after git rm the file stays deleted, but the next commit keeps it", () => {
+            const s = twoCommits();
+            s.run("git rm a.txt");
+            const e = s.step("git restore --staged a.txt");
+            expect(s.fs.getFileContents("/a.txt")).toBeNull();
+            expect(e.kind).toBe("unstage");
+            expect(e.key).toBe("graph.explain.unstage.removed.one");
+            expect(s.params(e)).toEqual({ count: "1", file: "a.txt" });
+            expect(s.chips(e)).toEqual(["unstaged a.txt"]);
+        });
+
+        it("several removals unstaged at once", () => {
+            const s = twoCommits();
+            s.commit("/b.txt", "b\n", "b");
+            s.run("git rm a.txt b.txt");
+            const e = s.step("git reset");
+            expect(e.key).toBe("graph.explain.unstage.removed.other");
+            expect(s.params(e)).toMatchObject({ count: "2" });
+        });
+
+        it("after git rm --cached the file is tracked again, and the file did not change", () => {
+            const s = twoCommits();
+            s.run("git rm --cached a.txt");
+            const e = s.step("git restore --staged a.txt");
+            expect(e.key).toBe("graph.explain.unstage.tracked.one");
+            expect(e.tone).toBe("info");
+            expect(s.chips(e)).toEqual(["unstaged a.txt"]);
+        });
+
+        it("git add tracks several such files again", () => {
+            const s = twoCommits();
+            s.commit("/b.txt", "b\n", "b");
+            s.run("git rm --cached a.txt b.txt");
+            const e = s.step("git add a.txt b.txt");
+            expect(e.key).toBe("graph.explain.unstage.tracked.other");
+            expect(s.chips(e)).toEqual(["unstaged a.txt,b.txt"]);
+        });
+
+        it("a file deleted by hand and then staged is a staged removal", () => {
+            const s = twoCommits();
+            s.run("rm a.txt");
+            expect(s.step("git add a.txt").key).toBe("graph.explain.stage.removed.one");
+        });
+
+        it("unstaging a new file gets no 'changed' chip: the file did not change", () => {
+            const s = twoCommits();
+            s.write("/b.txt", "b\n");
+            s.run("git add b.txt");
+            const e = s.step("git rm --cached b.txt");
+            expect(e.key).toBe("graph.explain.unstage.one");
+            expect(s.chips(e)).toEqual(["unstaged b.txt"]);
+        });
+
+        it("git rm --cached of a tracked file gets no 'changed' chip: the file stays as it was", () => {
+            const s = twoCommits();
+            const e = s.step("git rm --cached a.txt");
+            expect(s.fs.getFileContents("/a.txt")).toBe("a\nb\n");
+            expect(e.key).toBe("graph.explain.stage.removed.one");
+            expect(s.chips(e)).toEqual(["staged a.txt"]);
+        });
+    });
+
+    describe("cd", () => {
+        it("going into the cloned repository", () => {
+            const s = new Session();
+            s.run("git clone https://github.com/user/repo.git");
+            const e = s.step("cd repo");
+            expect(s.cp.getCurrentDirectory()).toBe("/repo");
+            expect(e.key).toBe("graph.explain.cd");
+            expect(s.params(e)).toEqual({ folder: "repo" });
+            expect(e.chips).toEqual([]);
+        });
+
+        it("into a subfolder, with a look in the same line", () => {
+            const s = twoCommits();
+            s.run("mkdir src");
+            const e = s.chain("cd src/ && git status");
+            expect(e.key).toBe("graph.explain.cd");
+            expect(s.params(e)).toEqual({ folder: "src" });
+        });
+
+        it.each([
+            ["cd ..", ".."],
+            ["cd", "~"],
+            ["cd /", "/"],
+        ])("%s can lead out of the repository", (command, folder) => {
+            const s = twoCommits();
+            s.run("mkdir src", "cd src");
+            const e = s.step(command);
+            expect(e.key).toBe("graph.explain.cd.moved");
+            expect(s.params(e)).toEqual({ folder });
+        });
+
+        it("before git init there is no repository yet", () => {
+            const s = new Session();
+            const e = s.chain("mkdir project && cd project");
+            expect(e.key).toBe("graph.explain.cd.noRepo");
+            expect(s.params(e)).toEqual({ folder: "project", command: "git init" });
+        });
+
+        it("pwd still only looks", () => {
+            const s = twoCommits();
+            expect(s.step("pwd").key).toBe("graph.explain.readOnly");
+        });
+    });
+
+    describe("a chained line recorded as one step", () => {
+        it("git add . && git commit is a commit", () => {
+            const s = twoCommits();
+            s.write("/a.txt", "a\nb\nc\n");
+            s.write("/b.txt", "b\n");
+            const e = s.chain('git add . && git commit -m "third"');
+            expect(e.key).toBe("graph.explain.commit.one");
+            expect(s.params(e)).toEqual({ commit: "C3", count: "1", branch: "main", from: "C2", to: "C3" });
+            expect(s.chips(e)).toEqual(["+C3", "branch main C2>C3 forward", "head main>main"]);
+        });
+
+        it("git checkout -b && git commit is a commit on the new branch, from where HEAD was", () => {
+            const s = twoCommits();
+            s.write("/a.txt", "start\n");
+            const e = s.chain('git checkout -b feature && git commit -am "start"');
+            expect(e.kind).toBe("commit");
+            expect(s.params(e)).toEqual({ commit: "C3", count: "1", branch: "feature", from: "C2", to: "C3" });
+            expect(s.chips(e)).toEqual(["+C3", "branch feature ->C3 created", "head main>feature"]);
+        });
+
+        it("a new branch at an older commit grows from that commit", () => {
+            const s = twoCommits();
+            s.write("/b.txt", "b\n");
+            const e = s.chain('git switch -c fix HEAD~1 && git add b.txt && git commit -m "fix"');
+            expect(e.key).toBe("graph.explain.commit.one");
+            expect(s.params(e)).toMatchObject({ branch: "fix", from: "C1", to: "C3" });
+        });
+
+        it("a new branch with no commit of its own is still a new branch", () => {
+            const s = twoCommits();
+            expect(s.chain("git switch -c feature && git status").key).toBe("graph.explain.createSwitch");
+        });
+
+        it("a branch created after the commit does not claim it: the commit moved main", () => {
+            const s = twoCommits();
+            s.write("/a.txt", "a\nb\nc\n");
+            const e = s.chain('git commit -am "third" && git switch -c feature');
+            expect(e.key).toBe("graph.explain.createSwitch");
+            expect(s.params(e)).toEqual({ branch: "feature", commit: "C3" });
+            expect(s.chips(e)).toEqual([
+                "+C3",
+                "branch feature ->C3 created",
+                "branch main C2>C3 forward",
+                "head main>feature",
+            ]);
+        });
+
+        it("a branch created after a merge does not claim the merge commit", () => {
+            const s = diverged();
+            const e = s.chain("git merge feature && git checkout -b release");
+            expect(e.key).toBe("graph.explain.createSwitch");
+            expect(s.params(e)).toEqual({ branch: "release", commit: "C5" });
+        });
+
+        it("git commit && git status is a commit", () => {
+            const s = twoCommits();
+            s.write("/a.txt", "a\nb\nc\n");
+            s.run("git add a.txt");
+            const e = s.chain('git commit -m "third" && git status');
+            expect(e.key).toBe("graph.explain.commit.one");
+            expect(s.params(e)).toMatchObject({ branch: "main", from: "C2", to: "C3" });
+        });
+
+        it("a line that failed and changed nothing names every command in it", () => {
+            const s = twoCommits();
+            const e = s.chain("git switch nope && git status");
+            expect(e.key).toBe("graph.explain.failed");
+            expect(s.params(e)).toEqual({ command: "git switch && git status" });
+        });
+
+        it("a line of looks keeps its separators", () => {
+            const s = twoCommits();
+            const e = s.chain("git status; git log --oneline");
+            expect(e.key).toBe("graph.explain.readOnly");
+            expect(s.params(e)).toEqual({ command: "git status; git log" });
         });
     });
 });

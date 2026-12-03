@@ -94,6 +94,8 @@ const graphActions = {
     "graph.action.tag.hint": "Fija en {commit} un nombre que nunca se mueve.",
     "graph.action.show.label": "Mira {commit}",
     "graph.action.show.hint": "Muestra su mensaje y sus cambios. No cambia nada en el repositorio.",
+    "graph.action.branch-delete.hintUpstream":
+        "Solo desaparece el nombre: su upstream {upstream} ya contiene todos sus commits.",
 };
 
 export default graphActions;

@@ -272,6 +272,30 @@ const graphExplain = {
     "graph.explain.readOnly.nothing":
         "No cambió nada: los commits, las ramas y los archivos están exactamente como estaban.",
     "graph.explain.other": "Tu comando cambió el repositorio: la lista de abajo muestra exactamente qué se movió.",
+    "graph.explain.unstage.removed.one":
+        "{file} ya no se elimina en tu próximo commit. El archivo sigue sin estar en el disco, así que ahora cuenta como un cambio sin preparar.",
+    "graph.explain.unstage.removed.other":
+        "{count} archivos ya no se eliminan en tu próximo commit. Siguen sin estar en el disco, así que ahora cuentan como cambios sin preparar.",
+    "graph.explain.unstage.tracked.one":
+        "{file} vuelve a estar bajo seguimiento: tu próximo commit lo conserva en lugar de eliminarlo, y el archivo en el disco no cambió.",
+    "graph.explain.unstage.tracked.other":
+        "{count} archivos vuelven a estar bajo seguimiento: tu próximo commit los conserva en lugar de eliminarlos, y los archivos en el disco no cambiaron.",
+    "graph.explain.deleted.one":
+        "{file} se eliminó: Git nunca lo siguió, así que ningún commit tiene una copia. No hay forma de deshacerlo.",
+    "graph.explain.deleted.other":
+        "Se eliminaron {count} archivos sin seguimiento: Git nunca los siguió, así que ningún commit tiene una copia. No hay forma de deshacerlo.",
+    "graph.explain.patch.stage":
+        "{command} preparó los cambios que elegiste: entrarán en tu próximo commit. Lo que omitiste se queda en tus archivos, sin preparar.",
+    "graph.explain.patch.unstage":
+        "{command} sacó del área de preparación los cambios que elegiste: se quedan en tus archivos, solo que fuera de tu próximo commit.",
+    "graph.explain.patch.discard":
+        "{command} descartó los cambios que elegiste: han desaparecido de tus archivos para siempre. Lo que omitiste sigue ahí.",
+    "graph.explain.cd":
+        "Ahora estás en {folder}: desde aquí los comandos de Git actúan sobre este repositorio. Los commits, las ramas y los archivos no cambiaron.",
+    "graph.explain.cd.moved":
+        "El terminal se movió a {folder}. Los comandos de Git solo funcionan dentro de un repositorio, y nada en el repositorio cambió.",
+    "graph.explain.cd.noRepo":
+        "Ahora estás en {folder}. Todavía no hay ningún repositorio: {command} crea uno justo aquí.",
 };
 
 export default graphExplain;

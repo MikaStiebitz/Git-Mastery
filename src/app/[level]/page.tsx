@@ -88,6 +88,8 @@ function LevelPageContent() {
         resetCurrentLevel,
         resetAllProgress,
         graphStep,
+        seenGraphStep,
+        markGraphStepSeen,
     } = useGameContext();
 
     const searchParams = useSearchParams();
@@ -103,18 +105,17 @@ function LevelPageContent() {
     // The second tab is the commit graph next to the terminal, and the full command log in visual
     // mode, where the graph already sits on the board.
     const [activePanel, setActivePanel] = useState<"challenge" | "side">("challenge");
-    // The last command the graph has shown. A newer one puts a dot on the graph tab, so the player
-    // knows there is something to watch there.
-    const [seenGraphStep, setSeenGraphStep] = useState(0);
+    // The graph is on screen on its tab, and always on the visual board. A change it has not shown
+    // yet puts a dot on the graph tab, so the player knows there is something to watch there.
+    const graphShown = isVisualMode || activePanel === "side";
     useEffect(() => {
-        if (activePanel === "side" && graphStep) setSeenGraphStep(graphStep.id);
-    }, [activePanel, graphStep]);
+        if (graphShown && graphStep) markGraphStepSeen(graphStep.id);
+    }, [graphShown, graphStep, markGraphStepSeen]);
     const graphStepChanged = useMemo(
         () => !!graphStep && snapshotSignature(graphStep.before) !== snapshotSignature(graphStep.after),
         [graphStep],
     );
-    const graphNews =
-        !isVisualMode && activePanel !== "side" && graphStepChanged && graphStep!.id > seenGraphStep;
+    const graphNews = !graphShown && graphStepChanged && graphStep!.id > seenGraphStep;
 
     // Helper function to convert flat file list to tree structure
     const getFileTree = (files: Array<{ name: string; path: string }>): FileTreeNode => {

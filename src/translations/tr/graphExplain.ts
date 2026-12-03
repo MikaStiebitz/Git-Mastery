@@ -275,6 +275,30 @@ const graphExplain = {
     "graph.explain.readOnly.nothing":
         "Hiçbir şey değişmedi: commit'ler, branch'ler ve dosyalar tam olarak eskisi gibi.",
     "graph.explain.other": "Komutun depoyu değiştirdi: aşağıdaki liste tam olarak neyin değiştiğini gösteriyor.",
+    "graph.explain.unstage.removed.one":
+        "{file} artık sonraki commit'inle silinmeyecek. Dosya diskte hâlâ yok, bu yüzden artık hazırlanmamış bir değişiklik sayılır.",
+    "graph.explain.unstage.removed.other":
+        "{count} dosya artık sonraki commit'inle silinmeyecek. Dosyalar diskte hâlâ yok, bu yüzden artık hazırlanmamış değişiklik sayılırlar.",
+    "graph.explain.unstage.tracked.one":
+        "{file} yine takip ediliyor: sonraki commit'in onu silmek yerine korur ve diskteki dosya değişmedi.",
+    "graph.explain.unstage.tracked.other":
+        "{count} dosya yine takip ediliyor: sonraki commit'in onları silmek yerine korur ve diskteki dosyalar değişmedi.",
+    "graph.explain.deleted.one":
+        "{file} silindi: Git onu hiç takip etmedi, bu yüzden hiçbir commit'te kopyası yok. Geri alma yok.",
+    "graph.explain.deleted.other":
+        "Takip edilmeyen {count} dosya silindi: Git onları hiç takip etmedi, bu yüzden hiçbir commit'te kopyaları yok. Geri alma yok.",
+    "graph.explain.patch.stage":
+        "{command} seçtiğin değişiklikleri hazırladı: sonraki commit'ine girecekler. Atladıkların dosyalarında, hazırlanmadan kalır.",
+    "graph.explain.patch.unstage":
+        "{command} seçtiğin değişiklikleri hazırlık alanından çıkardı: dosyalarında duruyorlar, sadece sonraki commit'in dışında.",
+    "graph.explain.patch.discard":
+        "{command} seçtiğin değişiklikleri attı: dosyalarından tamamen gittiler. Atladıkların hâlâ orada.",
+    "graph.explain.cd":
+        "Şimdi {folder} içindesin: Git komutları buradan itibaren bu repository üzerinde çalışır. Commit'ler, branch'ler ve dosyalar değişmedi.",
+    "graph.explain.cd.moved":
+        "Terminal {folder} klasörüne geçti. Git komutları yalnızca bir repository içinde çalışır ve repository'de hiçbir şey değişmedi.",
+    "graph.explain.cd.noRepo":
+        "Şimdi {folder} içindesin. Henüz repository yok: {command} tam burada bir tane oluşturur.",
 };
 
 export default graphExplain;

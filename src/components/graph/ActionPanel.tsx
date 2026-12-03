@@ -131,6 +131,12 @@ export const TONE_KEYCAP: Record<ActionTone, string> = {
 };
 
 const ARM_TIMEOUT_MS = 4000;
+/** A confirming press this soon after arming is the second click of a double-click: it does not count. */
+const CONFIRM_DELAY_MS = 500;
+
+/** What the warning icon of a destructive row says it puts at risk. */
+const dangerKey = (action: GraphAction): string =>
+    action.id.startsWith("discard:") ? "graph.menu.dangerEdits" : "graph.menu.danger";
 
 export function ActionPanel({ menu, onClose, ...runner }: ActionPanelProps) {
     const { t } = runner;
@@ -222,25 +228,36 @@ export function ActionList({
     fillName,
 }: ActionListProps) {
     const [armed, setArmed] = useState<string | null>(null);
+    const armedAt = useRef(0);
     const [naming, setNaming] = useState<string | null>(null);
     const [name, setName] = useState("");
-    const firstAction = useRef<HTMLButtonElement>(null);
+    // Read out by screen readers: a destructive row waiting for its second press, or letting go.
+    const [status, setStatus] = useState("");
+    const rows = useRef(new Map<string, HTMLButtonElement>());
+    const labelOf = (action: GraphAction) => fmt(t(action.labelKey), action.params);
 
     // A new menu starts clean and takes the focus, so the keyboard lands where the choice is.
     useEffect(() => {
         setArmed(null);
         setNaming(null);
         setName("");
-        if (autoFocus) firstAction.current?.focus({ preventScroll: true });
+        setStatus("");
+        if (autoFocus && actions[0]) rows.current.get(actions[0].id)?.focus({ preventScroll: true });
         // Only a new list takes the focus; switching autoFocus on alone must not move it.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [resetKey]);
 
-    // A destructive action waits a moment for its confirming second press, then disarms.
+    // A destructive action waits a moment for its confirming second press, then disarms, and says so.
     useEffect(() => {
-        if (!armed) return;
-        const timer = window.setTimeout(() => setArmed(null), ARM_TIMEOUT_MS);
+        const action = actions.find(candidate => candidate.id === armed);
+        if (!action) return;
+        const timer = window.setTimeout(() => {
+            setArmed(null);
+            setStatus(fmt(t("graph.menu.disarmed"), { action: labelOf(action) }));
+        }, ARM_TIMEOUT_MS);
         return () => window.clearTimeout(timer);
+        // Only arming starts the clock; a re-render of the same list must not restart it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [armed]);
 
     const press = (action: GraphAction) => {
@@ -252,83 +269,100 @@ export function ActionList({
         }
         if (action.danger && armed !== action.id) {
             setArmed(action.id);
+            armedAt.current = Date.now();
+            setStatus(fmt(t("graph.menu.armed"), { action: labelOf(action) }));
             return;
         }
+        if (action.danger && Date.now() - armedAt.current < CONFIRM_DELAY_MS) return;
         onRun(action, action.command);
     };
 
+    // Escape in a name field closes the field and hands the focus back to its row.
+    const cancelNaming = (action: GraphAction) => {
+        rows.current.get(action.id)?.focus({ preventScroll: true });
+        setNaming(null);
+    };
+
     return (
-        <ul aria-label={label} className={`flex flex-col gap-1.5 ${className}`}>
-            {actions.map((action, index) => {
-                const ActionIcon = actionIcon(action.id);
-                const isArmed = armed === action.id;
-                const isNaming = naming === action.id;
-                const placeholder = action.needs ? `<${t(`graph.menu.${action.needs}`)}>` : "";
-                const preview = isNaming
-                    ? fillName(action, name.trim() || placeholder)
-                    : action.needs
-                      ? action.command.split("{name}").join(placeholder)
-                      : action.command;
-                return (
-                    <li key={action.id}>
-                        <button
-                            ref={index === 0 ? firstAction : undefined}
-                            type="button"
-                            aria-expanded={action.needs ? isNaming : undefined}
-                            onClick={() => press(action)}
-                            className={`group focus-visible:outline-gm-cyan flex w-full cursor-pointer items-start gap-2.5 rounded-[0.9rem] border-2 p-2 text-start transition-[transform,box-shadow,border-color,background-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 active:translate-y-[2px] motion-reduce:transition-none motion-reduce:active:translate-y-0 ${
-                                isArmed
-                                    ? "border-gm-coral bg-gm-deep shadow-[0_3px_0_var(--color-gm-coral-edge)] active:shadow-[0_1px_0_var(--color-gm-coral-edge)]"
-                                    : isNaming
-                                      ? "border-gm-grape-hi bg-gm-deep shadow-[0_3px_0_var(--color-gm-line)]"
-                                      : "border-gm-line bg-gm-void hover:border-gm-grape-hi shadow-[0_3px_0_var(--color-gm-line)] hover:-translate-y-0.5 active:shadow-[0_1px_0_var(--color-gm-line)] motion-reduce:hover:translate-y-0"
-                            }`}>
-                            <span
-                                aria-hidden="true"
-                                className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[0.55rem] border-2 ${TONE_KEYCAP[action.tone]}`}>
-                                <ActionIcon className="h-3.5 w-3.5" />
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="flex items-center gap-1.5">
-                                    <span
-                                        className={`text-[13px] font-semibold ${isArmed ? "text-gm-coral" : "text-gm-ink"}`}>
-                                        {isArmed ? t("graph.menu.confirm") : fmt(t(action.labelKey), action.params)}
+        <>
+            <ul aria-label={label} className={`flex flex-col gap-1.5 ${className}`}>
+                {actions.map(action => {
+                    const ActionIcon = actionIcon(action.id);
+                    const isArmed = armed === action.id;
+                    const isNaming = naming === action.id;
+                    const placeholder = action.needs ? `<${t(`graph.menu.${action.needs}`)}>` : "";
+                    const preview = isNaming
+                        ? fillName(action, name.trim() || placeholder)
+                        : action.needs
+                          ? action.command.split("{name}").join(placeholder)
+                          : action.command;
+                    return (
+                        <li key={action.id}>
+                            <button
+                                ref={el => {
+                                    if (el) rows.current.set(action.id, el);
+                                    else rows.current.delete(action.id);
+                                }}
+                                type="button"
+                                aria-expanded={action.needs ? isNaming : undefined}
+                                onClick={() => press(action)}
+                                className={`group focus-visible:outline-gm-cyan flex w-full cursor-pointer items-start gap-2.5 rounded-[0.9rem] border-2 p-2 text-start transition-[transform,box-shadow,border-color,background-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 active:translate-y-[2px] motion-reduce:transition-none motion-reduce:active:translate-y-0 ${
+                                    isArmed
+                                        ? "border-gm-coral bg-gm-deep shadow-[0_3px_0_var(--color-gm-coral-edge)] active:shadow-[0_1px_0_var(--color-gm-coral-edge)]"
+                                        : isNaming
+                                          ? "border-gm-grape-hi bg-gm-deep shadow-[0_3px_0_var(--color-gm-line)]"
+                                          : "border-gm-line bg-gm-void hover:border-gm-grape-hi shadow-[0_3px_0_var(--color-gm-line)] hover:-translate-y-0.5 active:shadow-[0_1px_0_var(--color-gm-line)] motion-reduce:hover:translate-y-0"
+                                }`}>
+                                <span
+                                    aria-hidden="true"
+                                    className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[0.55rem] border-2 ${TONE_KEYCAP[action.tone]}`}>
+                                    <ActionIcon className="h-3.5 w-3.5" />
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="flex items-center gap-1.5">
+                                        <span
+                                            className={`text-[13px] font-semibold ${isArmed ? "text-gm-coral" : "text-gm-ink"}`}>
+                                            {isArmed ? t("graph.menu.confirm") : labelOf(action)}
+                                        </span>
+                                        {action.danger && !isArmed && (
+                                            <TriangleAlert
+                                                className="text-gm-coral h-3.5 w-3.5 shrink-0"
+                                                aria-label={t(dangerKey(action))}
+                                            />
+                                        )}
                                     </span>
-                                    {action.danger && !isArmed && (
-                                        <TriangleAlert
-                                            className="text-gm-coral h-3.5 w-3.5 shrink-0"
-                                            aria-label={t("graph.menu.danger")}
-                                        />
-                                    )}
+                                    <span className="text-gm-ink-soft mt-0.5 block text-xs leading-snug">
+                                        {fmt(t(action.hintKey), action.params)}
+                                    </span>
+                                    <code className="text-gm-ink-dim mt-1 block truncate [font-family:var(--font-code)] text-[11px]">
+                                        $ {preview}
+                                    </code>
                                 </span>
-                                <span className="text-gm-ink-soft mt-0.5 block text-xs leading-snug">
-                                    {fmt(t(action.hintKey), action.params)}
-                                </span>
-                                <code className="text-gm-ink-dim mt-1 block truncate [font-family:var(--font-code)] text-[11px]">
-                                    $ {preview}
-                                </code>
-                            </span>
-                            <CornerDownLeft
-                                className="text-gm-ink-dim group-hover:text-gm-ink-soft mt-1 h-3.5 w-3.5 shrink-0 rtl:-scale-x-100"
-                                aria-hidden="true"
-                            />
-                        </button>
-                        {isNaming && action.needs && (
-                            <NameForm
-                                kind={action.needs}
-                                value={name}
-                                onChange={setName}
-                                problem={name.trim() ? checkName(action.needs, name.trim()) : null}
-                                suggestions={suggestions(action.needs)}
-                                t={t}
-                                onSubmit={() => onRun(action, fillName(action, name.trim()))}
-                                onCancel={() => setNaming(null)}
-                            />
-                        )}
-                    </li>
-                );
-            })}
-        </ul>
+                                <CornerDownLeft
+                                    className="text-gm-ink-dim group-hover:text-gm-ink-soft mt-1 h-3.5 w-3.5 shrink-0 rtl:-scale-x-100"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                            {isNaming && action.needs && (
+                                <NameForm
+                                    kind={action.needs}
+                                    value={name}
+                                    onChange={setName}
+                                    problem={name.trim() ? checkName(action.needs, name.trim()) : null}
+                                    suggestions={suggestions(action.needs)}
+                                    t={t}
+                                    onSubmit={() => onRun(action, fillName(action, name.trim()))}
+                                    onCancel={() => cancelNaming(action)}
+                                />
+                            )}
+                        </li>
+                    );
+                })}
+            </ul>
+            <p aria-live="polite" className="sr-only">
+                {status}
+            </p>
+        </>
     );
 }
 
@@ -344,14 +378,18 @@ interface NameFormProps {
 }
 
 function NameForm({ kind, value, onChange, problem, suggestions, t, onSubmit, onCancel }: NameFormProps) {
+    const form = useRef<HTMLFormElement>(null);
     const input = useRef<HTMLInputElement>(null);
     const errorId = useId();
     useEffect(() => {
         input.current?.focus({ preventScroll: true });
+        // Opened from the last row of a scrolling list, the field would sit out of sight.
+        form.current?.scrollIntoView({ block: "nearest" });
     }, []);
     const ready = value.trim().length > 0 && problem === null;
     return (
         <form
+            ref={form}
             className="mt-1.5 flex flex-col gap-1.5 px-1 pb-1"
             onSubmit={e => {
                 e.preventDefault();

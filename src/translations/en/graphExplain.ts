@@ -241,10 +241,27 @@ const graphExplain = {
         "{file} is no longer staged: your changes are still in the file, they just won't go into the next commit.",
     "graph.explain.unstage.other":
         "{count} files are no longer staged: your changes are still in the files, they just won't go into the next commit.",
+    "graph.explain.unstage.removed.one":
+        "{file} is no longer deleted by your next commit. The file is still missing on disk, so it now counts as an unstaged change.",
+    "graph.explain.unstage.removed.other":
+        "{count} files are no longer deleted by your next commit. They are still missing on disk, so they now count as unstaged changes.",
+    "graph.explain.unstage.tracked.one":
+        "{file} is tracked again: your next commit keeps it instead of deleting it, and the file on disk did not change.",
+    "graph.explain.unstage.tracked.other":
+        "{count} files are tracked again: your next commit keeps them instead of deleting them, and the files on disk did not change.",
     "graph.explain.discard.one":
         "Your changes to {file} were discarded: it is back to its last staged or committed version. There is no undo.",
     "graph.explain.discard.other":
         "Your changes to {count} files were discarded: they are back to their last staged or committed version. There is no undo.",
+    "graph.explain.deleted.one": "{file} was deleted: Git never tracked it, so no commit has a copy. There is no undo.",
+    "graph.explain.deleted.other":
+        "{count} untracked files were deleted: Git never tracked them, so no commit has a copy. There is no undo.",
+    "graph.explain.patch.stage":
+        "{command} staged the changes you picked: they go into your next commit. Whatever you skipped stays in your files, unstaged.",
+    "graph.explain.patch.unstage":
+        "{command} took the changes you picked out of the staging area: they stay in your files, just not in your next commit.",
+    "graph.explain.patch.discard":
+        "{command} threw away the changes you picked: they are gone from your files for good. Whatever you skipped is still there.",
     "graph.explain.worktree.one":
         "{file} changed in your working tree: Git sees it, but nothing is staged or committed yet.",
     "graph.explain.worktree.other":
@@ -255,6 +272,13 @@ const graphExplain = {
         "{count} new files are in your working directory: Git sees them, but does not track them until you stage them.",
     "graph.explain.worktree.unchanged":
         "{command} did not change what Git sees: the same files count as changed as before, and history is untouched.",
+
+    // Moving the terminal.
+    "graph.explain.cd":
+        "You are now in {folder}: Git commands work on this repository from here. Commits, branches and files did not change.",
+    "graph.explain.cd.moved":
+        "The terminal moved to {folder}. Git commands only work inside a repository, and nothing in the repository changed.",
+    "graph.explain.cd.noRepo": "You are now in {folder}. There is no repository yet: {command} creates one right here.",
 
     // Nothing to see, or nothing we have a sentence for.
     "graph.explain.readOnly": "{command} only looks: it showed you something and changed nothing in the repository.",

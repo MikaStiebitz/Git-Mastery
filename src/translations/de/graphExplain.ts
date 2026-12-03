@@ -255,10 +255,28 @@ const graphExplain = {
         "{file} ist nicht mehr in der Staging-Area: Deine Änderungen stecken noch in der Datei, kommen aber nicht in den nächsten Commit.",
     "graph.explain.unstage.other":
         "{count} Dateien sind nicht mehr in der Staging-Area: Deine Änderungen stecken noch in den Dateien, kommen aber nicht in den nächsten Commit.",
+    "graph.explain.unstage.removed.one":
+        "Dein nächster Commit löscht {file} nicht mehr. Die Datei fehlt aber noch in deinem Arbeitsverzeichnis und gilt jetzt als Änderung außerhalb der Staging-Area.",
+    "graph.explain.unstage.removed.other":
+        "Dein nächster Commit löscht die {count} Dateien nicht mehr. Sie fehlen aber noch in deinem Arbeitsverzeichnis und gelten jetzt als Änderungen außerhalb der Staging-Area.",
+    "graph.explain.unstage.tracked.one":
+        "{file} wird wieder verfolgt: Dein nächster Commit behält die Datei, statt sie zu löschen, und an der Datei selbst hat sich nichts geändert.",
+    "graph.explain.unstage.tracked.other":
+        "{count} Dateien werden wieder verfolgt: Dein nächster Commit behält sie, statt sie zu löschen, und an den Dateien selbst hat sich nichts geändert.",
     "graph.explain.discard.one":
         "Deine Änderungen an {file} sind verworfen: Die Datei ist wieder auf dem Stand der Staging-Area oder des letzten Commits. Das lässt sich nicht rückgängig machen.",
     "graph.explain.discard.other":
         "Deine Änderungen an {count} Dateien sind verworfen: Sie sind wieder auf dem Stand der Staging-Area oder des letzten Commits. Das lässt sich nicht rückgängig machen.",
+    "graph.explain.deleted.one":
+        "{file} wurde gelöscht: Git hat die Datei nie verfolgt, also hat auch kein Commit eine Kopie. Das lässt sich nicht rückgängig machen.",
+    "graph.explain.deleted.other":
+        "{count} nicht verfolgte Dateien wurden gelöscht: Git hat sie nie verfolgt, also hat auch kein Commit eine Kopie. Das lässt sich nicht rückgängig machen.",
+    "graph.explain.patch.stage":
+        "{command} hat die ausgewählten Änderungen in die Staging-Area aufgenommen: Sie kommen in deinen nächsten Commit. Was du übersprungen hast, bleibt nur in deinen Dateien.",
+    "graph.explain.patch.unstage":
+        "{command} hat die ausgewählten Änderungen aus der Staging-Area genommen: Sie bleiben in deinen Dateien, kommen aber nicht in deinen nächsten Commit.",
+    "graph.explain.patch.discard":
+        "{command} hat die ausgewählten Änderungen verworfen: Sie sind endgültig aus deinen Dateien verschwunden. Was du übersprungen hast, ist noch da.",
     "graph.explain.worktree.one":
         "{file} hat sich in deinem Arbeitsverzeichnis geändert: Git sieht das, aber noch ist nichts in der Staging-Area oder committet.",
     "graph.explain.worktree.other":
@@ -269,6 +287,14 @@ const graphExplain = {
         "{count} neue Dateien liegen in deinem Arbeitsverzeichnis: Git sieht sie, verfolgt sie aber erst, wenn du sie stagest.",
     "graph.explain.worktree.unchanged":
         "{command} hat nichts an dem geändert, was Git sieht: Dieselben Dateien gelten als geändert wie vorher, die Historie ist unberührt.",
+
+    // Das Terminal bewegen.
+    "graph.explain.cd":
+        "Du bist jetzt in {folder}: Git-Befehle arbeiten ab hier mit diesem Repository. Commits, Branches und Dateien haben sich nicht geändert.",
+    "graph.explain.cd.moved":
+        "Das Terminal ist jetzt in {folder}. Git-Befehle funktionieren nur in einem Repository, und am Repository selbst hat sich nichts geändert.",
+    "graph.explain.cd.noRepo":
+        "Du bist jetzt in {folder}. Ein Repository gibt es noch nicht: {command} legt hier eins an.",
 
     // Nichts zu sehen, oder nichts, wofür es einen eigenen Satz gibt.
     "graph.explain.readOnly": "{command} schaut nur: Der Befehl zeigt dir etwas an, am Repository ändert sich nichts.",

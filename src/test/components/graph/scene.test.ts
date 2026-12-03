@@ -201,6 +201,49 @@ describe("buildScene", () => {
         expect(Math.min(...oldRow.map(p => p.x))).toBe(scene.pills.get("p:ghost:branch:zeta")!.x);
     });
 
+    it("gives the draft the files of its own snapshot, so an old scene keeps telling its own state", () => {
+        commit("one");
+        fs.writeFile("/new.txt", "x");
+        run("git add new.txt");
+        const draft = sceneNow().nodes.get("n:draft")!;
+        expect(draft.work?.staged).toEqual(["new.txt"]);
+        run('git commit -m "two"');
+        // The scene of the earlier state is unchanged by the commit.
+        expect(draft.work?.staged).toEqual(["new.txt"]);
+        expect(nodeOf(sceneNow(), 1).work).toBeNull();
+    });
+
+    it("does not mark HEAD as new when it only switched branches", () => {
+        commit("one");
+        run("git branch feature");
+        const before = takeSnapshot(repo);
+        run("git switch feature");
+        const scene = sceneNow(before, "git switch feature");
+        expect(scene.pills.get("p:head")!.changed).toBe(false);
+    });
+
+    it("does not mark HEAD as new when the first commit gives it a place", () => {
+        fs.writeFile("/a.txt", "a");
+        run("git add a.txt");
+        const before = takeSnapshot(repo);
+        run('git commit -m "first"');
+        const scene = sceneNow(before, "git commit");
+        expect(scene.pills.get("p:head")!.changed).toBe(false);
+        expect(scene.pills.get("p:branch:main")!.changed).toBe(true);
+    });
+
+    it("marks HEAD as new in a repository that was just created", () => {
+        fs = new FileSystem();
+        repo = new GitRepository(fs);
+        cp = new CommandProcessor(fs, repo, new ProgressManager());
+        const before = takeSnapshot(repo);
+        run("git init");
+        fs.writeFile("/a.txt", "a");
+        run("git add a.txt");
+        run('git commit -m "first"');
+        expect(sceneNow(before, "git clone").pills.get("p:head")!.changed).toBe(true);
+    });
+
     it("lists tags and remote-tracking branches as pills", () => {
         commit("one");
         run("git tag v1");
