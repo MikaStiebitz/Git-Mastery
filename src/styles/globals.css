@@ -776,3 +776,45 @@
         transition: none !important;
     }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   The living commit graph. Positions are driven by its motion engine; the
+   only CSS motion is the explain-mode marks (ref-move arrows, "new" badges),
+   which appear once the commits and labels have landed.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@keyframes gm-graph-late {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+.gm-graph-late {
+    animation: gm-graph-late 280ms var(--ease-out-expo) 640ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .gm-graph-late {
+        animation: none;
+    }
+}
+
+/* The graph's action sheet rises out of the canvas floor. */
+@keyframes gm-sheet-in {
+    from {
+        opacity: 0;
+        translate: 0 12px;
+    }
+    to {
+        opacity: 1;
+        translate: 0 0;
+    }
+}
+.gm-sheet-in {
+    animation: gm-sheet-in 220ms var(--ease-out-expo) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .gm-sheet-in {
+        animation: none;
+    }
+}

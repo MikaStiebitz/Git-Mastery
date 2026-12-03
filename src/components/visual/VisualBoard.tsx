@@ -261,6 +261,11 @@ interface VisualBoardProps {
     className?: string;
     onResetClick: () => void;
     onNextLevel: () => void;
+    /**
+     * Whether the commit graph beside the cards can run commands itself (tap menus, drag and
+     * drop, quick actions). Playing cards onto the graph works either way.
+     */
+    graphInteractive?: boolean;
 }
 
 /**
@@ -273,7 +278,7 @@ interface VisualBoardProps {
  * handler the terminal uses, and the command is printed underneath, so the player learns the
  * syntax by watching rather than by reading.
  */
-export function VisualBoard({ className = "", onResetClick, onNextLevel }: VisualBoardProps) {
+export function VisualBoard({ className = "", onResetClick, onNextLevel, graphInteractive = true }: VisualBoardProps) {
     const {
         currentStage,
         currentLevel,
@@ -854,7 +859,12 @@ export function VisualBoard({ className = "", onResetClick, onNextLevel }: Visua
                 </div>
 
                 <div className="flex min-h-[300px] min-w-0 flex-col md:min-h-0">
-                    <LevelVisualizer className="min-h-0 flex-1" pickTargets={graphPick} hideHint />
+                    <LevelVisualizer
+                        className="min-h-0 flex-1"
+                        pickTargets={graphPick}
+                        hideHint
+                        interactive={graphInteractive}
+                    />
                 </div>
             </div>
 

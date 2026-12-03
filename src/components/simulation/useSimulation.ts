@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useGameContext } from "~/contexts/GameContext";
-import { normalizeCommandLine, parseCommand, splitCommandRespectingQuotes } from "~/commands/base/CommandParser";
+import {
+    normalizeCommandLine,
+    parseCommand,
+    splitChainedCommands,
+    splitCommandRespectingQuotes,
+} from "~/commands/base/CommandParser";
 import {
     OPEN_MERGETOOL_MARKER,
     currentMergetoolPath,
@@ -11,6 +16,10 @@ import {
 } from "~/commands/git/MergetoolCommand";
 import { OPEN_EDITOR_MARKER } from "~/commands/git/RebaseCommand";
 import type { PatchSession } from "~/models/GitRepository";
+import { didCommandFail } from "~/models/commandOutcome";
+import { takeSnapshot } from "~/lib/graph/snapshot";
+import { keepsUnseenChange, type LineStep } from "~/lib/graph/steps";
+import type { GraphStep, RepoSnapshot } from "~/lib/graph/types";
 import { OPEN_PATCH_MARKER, type PatchAnswer } from "~/models/git/patch";
 import { resolvePath } from "~/lib/utils";
 import { SimulationSession } from "~/simulation/session";
@@ -111,6 +120,13 @@ export function useSimulation(scenario: Scenario) {
     const [announcements, setAnnouncements] = useState<{ id: number; text: string }[]>([]);
     // Bumped after every action so views that read the repository directly (the file list) refresh.
     const [revision, setRevision] = useState(0);
+    // The last command with the repository before and after it, for the graph's explain card. The
+    // graph only shows a step while the repository is still as the step left it.
+    const [graphStep, setGraphStep] = useState<GraphStep | null>(null);
+    const [seenGraphStep, setSeenGraphStep] = useState(0);
+    const stepCounter = useRef(0);
+    const lineStep = useRef<LineStep | null>(null);
+    const markGraphStepSeen = useCallback((id: number) => setSeenGraphStep(seen => Math.max(seen, id)), []);
 
     const queue = useRef<QueueItem[]>([]);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -272,6 +288,8 @@ export function useSimulation(scenario: Scenario) {
         setEditor(CLOSED_EDITOR);
         setPatchSession(null);
         setIsCommitDialogOpen(false);
+        setGraphStep(null);
+        lineStep.current = null;
         // Where the colleague's history ends and yours begins.
         setTerminalOutput([
             ...session.scrollback,
@@ -310,14 +328,43 @@ export function useSimulation(scenario: Scenario) {
         [session],
     );
 
+    /** Show the graph one command (or one typed line) of the player's. */
+    const showGraphStep = useCallback(
+        (step: { command: string; before: RepoSnapshot; failed: boolean }) => {
+            stepCounter.current += 1;
+            const next: GraphStep = {
+                ...step,
+                id: stepCounter.current,
+                after: takeSnapshot(session.gitRepository),
+            };
+            setGraphStep(shown => (keepsUnseenChange(shown, next, seenGraphStepRef.current) ? shown : next));
+        },
+        [session],
+    );
+    const seenGraphStepRef = useRef(0);
+    seenGraphStepRef.current = seenGraphStep;
+
     const runAndShow = useCallback(
         (command: string) => {
             const headBefore = session.gitRepository.getHeadCommitId();
+            const snapshotBefore = takeSnapshot(session.gitRepository);
             const { output: raw, events } = session.run(command);
             const editorRequest = raw.find(line => line.startsWith(OPEN_EDITOR_MARKER));
             const mergetoolRequest = raw.find(line => line.startsWith(OPEN_MERGETOOL_MARKER));
             const output = raw.filter(line => !isUiMarker(line));
             append(output);
+            // The graph tells the command from the opened editor or hunk picker that finishes it
+            // later; only a command that has run to its end is a step.
+            if (!editorRequest && !mergetoolRequest && !raw.includes(OPEN_PATCH_MARKER)) {
+                const failed = didCommandFail(output, command);
+                const line = lineStep.current;
+                if (line) {
+                    line.command = line.command ? `${line.command}${line.separator}${command}` : command;
+                    line.failed ||= failed;
+                } else {
+                    showGraphStep({ command, before: snapshotBefore, failed });
+                }
+            }
             if (editorRequest) openFileEditor(editorRequest.substring(OPEN_EDITOR_MARKER.length));
             if (mergetoolRequest) openMergetoolEditor(mergetoolRequest.substring(OPEN_MERGETOOL_MARKER.length));
             // `git add -p` asks about each hunk; the hunk picker asks instead, and what it changes is
@@ -333,7 +380,7 @@ export function useSimulation(scenario: Scenario) {
             }
             handleEvents(events);
         },
-        [append, handleEvents, openFileEditor, openMergetoolEditor, session],
+        [append, handleEvents, openFileEditor, openMergetoolEditor, session, showGraphStep],
     );
 
     const handleCommand = useCallback(
@@ -360,6 +407,35 @@ export function useSimulation(scenario: Scenario) {
             runAndShow(command);
         },
         [append, openFileEditor, runAndShow],
+    );
+
+    /**
+     * Run a line the player typed: each command of `a && b` / `a; b` on its own, recorded as one
+     * step, the way the game's terminal does.
+     */
+    const handleCommandLine = useCallback(
+        (line: string) => {
+            const run: LineStep = {
+                before: takeSnapshot(session.gitRepository),
+                command: "",
+                failed: false,
+                separator: "",
+            };
+            lineStep.current = run;
+            try {
+                let rest = line;
+                for (const part of splitChainedCommands(line)) {
+                    const at = rest.indexOf(part);
+                    run.separator = rest.slice(0, at).trim().endsWith(";") ? "; " : " && ";
+                    rest = rest.slice(at + part.length);
+                    handleCommand(part);
+                }
+            } finally {
+                lineStep.current = null;
+            }
+            if (run.command) showGraphStep({ command: run.command, before: run.before, failed: run.failed });
+        },
+        [handleCommand, session, showGraphStep],
     );
 
     const handleFileEdit = useCallback(
@@ -493,8 +569,12 @@ export function useSimulation(scenario: Scenario) {
                 currentFile: { name: editor.name, content: editor.content },
                 isCommitDialogOpen,
                 patchSession,
+                graphStep,
+                seenGraphStep,
 
                 handleCommand,
+                handleCommandLine,
+                markGraphStepSeen,
                 handleNextLevel: () => null,
                 handleFileEdit,
                 resetCurrentLevel: restart,
@@ -534,7 +614,11 @@ export function useSimulation(scenario: Scenario) {
             editor,
             isCommitDialogOpen,
             patchSession,
+            graphStep,
+            seenGraphStep,
             handleCommand,
+            handleCommandLine,
+            markGraphStepSeen,
             handleFileEdit,
             restart,
             noop,
