@@ -125,7 +125,8 @@ export function createAndSwitch(
     // Check the move would succeed before creating the branch, so a refused switch leaves nothing behind.
     if (target !== headId && !options.force) {
         repo.createBranch(name, target, true);
-        const result = repo.moveHead({ branch: name });
+        // `from`: if `name` is the branch checked out, creating it just moved HEAD's commit too.
+        const result = repo.moveHead({ branch: name }, { from: headId });
         if (!result.ok) {
             if (existed && previousTip) repo.createBranch(name, previousTip, true);
             else repo.deleteBranch(name);
@@ -133,7 +134,7 @@ export function createAndSwitch(
         }
     } else {
         repo.createBranch(name, target, true);
-        const result = repo.moveHead({ branch: name }, { force: options.force });
+        const result = repo.moveHead({ branch: name }, { force: options.force, from: headId });
         if (!result.ok) return result.error;
     }
 

@@ -6,6 +6,7 @@ const terminal = {
         "प्लेग्राउंड मोड सक्रिय। Git कमांड के साथ स्वतंत्र रूप से प्रयोग करें। मदद के लिए 'help' टाइप करें।",
     "terminal.levelCompleted": "स्तर पूर्ण! 🎉 'next' टाइप करें या \"अगला स्तर\" बटन पर क्लिक करें।",
     "terminal.enterCommand": "एक कमांड दर्ज करें...",
+    "terminal.help": "मदद",
     "terminal.typeNext": "जारी रखने के लिए 'next' टाइप करें या \"अगला स्तर\" बटन पर क्लिक करें।",
     "terminal.fileSaved": "फ़ाइल सहेजी गई: {path}",
     "terminal.fileRemoved": "फ़ाइल हटाई गई: {path}",
