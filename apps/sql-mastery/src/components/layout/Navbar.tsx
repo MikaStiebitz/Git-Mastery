@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpen, FlaskConical, GitBranch, GraduationCap, Home } from "lucide-react";
+import { useOptionalAccount } from "@mastery/account/AuthProvider";
+import { BookOpen, FlaskConical, GitBranch, GraduationCap, Home, School } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -29,6 +30,7 @@ export function Navbar() {
     // On a level page, "Courses" leads back to that level's course; elsewhere to the current one.
     const levelId = /^\/levels\/([^/]+)/.exec(pathname)?.[1];
     const levelCourse = levelId ? findLevel(levelId)?.course : undefined;
+    const accountsOn = useOptionalAccount()?.enabled === true;
 
     const links = [
         { href: "/", label: t("nav.home"), icon: Home, current: pathname === "/" },
@@ -45,6 +47,17 @@ export function Navbar() {
             icon: FlaskConical,
             current: pathname.startsWith("/playground"),
         },
+        // Classes need an account, so the link exists only in builds that have one.
+        ...(accountsOn
+            ? [
+                  {
+                      href: "/classroom/",
+                      label: t("classroom.nav"),
+                      icon: School,
+                      current: pathname.startsWith("/classroom"),
+                  },
+              ]
+            : []),
     ];
 
     return (
