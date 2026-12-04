@@ -318,6 +318,18 @@ describe("a class page", () => {
         expect(screen.getByRole("switch", { name: "New learners can join" })).toBeChecked();
     });
 
+    it("copies the code and says so, without renaming the button", async () => {
+        const writeText = vi.fn(async () => {});
+        vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+        stubWorker({ "GET /v1/classes/5?app=sql": () => json({ view: "teacher", class: detail() }) });
+        signIn();
+        renderPage(<ClassPage />);
+        fireEvent.click(await screen.findByRole("button", { name: "Copy code" }));
+        await waitFor(() => expect(screen.getAllByRole("status").some(el => el.textContent === "Copied")).toBe(true));
+        expect(writeText).toHaveBeenCalledWith("ABCD-EFGH");
+        expect(screen.getByRole("button", { name: "Copy code" })).toBeVisible();
+    });
+
     it("shows each learner's progress per course and per level", async () => {
         stubWorker({ "GET /v1/classes/5?app=sql": () => json({ view: "teacher", class: detail([anna, bob]) }) });
         signIn();

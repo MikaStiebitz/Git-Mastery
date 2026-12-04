@@ -165,17 +165,28 @@ export function CopyButton({ text, label, className = "" }: { text: string; labe
         return () => clearTimeout(timer);
     }, [state]);
 
+    // The spoken status sits beside the button, not in it: inside, it would become part of the
+    // button's name ("Copy code Copied") instead of being announced.
     return (
-        <button
-            type="button"
-            onClick={() => void copyText(text).then(ok => setState(ok ? "copied" : "failed"))}
-            className={`btn-arcade btn-arcade-sm btn-arcade-night ${className}`}>
-            {state === "copied" ? (
-                <Check className="text-gm-lime h-4 w-4" aria-hidden="true" />
-            ) : (
-                <Copy className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{label}</span>
+        <>
+            <button
+                type="button"
+                onClick={() => void copyText(text).then(ok => setState(ok ? "copied" : "failed"))}
+                className={`btn-arcade btn-arcade-sm btn-arcade-night ${className}`}>
+                {state === "copied" ? (
+                    <Check className="text-gm-lime h-4 w-4" aria-hidden="true" />
+                ) : (
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+                <span>{label}</span>
+                {state !== "idle" && (
+                    <span
+                        className={`text-xs ${state === "copied" ? "text-gm-lime" : "text-gm-gold"}`}
+                        aria-hidden="true">
+                        {state === "copied" ? t("classroom.invite.copied") : t("classroom.invite.copyFailed")}
+                    </span>
+                )}
+            </button>
             <span role="status" className="sr-only">
                 {state === "copied"
                     ? t("classroom.invite.copied")
@@ -183,12 +194,7 @@ export function CopyButton({ text, label, className = "" }: { text: string; labe
                       ? t("classroom.invite.copyFailed")
                       : ""}
             </span>
-            {state !== "idle" && (
-                <span className={`text-xs ${state === "copied" ? "text-gm-lime" : "text-gm-gold"}`} aria-hidden="true">
-                    {state === "copied" ? t("classroom.invite.copied") : t("classroom.invite.copyFailed")}
-                </span>
-            )}
-        </button>
+        </>
     );
 }
 
