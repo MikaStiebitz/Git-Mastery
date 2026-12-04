@@ -102,7 +102,7 @@ export function CourseMap({ courseParam }: { courseParam: string | null }) {
                                 aria-controls={`${tabsId}-panel`}
                                 tabIndex={selected ? 0 : -1}
                                 onClick={() => select(course)}
-                                className="sheet-switch min-h-14 min-w-0 flex-1 py-2 text-start sm:flex-none">
+                                className="sheet-switch min-h-14 min-w-0 flex-1 py-2 text-start max-sm:gap-1.5 max-sm:px-2.5 sm:flex-none">
                                 <span
                                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border-2 [font-family:var(--font-code)] text-xs ${
                                         done
@@ -120,9 +120,13 @@ export function CourseMap({ courseParam }: { courseParam: string | null }) {
                                         <Lock className="h-3.5 w-3.5" />
                                     )}
                                 </span>
+                                {/* On a phone two tabs share the width: the name and the status wrap
+                                    there instead of being cut ("Fortgeschritt…"). */}
                                 <span className="min-w-0">
-                                    <span className="block truncate">{pick(course.title)}</span>
-                                    <span className="text-gm-ink-dim block truncate [font-family:var(--font-code)] text-xs font-normal">
+                                    <span className="block break-words max-sm:whitespace-normal sm:truncate">
+                                        {pick(course.title)}
+                                    </span>
+                                    <span className="text-gm-ink-dim block [font-family:var(--font-code)] text-xs font-normal break-words max-sm:whitespace-normal sm:truncate">
                                         {!open && <span className="sr-only">{t("home.levelState.locked")}, </span>}
                                         {status}
                                     </span>
@@ -303,7 +307,9 @@ function useLevelState(levelId: string) {
 function LevelRow({ levelId }: { levelId: string }) {
     const { t } = useI18n();
     const { entry, record, open, code, label, title } = useLevelState(levelId);
-    const row = "border-gm-rule grid min-h-12 grid-cols-[4.25rem_minmax(0,1fr)_auto] items-stretch border-t";
+    // On a phone the number column and the start chip shrink, so a level's name keeps two lines at most.
+    const row =
+        "border-gm-rule grid min-h-12 grid-cols-[3.25rem_minmax(0,1fr)_auto] items-stretch border-t sm:grid-cols-[4.25rem_minmax(0,1fr)_auto]";
     const codeCell =
         "bg-gm-gutter border-gm-line flex items-center justify-center border-e [font-family:var(--font-code)] text-xs";
 
@@ -335,7 +341,7 @@ function LevelRow({ levelId }: { levelId: string }) {
                                 className="border-gm-cyan-edge bg-gm-cyan text-gm-void flex items-center gap-1 rounded-[6px] border-2 px-2 py-0.5 text-xs font-bold shadow-[0_2px_0_var(--color-gm-cyan-edge)]"
                                 aria-hidden="true">
                                 <Play className="h-3 w-3 fill-current rtl:rotate-180" />
-                                {t("courses.startLevel")}
+                                <span className="max-sm:hidden">{t("courses.startLevel")}</span>
                             </span>
                         )}
                     </span>
