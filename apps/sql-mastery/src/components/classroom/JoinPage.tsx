@@ -200,7 +200,9 @@ function PreviewCard({
                 ) : (
                     <div className="space-y-3">
                         <p className="text-gm-ink-soft text-sm">
-                            {t("classroom.join.as", { username: account.username ?? "" })}
+                            {t(preview.joinOpen ? "classroom.join.as" : "classroom.join.signedInAs", {
+                                username: account.username ?? "",
+                            })}
                         </p>
                         <button
                             type="button"

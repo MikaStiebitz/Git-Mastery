@@ -533,6 +533,7 @@ describe("the join page", () => {
         signIn("anna", "student");
         renderPage(<JoinPage />);
         expect(await screen.findByText(/If you're already in it, you can still open it/)).toBeVisible();
+        expect(screen.getByText("Signed in as anna.")).toBeVisible();
         fireEvent.click(screen.getByRole("button", { name: "Open class" }));
         await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/classroom/class/?id=5"));
         expect(worker.asked("POST /v1/classes/join?app=sql")).toBe(true);

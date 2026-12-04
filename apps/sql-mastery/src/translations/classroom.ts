@@ -85,6 +85,7 @@ const en = {
     "classroom.join.signedOut":
         "Sign in or create a free account to join. Your teacher then sees which levels you finished in this class.",
     "classroom.join.as": "You join as {username}.",
+    "classroom.join.signedInAs": "Signed in as {username}.",
     "classroom.join.action": "Join class",
     "classroom.join.busy": "Joining …",
     "classroom.join.teacherTitle": "Teacher accounts can't join classes",
@@ -285,6 +286,7 @@ const de: Record<keyof typeof en, string> = {
     "classroom.join.signedOut":
         "Melde dich an oder erstelle ein kostenloses Konto, um beizutreten. Deine Lehrkraft sieht dann, welche Level du in dieser Klasse geschafft hast.",
     "classroom.join.as": "Du trittst als {username} bei.",
+    "classroom.join.signedInAs": "Angemeldet als {username}.",
     "classroom.join.action": "Klasse beitreten",
     "classroom.join.busy": "Beitritt läuft …",
     "classroom.join.teacherTitle": "Lehrkraft-Konten können keiner Klasse beitreten",
