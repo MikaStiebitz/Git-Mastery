@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, FlaskConical, GitBranch, Home } from "lucide-react";
+import { BookOpen, FlaskConical, GitBranch, GraduationCap, Home } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -15,7 +15,7 @@ import { Brand } from "./Brand";
 
 /**
  * A lean version of Git Mastery's bar: the same sticky void strip with a 2px rule, the keycap, the
- * pill-shaped chips. SQL Mastery has three destinations, so there is no drawer: on a phone they
+ * pill-shaped chips. SQL Mastery has four destinations, so there is no drawer: on a phone they
  * shrink to icons and stay where they are.
  */
 export function Navbar() {
@@ -38,6 +38,7 @@ export function Navbar() {
             icon: BookOpen,
             current: pathname.startsWith("/levels"),
         },
+        { href: "/learn/", label: t("learn.nav"), icon: GraduationCap, current: pathname.startsWith("/learn") },
         {
             href: "/playground/",
             label: t("nav.playground"),

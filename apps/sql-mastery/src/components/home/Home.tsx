@@ -8,6 +8,7 @@ import { useI18n } from "~/contexts/LanguageContext";
 import { courseLevels, levelPath } from "~/content";
 import { currentCourse, EMPTY_PROGRESS, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
 
+import { LearnTeaser } from "../learn/LearnTeaser";
 import { PageLayout } from "../layout/PageLayout";
 import { CourseMap, CourseMapFromUrl } from "./CourseMap";
 import { Features } from "./Features";
@@ -201,6 +202,8 @@ export function Home() {
                         <Suspense fallback={<CourseMap courseParam={null} />}>
                             <CourseMapFromUrl />
                         </Suspense>
+
+                        <LearnTeaser />
                     </div>
                 </section>
 
