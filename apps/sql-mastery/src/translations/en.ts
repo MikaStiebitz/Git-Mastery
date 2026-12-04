@@ -1,4 +1,5 @@
 import { accountTranslations } from "./account";
+import { builderStrings } from "./builder";
 import { coursesEn } from "./courses";
 
 /** English UI strings. Level texts live with the levels (src/content). */
@@ -165,6 +166,7 @@ export const en = {
     "notFound.home": "Back home",
 
     ...accountTranslations.en,
+    ...builderStrings.en,
 } as const;
 
 export type TranslationKey = keyof typeof en;

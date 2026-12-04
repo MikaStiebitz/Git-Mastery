@@ -10,7 +10,7 @@
  * keeps it locally and sends it again, so deploying the Worker after the site loses nothing.
  */
 export const SQL_LEVEL_IDS: readonly string[] = [
-    // Beginner course
+    // Beginner course (beginner)
     "select-all",
     "pick-columns",
     "calculate",
@@ -29,4 +29,28 @@ export const SQL_LEVEL_IDS: readonly string[] = [
     "update",
     "delete",
     "create-table",
+    // Advanced course (sql-advanced)
+    "count-rows",
+    "count-null",
+    "sum-avg",
+    "min-max",
+    "group-by",
+    "group-sum",
+    "having",
+    "group-month",
+    "inner-join",
+    "join-three",
+    "left-join",
+    "left-join-count",
+    "join-revenue",
+    "self-join",
+    "case",
+    "coalesce",
+    "string-functions",
+    "date-functions",
+    "subquery-scalar",
+    "subquery-in",
+    "union",
+    "insert-select",
+    "update-subquery",
 ];

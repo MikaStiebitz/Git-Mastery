@@ -8,14 +8,17 @@ import type { ReactNode } from "react";
 import { useI18n } from "~/contexts/LanguageContext";
 import { ACCOUNT_API_URL } from "~/env";
 import { ACCOUNT_APP, ACCOUNT_APP_NAME, accountOutbox } from "~/lib/accountSync";
-import { nextOpenLevel, readProgress, replaceLevels, subscribeProgress } from "~/lib/progress";
+import { currentCourse, nextOpenLevel, readProgress, replaceLevels, subscribeProgress } from "~/lib/progress";
 
 /** SQL Mastery's progress as the account sync sees it: level records, and the next open level. */
 export const sqlProgressSource: LevelProgressSource = {
     read: () => readProgress().levels,
     write: replaceLevels,
     subscribe: subscribeProgress,
-    cursor: () => nextOpenLevel(readProgress())?.level.id ?? null,
+    cursor: () => {
+        const progress = readProgress();
+        return nextOpenLevel(progress, currentCourse(progress))?.level.id ?? null;
+    },
 };
 
 /**

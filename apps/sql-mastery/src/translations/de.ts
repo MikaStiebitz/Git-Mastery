@@ -1,4 +1,5 @@
 import { accountTranslations } from "./account";
+import { builderStrings } from "./builder";
 import { coursesDe } from "./courses";
 import type { TranslationKey } from "./en";
 
@@ -168,4 +169,5 @@ export const de: Record<TranslationKey, string> = {
     "notFound.home": "Zur Startseite",
 
     ...accountTranslations.de,
+    ...builderStrings.de,
 };

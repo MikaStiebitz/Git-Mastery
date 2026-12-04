@@ -44,8 +44,8 @@ describe("the app registry", () => {
 });
 
 describe("the SQL catalog", () => {
-    it("has the beginner course's 18 levels, each once", () => {
-        expect(SQL_LEVEL_IDS).toHaveLength(18);
+    it("has the beginner (18) and advanced (23) courses' levels, each once", () => {
+        expect(SQL_LEVEL_IDS).toHaveLength(41);
         expect(new Set(SQL_LEVEL_IDS).size).toBe(SQL_LEVEL_IDS.length);
         for (const id of SQL_LEVEL_IDS) expect(id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
     });

@@ -12,15 +12,16 @@ import {
     RotateCw,
     TriangleAlert,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { tabComplete, type Completion } from "~/lib/completion";
 
 import { ResultTable } from "./ResultTable";
+import { useConsoleDraft } from "./useConsoleDraft";
 import type { ConsoleEntry, SqlConsoleState } from "./useSqlConsole";
 
-interface SqlConsoleProps {
+export interface SqlConsoleProps {
     console: SqlConsoleState;
     /** Shown in the title bar, like a shell shows its working directory. */
     path: string;
@@ -28,6 +29,10 @@ interface SqlConsoleProps {
     placeholder?: string;
     /** Rendered after the output, e.g. the level-complete banner. */
     footer?: ReactNode;
+    /** Rendered right above the input, e.g. the toolbox. */
+    toolbar?: ReactNode;
+    /** Only the output: while the builder writes the statements, the input would compete with it. */
+    inputHidden?: boolean;
     onReset?: () => void;
     resetLabel?: string;
     className?: string;
@@ -126,30 +131,25 @@ export function SqlConsole({
     path,
     placeholder,
     footer,
+    toolbar,
+    inputHidden = false,
     onReset,
     resetLabel,
     className = "",
     autoFocus = false,
 }: SqlConsoleProps) {
     const { t } = useI18n();
-    const [text, setText] = useState("");
+    // The page's draft when it shares one (toolbox, builder), otherwise the console's own.
+    const ownDraft = useConsoleDraft();
+    const draft = sql.draft ?? ownDraft;
+    const { text, inputRef } = draft;
     const [completion, setCompletion] = useState<Completion>();
     const [needsSemicolon, setNeedsSemicolon] = useState(false);
-    const inputRef = useRef<HTMLTextAreaElement>(null);
     const outputRef = useRef<HTMLDivElement>(null);
     const history = useRef<string[]>([]);
     const historyIndex = useRef<number | null>(null);
-    const draft = useRef("");
-    /** Where the caret goes once React has written a programmatic change into the input. */
-    const pendingCaret = useRef<number | null>(null);
-
-    useLayoutEffect(() => {
-        const input = inputRef.current;
-        if (input && pendingCaret.current !== null) {
-            input.selectionStart = input.selectionEnd = pendingCaret.current;
-            pendingCaret.current = null;
-        }
-    }, [text]);
+    /** What was typed before browsing the history, to come back to. */
+    const unsent = useRef("");
 
     const context = useMemo(
         () => ({
@@ -166,51 +166,39 @@ export function SqlConsole({
     }, [sql.entries, footer]);
 
     useEffect(() => {
-        if (!autoFocus || sql.status !== "ready") return;
+        if (!autoFocus || inputHidden || sql.status !== "ready") return;
         // Not on touch screens: focusing would throw the keyboard over the task text.
         if (window.matchMedia("(pointer: coarse)").matches) return;
         inputRef.current?.focus({ preventScroll: true });
-    }, [autoFocus, sql.status]);
+    }, [autoFocus, inputHidden, sql.status, inputRef]);
 
     const submit = () => {
         if (!text.trim() || sql.busy || sql.status !== "ready") return;
         const entry = text.trim();
         if (history.current[history.current.length - 1] !== entry) history.current.push(entry);
         historyIndex.current = null;
-        setText("");
+        draft.setDraft("");
         setCompletion(undefined);
         setNeedsSemicolon(false);
         void sql.run(entry);
     };
 
-    /**
-     * Puts `value` in the input with the caret at `caret`. When the text does not change, React skips
-     * the render, so the caret is placed right away instead of waiting for one: a caret left pending
-     * would jump back on the next keystroke and scramble what the learner types.
-     */
-    const replaceText = (value: string, caret = value.length) => {
-        const input = inputRef.current;
-        if (value === text) {
-            if (input) input.selectionStart = input.selectionEnd = caret;
-            return;
-        }
-        setText(value);
-        pendingCaret.current = caret;
-    };
+    /** Puts `value` in the input with the caret at `caret`. */
+    const replaceText = (value: string, caret = value.length) => draft.setDraft(value, caret);
 
     const browseHistory = (direction: -1 | 1) => {
         const entries = history.current;
         if (entries.length === 0) return false;
         if (historyIndex.current === null) {
             if (direction === 1) return false;
-            draft.current = text;
+            unsent.current = text;
             historyIndex.current = entries.length;
         }
         const next = historyIndex.current + direction;
         if (next < 0) return true;
         if (next >= entries.length) {
             historyIndex.current = null;
-            replaceText(draft.current);
+            replaceText(unsent.current);
             return true;
         }
         historyIndex.current = next;
@@ -337,7 +325,8 @@ export function SqlConsole({
                 {footer}
             </div>
 
-            <div className="border-gm-line border-t-2">
+            <div className="border-gm-line border-t-2" hidden={inputHidden}>
+                {toolbar}
                 {completion && (
                     <div
                         className="border-gm-line text-gm-ink-dim flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-1.5 [font-family:var(--font-code)] text-xs"
@@ -365,7 +354,7 @@ export function SqlConsole({
                         value={text}
                         rows={1}
                         onChange={event => {
-                            setText(event.target.value);
+                            draft.type(event.target.value);
                             setCompletion(undefined);
                             if (isCompleteStatement(event.target.value)) setNeedsSemicolon(false);
                         }}

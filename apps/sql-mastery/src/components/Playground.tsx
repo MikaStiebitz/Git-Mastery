@@ -2,13 +2,16 @@
 
 import { Card, CardContent } from "@mastery/ui/card";
 import { Database } from "lucide-react";
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { DATASETS, findDataset, type Dataset } from "~/content";
+import { useWriteMode } from "~/lib/builderMode";
 import { currentCourse, useHydrated, useProgress } from "~/lib/progress";
+import { withTable } from "~/lib/queryBuilder";
 
-import { SqlConsole } from "./console/SqlConsole";
+import { useQueryBuilder } from "./builder/useQueryBuilder";
+import { tablePicks, WriteColumn } from "./builder/WriteColumn";
 import { useSqlConsole } from "./console/useSqlConsole";
 import { TablesPanel } from "./TablesPanel";
 import { PageLayout } from "./layout/PageLayout";
@@ -121,20 +124,48 @@ function PlaygroundConsole({ dataset }: { dataset: Dataset }) {
     const { t } = useI18n();
     const seed = dataset.schema + dataset.visible;
     const sql = useSqlConsole({ seed });
+    const [mode, setMode] = useWriteMode();
+    const builder = useQueryBuilder(undefined);
+    const building = mode === "builder";
+
+    // The builder starts on the first table once the database is open, and moves to it again when
+    // another dataset no longer has the table it was on.
+    const tables = sql.schema.map(table => table.name);
+    const firstTable = tables[0];
+    const knowsTable = !builder.model.table || tables.includes(builder.model.table);
+    const { model, setModel } = builder;
+    useEffect(() => {
+        if (firstTable && (!model.table || !knowsTable)) setModel(withTable(model, firstTable));
+    }, [firstTable, knowsTable, model, setModel]);
 
     return (
         <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-            <SqlConsole
-                console={sql}
-                path={`~/${t("playground.path")}/${dataset.id}.db`}
-                onReset={() => void sql.reset()}
-                resetLabel={t("playground.reset")}
-                autoFocus
-                className="h-[520px] lg:h-[680px]"
+            <WriteColumn
+                sql={sql}
+                builder={builder}
+                mode={mode}
+                onModeChange={setMode}
+                builderAvailable
+                console={{
+                    path: `~/${t("playground.path")}/${dataset.id}.db`,
+                    onReset: () => void sql.reset(),
+                    resetLabel: t("playground.reset"),
+                }}
+                consoleClassName="h-[520px] lg:h-[624px]"
+                outputClassName="h-[360px] sm:h-[400px]"
             />
-            <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[680px]">
+            <Card
+                className={`flex min-w-0 flex-col overflow-hidden lg:h-[680px] ${
+                    building ? "lg:sticky lg:top-4" : ""
+                }`}>
                 <CardContent className="flex min-h-[360px] flex-1 flex-col p-3 sm:p-5">
-                    <TablesPanel dbId={sql.dbId} seed={seed} schema={sql.schema} dataVersion={sql.dataVersion} />
+                    <TablesPanel
+                        dbId={sql.dbId}
+                        seed={seed}
+                        schema={sql.schema}
+                        dataVersion={sql.dataVersion}
+                        {...tablePicks(builder, building)}
+                    />
                 </CardContent>
             </Card>
         </div>

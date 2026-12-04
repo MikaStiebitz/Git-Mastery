@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { useI18n } from "~/contexts/LanguageContext";
 import {
+    ALL_LEVELS,
     courseLevels,
     coursePath,
     findCourse,
@@ -29,6 +30,7 @@ import {
     visibleSeed,
     type LevelEntry,
 } from "~/content";
+import { useWriteMode } from "~/lib/builderMode";
 import { getEngine } from "~/lib/engine";
 import { countsForGrading, feedbackFor } from "~/lib/feedback";
 import { usedTheTool } from "~/lib/objectives";
@@ -43,13 +45,18 @@ import {
     useProgress,
     type Stars,
 } from "~/lib/progress";
+import { startModel } from "~/lib/queryBuilder";
+import { expandTemplate, getToolbox, insertSnippet, toolStates, type Tool } from "~/lib/toolbox";
 
-import { SqlConsole } from "./console/SqlConsole";
-import { useSqlConsole } from "./console/useSqlConsole";
+import { useQueryBuilder } from "./builder/useQueryBuilder";
+import { tablePicks, WriteColumn } from "./builder/WriteColumn";
+import { holeKey, useSqlConsole } from "./console/useSqlConsole";
 import { RichText } from "./RichText";
 import { StarRow } from "./StarRow";
 import { TablesPanel } from "./TablesPanel";
 import { PageLayout } from "./layout/PageLayout";
+import { Glossary } from "./toolbox/Glossary";
+import { ToolboxStrip } from "./toolbox/ToolboxStrip";
 
 type Panel = "task" | "tables";
 
@@ -71,6 +78,9 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     const [showHints, setShowHints] = useState(false);
     const [toolUsed, setToolUsed] = useState(false);
     const [solvedStars, setSolvedStars] = useState<Stars>();
+    /** The latest script and the keywords the grader missed in it, for the toolbox's chips. */
+    const [lastScript, setLastScript] = useState("");
+    const [missingKeywords, setMissingKeywords] = useState<string[]>([]);
     const scripts = useRef<string[]>([]);
     const mistakes = useRef(0);
     /** The engine's restart count after the last script, to tell whether the next one caused one. */
@@ -90,6 +100,8 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
             // SQLite keeps the statements of a script that ran before the one that failed or was
             // stopped for taking too long.
             if (countsForGrading(script, outcome, workerRestarted)) scripts.current.push(script);
+            setLastScript(script);
+            setMissingKeywords([]);
             // A stopped script gets no verdict: its message is on screen, and grading it now would
             // only make the learner wait for the same timeout again.
             if (!outcome.ok && outcome.timedOut) return undefined;
@@ -108,6 +120,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                     task,
                     history: scripts.current,
                 });
+                setMissingKeywords(result.missingKeywords);
                 if (usedTheTool(entry.level, script, outcome, result)) setToolUsed(true);
                 if (result.passed) {
                     const stars = starsFor(mistakes.current);
@@ -132,9 +145,38 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
         mistakes.current = 0;
         setToolUsed(false);
         setSolvedStars(undefined);
+        setLastScript("");
+        setMissingKeywords([]);
     }, []);
 
     const sql = useSqlConsole({ seed, onScript, onReset });
+
+    const [mode, setMode] = useWriteMode();
+    const start = useMemo(() => startModel(level), [level]);
+    const builder = useQueryBuilder(start);
+
+    const earlier = useMemo(
+        () =>
+            ALL_LEVELS.filter(item => item.course.id === course.id && item.number < entry.number).map(
+                item => item.level,
+            ),
+        [course.id, entry.number],
+    );
+    const toolbox = useMemo(() => getToolbox(level, earlier, sql.schema), [level, earlier, sql.schema]);
+    const toolState = useMemo(
+        () => toolStates(toolbox, lastScript, missingKeywords),
+        [toolbox, lastScript, missingKeywords],
+    );
+    const insertTool = (tool: Tool) =>
+        sql.draft.insertAtCaret((text, from, to) =>
+            insertSnippet(
+                text,
+                from,
+                to,
+                expandTemplate(tool.template, hole => t(holeKey(hole))),
+            ),
+        );
+    const building = mode === "builder" && start !== undefined;
 
     const solved = solvedStars !== undefined;
     const done = solved || Boolean(record);
@@ -180,8 +222,14 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     };
 
     return (
-        <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2">
-            <Card className="order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[640px]">
+        <div
+            className={`grid grid-cols-1 gap-3 sm:gap-4 ${
+                building ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "lg:grid-cols-2"
+            }`}>
+            <Card
+                className={`order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[640px] ${
+                    building ? "lg:sticky lg:top-4" : ""
+                }`}>
                 <CardHeader className="shrink-0 p-3 pb-3 sm:p-5 sm:pb-4">
                     <div
                         role="tablist"
@@ -265,6 +313,8 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                                 <RequirementChecklist items={objectives} />
                             </section>
 
+                            <Glossary toolbox={toolbox} />
+
                             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
                                 <Button
                                     variant="outline"
@@ -322,21 +372,31 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                                 schema={sql.schema}
                                 dataVersion={sql.dataVersion}
                                 initialTable={level.focusTable}
+                                {...tablePicks(builder, building)}
                             />
                         </div>
                     )}
                 </CardContent>
             </Card>
 
-            <SqlConsole
-                console={sql}
-                path={`~/${course.id}/${level.id}.db`}
-                placeholder={level.starter}
-                footer={banner}
-                onReset={() => void sql.reset()}
-                resetLabel={t("level.reset")}
-                autoFocus
-                className="order-2 h-[480px] sm:h-[540px] lg:order-1 lg:h-[640px]"
+            <WriteColumn
+                sql={sql}
+                builder={builder}
+                mode={mode}
+                onModeChange={setMode}
+                builderAvailable={start !== undefined}
+                onArm={() => setPanel("tables")}
+                toolbar={<ToolboxStrip toolbox={toolbox} states={toolState} onInsert={insertTool} />}
+                console={{
+                    path: `~/${course.id}/${level.id}.db`,
+                    placeholder: level.starter,
+                    footer: banner,
+                    onReset: () => void sql.reset(),
+                    resetLabel: t("level.reset"),
+                }}
+                consoleClassName="h-[480px] sm:h-[540px] lg:h-[584px]"
+                outputClassName="h-[360px] sm:h-[400px]"
+                className="order-2 lg:order-1"
             />
         </div>
     );

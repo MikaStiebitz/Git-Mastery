@@ -6,6 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "~/contexts/LanguageContext";
 import { announceEngineReady, getEngine } from "~/lib/engine";
 import type { Feedback } from "~/lib/feedback";
+import { expandTemplate, findTool, TOOL_CARDS, type HoleName } from "~/lib/toolbox";
+import type { TranslationKey } from "~/translations/en";
+
+import { useConsoleDraft, type ConsoleDraft } from "./useConsoleDraft";
 
 /**
  * The state behind one SQL console: a live database opened from a seed, what was typed and what
@@ -69,8 +73,14 @@ export function parseSchema(set: ResultSet | undefined): TableInfo[] {
     return tables;
 }
 
+/** The explanation of a toolbox keyword, by its id. */
+export const keywordKey = (id: string) => `toolbox.kw.${id}` as TranslationKey;
+/** The word a template shows for a hole. */
+export const holeKey = (hole: HoleName) => `toolbox.hole.${hole}` as const satisfies TranslationKey;
+
 export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions) {
     const { t } = useI18n();
+    const draft = useConsoleDraft();
     const [status, setStatus] = useState<ConsoleStatus>("loading");
     const [entries, setEntries] = useState<ConsoleEntry[]>([]);
     const [schema, setSchema] = useState<TableInfo[]>([]);
@@ -152,9 +162,37 @@ export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions)
                 case ".clear":
                     setEntries([]);
                     return;
-                case ".help":
-                    push({ kind: "command", input, lines: [t("console.help")], tone: "info" });
+                case ".help": {
+                    const query = args.join(" ");
+                    if (!query) {
+                        push({
+                            kind: "command",
+                            input,
+                            lines: [t("console.help"), t("toolbox.helpUsage")],
+                            tone: "info",
+                        });
+                        return;
+                    }
+                    const card = findTool(query);
+                    if (!card) {
+                        const keywords = TOOL_CARDS.map(tool => tool.id).join(", ");
+                        push({
+                            kind: "command",
+                            input,
+                            lines: [t("toolbox.helpUnknown", { keyword: query, keywords })],
+                            tone: "error",
+                        });
+                        return;
+                    }
+                    const pattern = expandTemplate(card.template, hole => t(holeKey(hole))).text;
+                    push({
+                        kind: "command",
+                        input,
+                        lines: [`${card.id}: ${t(keywordKey(card.id))}`, `${t("toolbox.pattern")}: ${pattern}`],
+                        tone: "info",
+                    });
                     return;
+                }
                 case ".tables": {
                     const names = schema.map(table => table.name);
                     push({
@@ -261,7 +299,11 @@ export function useSqlConsole({ seed, onScript, onReset }: UseSqlConsoleOptions)
         }
     }, [seed, push, refreshSchema, welcome]);
 
-    return { status, entries, schema, busy, dataVersion, dbId, run, reset };
+    return { status, entries, schema, busy, dataVersion, dbId, run, reset, draft };
 }
 
-export type SqlConsoleState = ReturnType<typeof useSqlConsole>;
+/**
+ * What a console shows and does. `draft` is optional: a console on its own keeps what is typed to
+ * itself, a page that writes into it (toolbox, builder) shares one.
+ */
+export type SqlConsoleState = Omit<ReturnType<typeof useSqlConsole>, "draft"> & { draft?: ConsoleDraft };
