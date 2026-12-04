@@ -113,7 +113,8 @@ export function Roster({
                         className="scroll-frame gm-scroll relative"
                         role="region"
                         tabIndex={0}
-                        aria-labelledby="roster-title">
+                        // Named after the course on show, so it differs from the section around it.
+                        aria-label={`${t("classroom.roster.title")}: ${pick(group.course.title)}`}>
                         <table className="sql-grid w-full min-w-max">
                             <caption className="sr-only">
                                 {t("classroom.roster.title")}: {pick(group.course.title)}
