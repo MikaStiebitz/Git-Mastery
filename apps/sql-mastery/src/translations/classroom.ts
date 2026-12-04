@@ -78,6 +78,10 @@ const en = {
     "classroom.join.teacher": "Teacher: {teacher}",
     "classroom.join.levels": "{count} levels",
     "classroom.join.closed": "This class isn't taking new learners right now. Ask your teacher to open it.",
+    "classroom.join.closedMember":
+        "This class isn't taking new learners right now. If you're already in it, you can still open it here.",
+    "classroom.join.signedOutClosed": "Already in this class? Sign in to open it.",
+    "classroom.join.openClass": "Open class",
     "classroom.join.signedOut":
         "Sign in or create a free account to join. Your teacher then sees which levels you finished in this class.",
     "classroom.join.as": "You join as {username}.",
@@ -181,6 +185,8 @@ const en = {
     "classroom.error.not_student": "Teacher accounts can't join classes.",
     "classroom.error.class_not_found": "No class has this code. Check it for typos, or ask your teacher.",
     "classroom.error.class_closed": "This class isn't taking new learners right now.",
+    "classroom.error.closed_not_member":
+        "This account isn't in the class, and the class isn't taking new learners right now. Ask your teacher to open it.",
     "classroom.error.class_full": "This class is full.",
     "classroom.error.too_many_classes": "This account has reached the maximum number of classes.",
     "classroom.error.invalid_code": "That isn't a class code. It has 8 letters and digits.",
@@ -272,6 +278,10 @@ const de: Record<keyof typeof en, string> = {
     "classroom.join.levels": "{count} Level",
     "classroom.join.closed":
         "Diese Klasse nimmt gerade keine neuen Lernenden auf. Bitte deine Lehrkraft, den Beitritt zu öffnen.",
+    "classroom.join.closedMember":
+        "Diese Klasse nimmt gerade niemanden neu auf. Bist du schon drin, kannst du sie hier trotzdem öffnen.",
+    "classroom.join.signedOutClosed": "Schon in dieser Klasse? Melde dich an, um sie zu öffnen.",
+    "classroom.join.openClass": "Klasse öffnen",
     "classroom.join.signedOut":
         "Melde dich an oder erstelle ein kostenloses Konto, um beizutreten. Deine Lehrkraft sieht dann, welche Level du in dieser Klasse geschafft hast.",
     "classroom.join.as": "Du trittst als {username} bei.",
@@ -377,6 +387,8 @@ const de: Record<keyof typeof en, string> = {
     "classroom.error.class_not_found":
         "Keine Klasse hat diesen Code. Prüf ihn auf Tippfehler oder frag deine Lehrkraft.",
     "classroom.error.class_closed": "Diese Klasse nimmt gerade keine neuen Lernenden auf.",
+    "classroom.error.closed_not_member":
+        "Mit diesem Konto bist du nicht in der Klasse, und sie nimmt gerade niemanden neu auf. Bitte deine Lehrkraft, den Beitritt zu öffnen.",
     "classroom.error.class_full": "Diese Klasse ist voll.",
     "classroom.error.too_many_classes": "Dieses Konto hat die Höchstzahl an Klassen erreicht.",
     "classroom.error.invalid_code": "Das ist kein Klassencode. Er hat 8 Buchstaben und Ziffern.",

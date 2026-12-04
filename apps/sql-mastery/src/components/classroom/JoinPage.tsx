@@ -147,6 +147,10 @@ function PreviewCard({
         }
         setBusy(false);
         if (result.code === "wrong_app") onWrongApp(result.app ?? "");
+        // Joining a class one is already in succeeds even while it is closed, so a refusal here
+        // means this account is not in it.
+        else if (result.code === "class_closed" && !preview.joinOpen)
+            setFailure({ ...result, code: "closed_not_member" });
         else setFailure(result);
     };
 
@@ -169,13 +173,20 @@ function PreviewCard({
                     <p className="text-gm-ink-soft mt-1">{t("classroom.join.teacher", { teacher: preview.teacher })}</p>
                 </div>
 
-                {!preview.joinOpen ? (
+                {/* A closed class still opens for its members: joining one is already in succeeds
+                    whether or not it is open, so a member who reopens the invite link is not stuck. */}
+                {!preview.joinOpen && (
                     <p className="text-gm-gold flex items-start gap-2 leading-relaxed">
                         <Lock className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-                        {t("classroom.join.closed")}
+                        {account.signedIn && account.role === "teacher"
+                            ? t("classroom.join.closed")
+                            : t("classroom.join.closedMember")}
                     </p>
-                ) : !account.signedIn ? (
-                    <SignInActions text={t("classroom.join.signedOut")} />
+                )}
+                {!account.signedIn ? (
+                    <SignInActions
+                        text={preview.joinOpen ? t("classroom.join.signedOut") : t("classroom.join.signedOutClosed")}
+                    />
                 ) : account.role === "teacher" ? (
                     <Outcome
                         title={t("classroom.join.teacherTitle")}
@@ -204,7 +215,11 @@ function PreviewCard({
                             ) : (
                                 <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                             )}
-                            {busy ? t("classroom.join.busy") : t("classroom.join.action")}
+                            {busy
+                                ? t("classroom.join.busy")
+                                : preview.joinOpen
+                                  ? t("classroom.join.action")
+                                  : t("classroom.join.openClass")}
                         </button>
                         {failure && <ErrorLine failure={failure} />}
                     </div>

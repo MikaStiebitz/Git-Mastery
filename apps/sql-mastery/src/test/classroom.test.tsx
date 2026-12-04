@@ -485,6 +485,58 @@ describe("the join page", () => {
         expect(worker.asked("POST /v1/classes/join?app=sql")).toBe(false);
     });
 
+    it("still opens a closed class for a learner who is already in it", async () => {
+        const worker = stubWorker({
+            "GET /v1/classes/preview?code=ABCDEFGH&app=sql": () =>
+                json({ app: "sql", name: "SQL 9a", teacher: "Frau_Lehmann", levelCount: 41, joinOpen: false }),
+            // The Worker answers a member's join with the class even while joining is closed.
+            "POST /v1/classes/join?app=sql": () =>
+                json({
+                    class: {
+                        id: 5,
+                        app: "sql",
+                        name: "SQL 9a",
+                        teacher: "Frau_Lehmann",
+                        note: "",
+                        levels: [...SQL_LEVEL_IDS],
+                        dueAt: null,
+                        joinedAt: T1,
+                    },
+                }),
+        });
+        signIn("anna", "student");
+        renderPage(<JoinPage />);
+        expect(await screen.findByText(/If you're already in it, you can still open it/)).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "Open class" }));
+        await waitFor(() => expect(navigation.push).toHaveBeenCalledWith("/classroom/class/?id=5"));
+        expect(worker.asked("POST /v1/classes/join?app=sql")).toBe(true);
+    });
+
+    it("says plainly when a closed class does not have this account in it", async () => {
+        stubWorker({
+            "GET /v1/classes/preview?code=ABCDEFGH&app=sql": () =>
+                json({ app: "sql", name: "SQL 9a", teacher: "Frau_Lehmann", levelCount: 41, joinOpen: false }),
+            "POST /v1/classes/join?app=sql": () => json({ error: "class_closed" }, 403),
+        });
+        signIn("anna", "student");
+        renderPage(<JoinPage />, "de");
+        fireEvent.click(await screen.findByRole("button", { name: "Klasse öffnen" }));
+        expect(await screen.findByRole("alert")).toHaveTextContent(
+            "Mit diesem Konto bist du nicht in der Klasse, und sie nimmt gerade niemanden neu auf.",
+        );
+        expect(navigation.push).not.toHaveBeenCalled();
+    });
+
+    it("asks a signed-out visitor to sign in to open a closed class", async () => {
+        stubWorker({
+            "GET /v1/classes/preview?code=ABCDEFGH&app=sql": () =>
+                json({ app: "sql", name: "SQL 9a", teacher: "Frau_Lehmann", levelCount: 41, joinOpen: false }),
+        });
+        renderPage(<JoinPage />);
+        expect(await screen.findByText("Already in this class? Sign in to open it.")).toBeVisible();
+        expect(within(screen.getByRole("main")).getByRole("button", { name: "Sign in" })).toBeVisible();
+    });
+
     it("asks for the code when the link carries none, or a broken one", async () => {
         stubWorker({});
         navigation.params = new URLSearchParams("code=abc");
