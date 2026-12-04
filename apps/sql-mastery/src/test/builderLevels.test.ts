@@ -90,18 +90,9 @@ describe("the builder on the beginner course", () => {
 describe("the builder on the other courses", () => {
     const others = ALL_LEVELS.filter(entry => entry.course.id !== "beginner");
 
-    // Whatever it offers there must be solvable with it, like on the beginner course.
-    it.each(others.filter(entry => startModel(entry.level)).map(entry => entry.level.id))(
-        "solves %s with SQL the builder writes",
-        async id => {
-            const entry = others.find(item => item.level.id === id)!;
-            const datasets = { visible: visibleSeed(entry.course), hidden: hiddenSeed(entry.course) };
-            const schema = await schemaOf(datasets.visible);
-            const model = parseToModel(entry.level.task.solution);
-            expect(model, id).toBeTruthy();
-            const sql = buildSql(model!, schema);
-            const result = await gradeAttempt({ factory, datasets, task: entry.level.task, history: [sql] });
-            expect(result.passed, sql).toBe(true);
-        },
-    );
+    // Joins, groups and functions are beyond it, so the advanced course is written in the console.
+    // A level offered here needs its own "solves" test, like the beginner levels above.
+    it("offers no level there yet", () => {
+        expect(others.filter(entry => startModel(entry.level)).map(entry => entry.level.id)).toEqual([]);
+    });
 });
