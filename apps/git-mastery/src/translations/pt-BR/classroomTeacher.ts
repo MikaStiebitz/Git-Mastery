@@ -195,6 +195,14 @@ const classroomTeacher: Record<string, string> = {
         "Desativado: o grafo continua sendo uma imagem que acompanha cada comando, então os estudantes precisam digitar os comandos eles mesmos.",
     "classroom.teacher.settings.graphInteractiveNeedsGraph":
         "Só vale enquanto o grafo é exibido. Ative antes “Mostrar o grafo de commits”.",
+    "classroom.teacher.settings.visualTitle": "Modo Visual",
+    "classroom.teacher.settings.visualLead":
+        "Além de digitar, os estudantes podem escolher “Visual”: jogam os comandos como cartas e veem o grafo reagir. Isso ajuda a aprender, mas um estudante também pode passar por um nível clicando sem pensar.",
+    "classroom.teacher.settings.visualMode": "Os estudantes podem jogar com as cartas (Visual)",
+    "classroom.teacher.settings.visualModeHint":
+        "Desativado: os níveis desta turma são jogados no terminal, e a opção Visual não aparece.",
+    "classroom.teacher.settings.visualModeNeedsGraph":
+        "O modo Visual depende do grafo, então fica desativado enquanto o grafo estiver oculto. Ative antes “Mostrar o grafo de commits”.",
     "classroom.teacher.danger.title": "Não dá para desfazer",
     "classroom.teacher.danger.codeTitle": "Novo código da turma",
     "classroom.teacher.danger.codeHint":

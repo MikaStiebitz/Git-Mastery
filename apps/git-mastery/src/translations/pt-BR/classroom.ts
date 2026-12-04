@@ -131,6 +131,8 @@ const classroom: Record<string, string> = {
         "Seu docente desativou o grafo de commits para esta turma, então você vai trabalhar só no terminal.",
     "classroom.class.graphViewOnly":
         "Seu docente deixou o grafo somente para visualização nesta turma: ele mostra o que acontece, e você digita os comandos.",
+    "classroom.class.visualOff":
+        "Seu docente desativou o modo Visual para esta turma, então você vai jogar os níveis dela no terminal.",
     "classroom.rail.done": "concluído, {stars} de 3 estrelas",
     "classroom.rail.next": "próximo",
     "classroom.rail.open": "aberto",
