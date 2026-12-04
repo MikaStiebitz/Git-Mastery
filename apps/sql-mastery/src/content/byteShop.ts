@@ -132,7 +132,13 @@ INSERT INTO orders (id, customer_id, product_id, quantity, ordered_at, status) V
     (10, 7, 7, 2, '2026-02-25', 'pending');
 `;
 
-export const byteShop: Dataset = { schema, visible, hidden };
+export const byteShop: Dataset = {
+    id: "byte-shop",
+    name: { en: "Byte Shop", de: "Byte Shop" },
+    schema,
+    visible,
+    hidden,
+};
 
 /** The tables in the order the learner meets them. */
 export const BYTE_SHOP_TABLES = ["products", "customers", "orders"] as const;
