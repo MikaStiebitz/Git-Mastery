@@ -5,6 +5,7 @@ import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import { Bungee } from "next/font/google";
 
+import { AccountRoot } from "~/components/account/AccountRoot";
 import { DocumentLanguage, LanguageProvider } from "~/contexts/LanguageContext";
 import { en } from "~/translations/en";
 
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <body className="dark bg-gm-void overflow-x-hidden">
                 <LanguageProvider>
                     <DocumentLanguage />
-                    {children}
+                    <AccountRoot>{children}</AccountRoot>
                 </LanguageProvider>
             </body>
         </html>

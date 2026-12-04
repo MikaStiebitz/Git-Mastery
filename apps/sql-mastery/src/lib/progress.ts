@@ -3,10 +3,12 @@
 import { useSyncExternalStore } from "react";
 
 import { ALL_LEVELS } from "~/content";
+import { queueForAccount } from "~/lib/accountSync";
 
 /**
- * The learner's progress, kept in localStorage on this device. SQL Mastery has no accounts yet, and
- * its progress is its own: nothing here touches Git Mastery's keys.
+ * The learner's progress, kept in localStorage on this device. With an account it is also saved to
+ * the account (see `lib/accountSync.ts`), but this device's copy is always the one the game reads,
+ * and it is SQL Mastery's own: nothing here touches Git Mastery's keys.
  */
 
 export const PROGRESS_KEY = "sql-mastery-progress";
@@ -107,7 +109,13 @@ function read(): Progress {
     return cache.progress;
 }
 
-function subscribe(onChange: () => void) {
+/** The stored progress, read fresh (cached while localStorage is unchanged). */
+export function readProgress(): Progress {
+    return read();
+}
+
+/** Calls `onChange` when progress changes in this tab or another one. Returns the unsubscribe. */
+export function subscribeProgress(onChange: () => void) {
     const onStorage = (event: StorageEvent) => {
         if (event.key === PROGRESS_KEY) onChange();
     };
@@ -119,13 +127,31 @@ function subscribe(onChange: () => void) {
     };
 }
 
-export function completeLevel(levelId: string, stars: Stars) {
-    const next = withCompletion(read(), levelId, stars, new Date());
+function save(next: Progress) {
     try {
         localStorage.setItem(PROGRESS_KEY, JSON.stringify(next));
     } catch {
         cache = { raw: cache?.raw ?? null, progress: next };
     }
+}
+
+export function completeLevel(levelId: string, stars: Stars) {
+    const previous = read();
+    const next = withCompletion(previous, levelId, stars, new Date());
+    save(next);
+    // Queued before the change is announced, so the account sync that the announcement wakes up
+    // already finds it. A replay that does not beat the stored result changes nothing to upload.
+    const record = next.levels[levelId];
+    if (next !== previous && record) queueForAccount(levelId, record);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/**
+ * Replace every level record, e.g. with the merge of this device and the account, or with nothing
+ * after the account's SQL Mastery progress was reset.
+ */
+export function replaceLevels(levels: Readonly<Record<string, LevelRecord>>) {
+    save(parseProgress(JSON.stringify({ version: 1, levels })));
     window.dispatchEvent(new Event(CHANGE_EVENT));
 }
 
@@ -134,7 +160,7 @@ export function completeLevel(levelId: string, stars: Stars) {
  * render, during hydration) sees no progress, so the static HTML never depends on this device.
  */
 export function useProgress(): Progress {
-    return useSyncExternalStore(subscribe, read, () => EMPTY_PROGRESS);
+    return useSyncExternalStore(subscribeProgress, read, () => EMPTY_PROGRESS);
 }
 
 /** False during the server render and hydration, true afterwards. */

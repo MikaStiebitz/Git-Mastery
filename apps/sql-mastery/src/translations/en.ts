@@ -1,3 +1,5 @@
+import { accountTranslations } from "./account";
+
 /** English UI strings. Level texts live with the levels (src/content). */
 export const en = {
     "meta.title": "SQL Mastery - Learn SQL Through Play",
@@ -159,6 +161,8 @@ export const en = {
     "notFound.title": "Table not found",
     "notFound.body": "SELECT * FROM pages WHERE url = this one; returned no rows.",
     "notFound.home": "Back home",
+
+    ...accountTranslations.en,
 } as const;
 
 export type TranslationKey = keyof typeof en;
