@@ -135,7 +135,8 @@ const theme = EditorView.theme(
             color: v("ink"),
         },
         ".cm-completionDetail": { color: v("ink-dim"), fontStyle: "normal", marginLeft: "0.75rem" },
-        ".cm-tooltip-autocomplete ul li[aria-selected] .cm-completionDetail": { color: v("ink-soft") },
+        // ink-soft would be 4.1:1 on cobalt, below AA for this small text; ink is 5.8:1.
+        ".cm-tooltip-autocomplete ul li[aria-selected] .cm-completionDetail": { color: v("ink") },
         ".cm-completionIcon": { width: "1.25rem", opacity: "1", color: v("ink-dim") },
         ".cm-completionIcon-keyword:after": { content: '"K"', color: v("cyan") },
         ".cm-completionIcon-function:after": { content: '"ƒ"', color: v("grape-hi") },
