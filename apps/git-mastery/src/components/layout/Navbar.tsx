@@ -651,7 +651,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         {/* The sister game, set apart from this app's own pages by its border and the
                             line that says what it is. */}
                         <Button variant="outline" className="h-auto min-h-11 w-full justify-start py-2" asChild>
-                            <a href={SQL_MASTERY_URL}>
+                            <a href={SQL_MASTERY_URL} onClick={() => setMobileMenuOpen(false)}>
                                 <Database className="text-gm-lime h-4 w-4" aria-hidden="true" />
                                 <span className="flex min-w-0 flex-col items-start leading-tight">
                                     <span>{SQL_MASTERY_NAME}</span>
