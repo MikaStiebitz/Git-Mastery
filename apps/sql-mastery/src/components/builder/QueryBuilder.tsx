@@ -166,9 +166,16 @@ export function QueryBuilder({
     // A statement that changes is a new question: an open confirmation was about the old one.
     useEffect(() => setConfirm(undefined), [sql]);
     useEffect(() => {
-        if (confirm) confirmRef.current?.focus();
-        else if (returnFocus.current) runRef.current?.focus();
-        returnFocus.current = false;
+        if (confirm) {
+            confirmRef.current?.focus();
+            return;
+        }
+        // Only the closing pass clears the flag: an opening pass that runs late (its effect can
+        // still be pending when Escape arrives) must not swallow the request to return the focus.
+        if (returnFocus.current) {
+            returnFocus.current = false;
+            runRef.current?.focus();
+        }
     }, [confirm]);
 
     const isArmed = (slot: PickSlot) =>
