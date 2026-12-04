@@ -563,7 +563,7 @@
       "Do use logical properties (ms-, me-, ps-, pe-, start-, end-) and rtl:rotate-180 on directional arrows; the product ships Persian.",
       "Do test every heading in German, Turkish and Hindi at 375px before calling it done.",
       "Do keep <video> backdrops muted, looping, playsInline, with preload=\"none\" until playback is decided, and a poster that is the clip's own first frame.",
-      "Do style shared primitives once in src/components/ui/* and let screens inherit them; a screen only passes layout classes."
+      "Do style shared primitives once in packages/ui/src/* and let screens inherit them (the app's src/components/ui/* files re-export them; only the app-specific password-input.tsx lives there); a screen only passes layout classes."
     ],
     "donts": [
       "Don't build a \"generic SaaS landing\": purple gradients, glassmorphism cards, gradient headline text, hero-metric stat rows, or three identical icon+heading+text tiles.",

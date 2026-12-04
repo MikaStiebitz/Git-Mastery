@@ -7,9 +7,9 @@
  * to go — there is no field on the wire that carries one.
  *
  * It necessarily duplicates values that live in the game's own source. That duplication is
- * checked, not trusted: `src/test/worker/catalog-parity.test.ts` imports the real level
- * registry, minigame registry and shop, and fails CI if this file drifts from any of them. Add
- * a level or an item without updating this file and the test tells you, in the same run that
+ * checked, not trusted: `apps/git-mastery/src/test/worker/catalog-parity.test.ts` imports the real
+ * level registry, minigame registry and shop, and fails CI if this file drifts from any of them.
+ * Add a level or an item without updating this file and the test tells you, in the same run that
  * would otherwise have shipped silent `unknown` rejections.
  */
 
@@ -42,8 +42,8 @@ export const STAGE_LEVELS: Readonly<Record<string, readonly number[]>> = Object.
 
 /**
  * The stages of each course, by lowercase stage id. The leaderboard needs them to say who has
- * finished a whole course, and `src/test/worker/catalog-parity.test.ts` checks them against
- * `src/config/difficulties.ts`.
+ * finished a whole course, and `apps/git-mastery/src/test/worker/catalog-parity.test.ts` checks
+ * them against `apps/git-mastery/src/config/difficulties.ts`.
  */
 export const DIFFICULTY_STAGES: Readonly<Record<string, readonly string[]>> = Object.freeze({
     beginner: ["intro", "files", "branches", "remote"],
@@ -51,7 +51,10 @@ export const DIFFICULTY_STAGES: Readonly<Record<string, readonly string[]>> = Ob
     pro: ["rebase", "advanced", "archaeology", "mastery"],
 });
 
-/** The score from which the Maintainer rank (and its achievement) applies. See `src/lib/ranks.ts`. */
+/**
+ * The score from which the Maintainer rank (and its achievement) applies. See
+ * `apps/git-mastery/src/lib/ranks.ts`.
+ */
 export const MAINTAINER_MIN_SCORE = 420;
 
 /**
@@ -78,13 +81,14 @@ export const MINIGAME_COINS: Readonly<Record<string, number>> = Object.freeze({
  * run" — the same bound the ledger puts on levels — and it is the reason an arcade leaderboard is
  * defensible at all.
  *
- * Derivations (all from the components in `src/components/minigames`):
+ * Derivations (all from the components in `apps/git-mastery/src/components/minigames`):
  * - branch-master:    8 questions x 10, doubled, plus up to 60 s left     = 160 + 60  = 220
  * - commit-champion:  5 messages x 15 plus up to 90 s left                = 75 + 90   = 165
  * - merge-master:     3 conflicts x 25 plus half of up to 120 s left      = 75 + 60   = 135
  * - graph-puzzle:     5 puzzles x (20 + up to 10 time bonus)              = 150
  * - reflog-rescue:    5 rounds x (30 + up to 10 time bonus)               = 200
- *                     (`maxScore()` in `src/lib/reflogRescue.ts`, which the parity test compares)
+ *                     (`maxScore()` in `apps/git-mastery/src/lib/reflogRescue.ts`, which the
+ *                     parity test compares)
  *
  * A game that gains points or rounds must raise its ceiling here, or its best scores are clamped.
  */
@@ -141,10 +145,10 @@ export const MAX_COIN_MULTIPLIER = 2;
  * Seasonal events: yearly windows of whole UTC days, start and end inclusive, during which coins
  * (never score) are doubled. `[month, day]` with months 1–12.
  *
- * A copy of `SEASONAL_EVENTS` in the game's `src/lib/seasonalEvents.ts`, which decides when the
- * client pays double. The two must agree to the millisecond or a signed-in player's balance jumps
- * on sync, so `src/test/worker/seasonal-parity.test.ts` compares the tables and walks both
- * implementations across two years of instants.
+ * A copy of `SEASONAL_EVENTS` in the game's `apps/git-mastery/src/lib/seasonalEvents.ts`, which
+ * decides when the client pays double. The two must agree to the millisecond or a signed-in
+ * player's balance jumps on sync, so `apps/git-mastery/src/test/worker/seasonal-parity.test.ts`
+ * compares the tables and walks both implementations across two years of instants.
  */
 export interface SeasonalWindow {
     readonly id: string;

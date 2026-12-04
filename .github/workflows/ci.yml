@@ -10,6 +10,11 @@ on:
 permissions:
     contents: read
 
+# The repository is an npm-workspaces monorepo: dependencies are installed once at the root, each app
+# builds and tests in its own folder. The Git Mastery jobs keep their original names and Node version so
+# that any required status checks on main keep matching. The newer jobs run on Node 22: the Worker's
+# D1 tests need `node:sqlite` (Node 22.5+, unflagged since 22.13) and skip silently without it, and
+# wrangler and @sqlite.org/sqlite-wasm declare `engines: node >=22`.
 jobs:
     # Required gate: the app must compile and statically export.
     build:
@@ -23,6 +28,7 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npm run build
+              working-directory: apps/git-mastery
               env:
                   SKIP_ENV_VALIDATION: "1"
 
@@ -37,7 +43,8 @@ jobs:
                   node-version: 20
                   cache: npm
             - run: npm ci
-            - run: npx tsc --noEmit
+            - run: npx tsc --noEmit -p .
+              working-directory: apps/git-mastery
 
     # Required gate: the full unit-test suite must pass.
     test:
@@ -51,3 +58,61 @@ jobs:
                   cache: npm
             - run: npm ci
             - run: npx vitest run
+              working-directory: apps/git-mastery
+
+    # The shared packages (design system, translations, SQL engine) test and typecheck on their own,
+    # so a change there is caught before it reaches any app.
+    packages:
+        name: Shared packages
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+            - run: npm run typecheck --workspace=packages --if-present
+            - run: npm run test:run --workspace=packages --if-present
+
+    # The account Worker has its own lockfile and its own tests. The catalog parity check against the
+    # app's level list lives in apps/git-mastery/src/test/worker and runs in the unit-test job above.
+    # The classroom and leaderboard suites run their SQL in `node:sqlite` and skip when it is missing,
+    # so the job checks for it first instead of going green with those suites skipped.
+    worker:
+        name: Account Worker
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: worker
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+                  cache-dependency-path: worker/package-lock.json
+            - run: npm ci
+            - name: Check node:sqlite is available
+              run: node -e "require('node:sqlite')"
+            - run: npm run typecheck
+            - run: npm test
+
+    # SQL Mastery: typecheck, the course checks (every level solved in real SQLite) and the export.
+    sql-mastery:
+        name: SQL Mastery
+        runs-on: ubuntu-latest
+        defaults:
+            run:
+                working-directory: apps/sql-mastery
+        steps:
+            - uses: actions/checkout@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22
+                  cache: npm
+            - run: npm ci
+              working-directory: .
+            - run: npm run typecheck
+            - run: npm run test:run
+            - run: npm run build

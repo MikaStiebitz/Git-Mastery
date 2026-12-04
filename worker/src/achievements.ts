@@ -1,10 +1,11 @@
 /**
  * Achievements, worked out on the server so a leaderboard can show other people's.
  *
- * `src/lib/achievements.ts` computes the same thing from a player's own save. The two have to
- * agree — a badge that shows on your screen but not on the board, or the reverse, is a bug nobody
- * would believe — so `src/test/worker/achievements-parity.test.ts` runs both over the same saves
- * and fails if they differ. Change a rule in one place and that test tells you about the other.
+ * `apps/git-mastery/src/lib/achievements.ts` computes the same thing from a player's own save. The
+ * two have to agree — a badge that shows on your screen but not on the board, or the reverse, is a
+ * bug nobody would believe — so `apps/git-mastery/src/test/worker/achievements-parity.test.ts` runs
+ * both over the same saves and fails if they differ. Change a rule in one place and that test tells
+ * you about the other.
  *
  * Pure: it takes plain data and returns ids, so it is tested without a database.
  */
@@ -38,7 +39,8 @@ const STAR_COLLECTOR_TARGET = 75;
 /**
  * Mini games "arcade-regular" asks for. It shipped as "beat every mini game" when there were
  * four, and badges are derived rather than stored, so counting every game would revoke it from
- * everyone who earned it each time a game is added. `src/lib/achievements.ts` has the same number.
+ * everyone who earned it each time a game is added. `apps/git-mastery/src/lib/achievements.ts` has
+ * the same number.
  */
 export const ARCADE_REGULAR_TARGET = 4;
 

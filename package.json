@@ -1,73 +1,29 @@
 {
-  "name": "git-mastery",
-  "version": "2.0.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "next build && node scripts/build-service-worker.mjs",
-    "dev": "next dev",
-    "lint": "next lint",
-    "start": "next start",
-    "format": "prettier --write .",
-    "test": "vitest",
-    "test:ui": "vitest --ui",
-    "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "supporter:init": "node scripts/supporter-code.mjs init",
-    "supporter:sync": "node scripts/supporter-code.mjs sync",
-    "supporter:issue": "node scripts/supporter-code.mjs issue"
-  },
-  "dependencies": {
-    "@dnd-kit/core": "6.3.1",
-    "@dnd-kit/sortable": "10.0.0",
-    "@dnd-kit/utilities": "3.2.2",
-    "@radix-ui/react-accordion": "^1.2.3",
-    "@radix-ui/react-dialog": "^1.1.1",
-    "@radix-ui/react-scroll-area": "^1.1.0",
-    "@radix-ui/react-slot": "^1.2.4",
-    "@t3-oss/env-nextjs": "^0.13.8",
-    "@tailwindcss/postcss": "^4.1.17",
-    "class-variance-authority": "^0.7.0",
-    "clsx": "^2.1.1",
-    "geist": "^1.3.0",
-    "gsap": "^3.15.0",
-    "lucide-react": "^0.556.0",
-    "next": "16.0.10",
-    "prism-react-renderer": "^2.4.1",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-simple-code-editor": "^0.14.1",
-    "tailwind-merge": "^3.4.0",
-    "zod": "^4.1.13"
-  },
-  "devDependencies": {
-    "@eslint/eslintrc": "^3.2.0",
-    "@testing-library/jest-dom": "^6.9.1",
-    "@testing-library/react": "^16.3.0",
-    "@types/eslint": "^9.6.1",
-    "@types/node": "^24.10.1",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@typescript-eslint/eslint-plugin": "^8.18.0",
-    "@typescript-eslint/parser": "^8.18.0",
-    "@vitest/coverage-v8": "^4.0.15",
-    "@vitest/ui": "^4.0.15",
-    "eslint": "^9.17.0",
-    "eslint-config-next": "^16.0.7",
-    "jsdom": "^27.0.0",
-    "postcss": "^8.4.49",
-    "prettier": "^3.4.2",
-    "prettier-plugin-tailwindcss": "^0.7.2",
-    "tailwindcss": "^4.1.17",
-    "typescript": "^5.7.2",
-    "vitest": "^4.0.15"
-  },
-  "overrides": {
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0"
-  },
-  "ct3aMetadata": {
-    "initVersion": "7.37.0"
-  },
-  "packageManager": "npm@10.7.0"
+    "name": "mastery",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "Git Mastery and SQL Mastery: one platform, one learning engine per app.",
+    "workspaces": [
+        "packages/*",
+        "apps/*"
+    ],
+    "scripts": {
+        "dev": "npm run dev -w git-mastery",
+        "dev:sql": "npm run dev -w sql-mastery",
+        "build": "npm run build -w git-mastery",
+        "build:sql": "npm run build -w sql-mastery",
+        "test": "npm run test -w git-mastery",
+        "test:run": "npm run test:run --workspaces --if-present",
+        "typecheck": "npm run typecheck --workspaces --if-present",
+        "format": "prettier --write .",
+        "supporter:init": "npm run supporter:init -w git-mastery",
+        "supporter:sync": "npm run supporter:sync -w git-mastery",
+        "supporter:issue": "npm run supporter:issue -w git-mastery --"
+    },
+    "overrides": {
+        "@types/react": "^19.0.0",
+        "@types/react-dom": "^19.0.0"
+    },
+    "packageManager": "npm@10.7.0"
 }

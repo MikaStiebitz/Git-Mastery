@@ -121,12 +121,12 @@ function multiplierAt(effectiveAt: number, windowStart: number | null, imported:
  * The larger, not the product, so an event never stacks with Double XP into 4x and no row can be
  * worth more than `MAX_COIN_MULTIPLIER` times its base. Imported history is 1 regardless, for the
  * reason `FoldInput.imported` gives. The game applies this exact rule when the coins are earned
- * (`coinMultiplier` in `src/lib/seasonalEvents.ts`), so an ordinary sync leaves a signed-in balance
- * where it was. It can still move when the time a fact is priced at is not the time it was earned:
- * imported history, or a fact the watermark clamps across a window's edge — a second device that
- * synced on 1 January, a device clock running ahead of the server's at a window's start. The clamp
- * wins on purpose; pricing by the claimed time instead would let any fact be backdated into any
- * event since the account was created.
+ * (`coinMultiplier` in `apps/git-mastery/src/lib/seasonalEvents.ts`), so an ordinary sync leaves a
+ * signed-in balance where it was. It can still move when the time a fact is priced at is not the
+ * time it was earned: imported history, or a fact the watermark clamps across a window's edge — a
+ * second device that synced on 1 January, a device clock running ahead of the server's at a
+ * window's start. The clamp wins on purpose; pricing by the claimed time instead would let any fact
+ * be backdated into any event since the account was created.
  */
 function coinMultiplierAt(effectiveAt: number, doubleXp: 1 | 2, imported: boolean): 1 | 2 {
     if (imported) return 1;

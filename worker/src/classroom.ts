@@ -3,7 +3,8 @@
  *
  * Join codes, limits and the validation of a teacher's settings live here so they can be tested
  * on their own, and so the game's test suite can import this file and check that the limits the UI
- * explains are the limits this Worker enforces (`src/test/worker/classroom-parity.test.ts`).
+ * explains are the limits this Worker enforces
+ * (`apps/git-mastery/src/test/worker/classroom-parity.test.ts`).
  *
  * The Worker is the authority on every rule here. The client validates too, but only to explain;
  * anything that reaches the database has passed through this file first.
@@ -219,8 +220,16 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
  * show a teacher. The second checks content, in the order the settings form shows its fields.
  *
  * Unknown fields are ignored, so an older Worker and a newer client can still talk.
+ *
+ * `isKnownLevel` decides which level refs a class may hold. It defaults to Git's catalog; a class
+ * of another app passes that app's (see `findClassApp` in `apps.ts`, which this file must not
+ * import, for the reason given above `isPlainRecord`).
  */
-export function validateClassInput(raw: unknown, mode: "create" | "update"): ClassInputResult {
+export function validateClassInput(
+    raw: unknown,
+    mode: "create" | "update",
+    isKnownLevel: (ref: string) => boolean = isKnownLevelRef,
+): ClassInputResult {
     if (!isPlainRecord(raw)) return { ok: false, error: "malformed" };
     const { name, note, levels, sequential, joinOpen, dueAt, graphVisible, graphInteractive, visualMode } = raw;
 
@@ -261,7 +270,7 @@ export function validateClassInput(raw: unknown, mode: "create" | "update"): Cla
         if (levels.length > CLASS_LIMITS.levelsMax) return { ok: false, error: "too_many_levels" };
         const seen = new Set<string>();
         for (const ref of levels as string[]) {
-            if (!isKnownLevelRef(ref)) return { ok: false, error: "unknown_level" };
+            if (!isKnownLevel(ref)) return { ok: false, error: "unknown_level" };
             seen.add(ref);
         }
         // A Set iterates in insertion order, so the first occurrence of a duplicate keeps its place.

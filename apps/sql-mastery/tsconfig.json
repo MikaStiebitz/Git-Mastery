@@ -1,0 +1,20 @@
+{
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "checkJs": true,
+        "incremental": true,
+        "plugins": [{ "name": "next" }],
+        "baseUrl": ".",
+        "paths": { "~/*": ["./src/*"] }
+    },
+    "include": [
+        "next-env.d.ts",
+        "**/*.ts",
+        "**/*.tsx",
+        "**/*.js",
+        "**/*.cjs",
+        ".next/types/**/*.ts",
+        ".next/dev/types/**/*.ts"
+    ],
+    "exclude": ["node_modules", "coverage", ".next", "out"]
+}

@@ -34,6 +34,7 @@ const MIGRATIONS = [
     "0003_arcade_boards.sql",
     "0004_classrooms.sql",
     "0005_class_visual_mode.sql",
+    "0006_apps.sql",
 ];
 
 async function openDatabase(files: string[] = MIGRATIONS): Promise<SqliteDb | null> {
@@ -1153,7 +1154,8 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
 
         it("keeps the mode every class had before the setting existed", async () => {
             // The schema as it was before this setting, with a class in it, then the new migration.
-            const before = await openDatabase(MIGRATIONS.slice(0, -1));
+            const migration = "0005_class_visual_mode.sql";
+            const before = await openDatabase(MIGRATIONS.slice(0, MIGRATIONS.indexOf(migration)));
             if (!before) return;
             before.exec(
                 `INSERT INTO users (username, username_key, password_hash, role) VALUES ('Frau_Lehmann', 'fraulehmann', 'x', 'teacher')`,
@@ -1163,7 +1165,6 @@ describe.skipIf(sqlite === null)("classrooms through the Worker", () => {
             const fs = (await import(/* @vite-ignore */ fsSpecifier)) as {
                 readFileSync: (url: URL, enc: string) => string;
             };
-            const migration = MIGRATIONS[MIGRATIONS.length - 1]!;
             before.exec(
                 fs.readFileSync(
                     new URL(`../migrations/${migration}`, (import.meta as unknown as { url: string }).url),

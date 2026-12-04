@@ -38,6 +38,7 @@ import { isKnownLevel } from "./catalog";
 import { handleTelemetry } from "./telemetry";
 import { validateSyncRequest } from "./validate";
 import { handleClassPreview, handleSetRole, isRole, routeClasses } from "./classes";
+import { routeApps } from "./appRoutes";
 import type { Env, Role, SyncResponse } from "./types";
 import * as db from "./db";
 
@@ -466,11 +467,15 @@ async function route(request: Request, env: Env): Promise<Response> {
         return routeClasses(request, env, auth.session, path, method);
     }
 
+    // Progress of the other Mastery apps (SQL), which never goes through /v1/sync. See appRoutes.ts.
+    if (path.startsWith("/v1/apps/")) return routeApps(request, env, auth.session, path, method);
+
     if (path === "/v1/account/reset" && method === "POST") {
         await db.resetProgress(env.DB, auth.session.userId);
         return json({ state: await db.loadState(env.DB, auth.session.userId) }, 200, request, env);
     }
 
+    // Deletes the account for every app at once: its Git ledger and every other app's progress.
     if (path === "/v1/account" && method === "DELETE") return handleDeleteAccount(request, env, auth, pepper);
 
     return errorResponse("not_found", 404, request, env);

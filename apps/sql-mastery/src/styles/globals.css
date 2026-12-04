@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@import "@mastery/ui/tokens.css";
+@import "./theme.css";
+@import "./sheet.css";
+
+/* The shared primitives live in packages/ui and packages/account; Tailwind only scans this app by default. */
+@source "../../../../packages/ui/src";
+@source "../../../../packages/account/src";
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   SQL Mastery's own surfaces. Everything else comes from the shared tokens.
+
+   SQL Mastery is a sister of Git Mastery, not a reskin: same cabinet (hard edges, Bungee,
+   pressable buttons), its own tones (theme.css: navy, cobalt, amber signature, mint success).
+   The colour roles read the same in both games: signature, success, error, points.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Result grids: a spreadsheet in the cabinet's materials. Numbers line up on
+   the decimal side, NULL is visibly not a value. */
+@utility sql-grid {
+    font-family: var(--font-code);
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+/* A row that a statement changed lights up once, then settles. */
+@keyframes sql-row-flash {
+    from {
+        background-color: color-mix(in oklab, var(--color-gm-lime) 28%, transparent);
+    }
+}
+
+@utility animate-row-flash {
+    animation: sql-row-flash 1.2s var(--ease-out-expo) both;
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+/* The console's input grows with the statement but never past a few lines. */
+@utility sql-input {
+    field-sizing: content;
+    min-height: 1.6em;
+    max-height: 9.6em;
+}
+
+/* Geist Mono draws `<=`, `>=` and `<>` as single ligature glyphs (≤ ≥ ◇). In a course that
+   teaches people what to type, every character has to look like the key that makes it. */
+@layer base {
+    code,
+    kbd,
+    pre,
+    textarea,
+    .sql-grid,
+    [class*="--font-code"] {
+        font-variant-ligatures: none;
+        font-feature-settings:
+            "liga" 0,
+            "calt" 0;
+    }
+}

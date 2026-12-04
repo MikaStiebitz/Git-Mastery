@@ -97,6 +97,18 @@ describe("names that impersonate the site are reserved", () => {
             expect(result.ok).toBe(false);
         });
     }
+
+    // One account serves every Mastery app, so the other apps' names are the site's voice too.
+    for (const name of ["sqlmastery", "SQL-Mastery", "sql_mastery", "Mastery", "mast3ry"]) {
+        it(`refuses ${name} as reserved`, () => {
+            expect(checkUsername(name)).toEqual({ ok: false, reason: "reserved" });
+        });
+    }
+
+    it("still allows names that only contain a reserved word", () => {
+        expect(checkUsername("sql_fan").ok).toBe(true);
+        expect(checkUsername("mastery_rocks").ok).toBe(true);
+    });
 });
 
 describe("the charset gate closes the homoglyph hole", () => {

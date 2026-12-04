@@ -3,7 +3,8 @@
  * Analytics Engine data point each report becomes.
  *
  * Kept free of Worker-only types so the game's own test suite can import it and check that the
- * events the browser builds are events this Worker accepts (`src/test/worker/funnel-parity.test.ts`).
+ * events the browser builds are events this Worker accepts
+ * (`apps/git-mastery/src/test/worker/funnel-parity.test.ts`).
  *
  * The contract is deliberately anonymous. There is no field for a user, a session, a device or a
  * time zone, so none can be stored however a request is forged — the same "unrepresentable rather

@@ -165,12 +165,13 @@ This system explicitly rejects what PRODUCT.md names: **generic SaaS landing** (
   component shapes, motion curves and the Git legend; only the density and the size of the
   type change.
 
-**The semantic layer.** `globals.css` maps the shadcn names (`background`, `card`, `primary`,
-`muted-foreground`, `border`, `ring`, …) onto the `gm-*` tokens, so the shared primitives are
-styled once and every screen inherits them. A screen that colours a `<Button>` or a `<Card>` by
-hand is drifting: fix the variant, not the call site. Stacking order is a token scale too
-(`--z-sticky` 30 → `--z-dropdown` 40 → `--z-overlay` 50 → `--z-modal` 60 → `--z-toast` 70 →
-`--z-tooltip` 80); bare `z-50` or `z-[999]` is prohibited.
+**The semantic layer.** `packages/ui/src/styles/tokens.css` (the shared design system, imported by
+each app's `globals.css`) maps the shadcn names (`background`, `card`, `primary`,
+`muted-foreground`, `border`, `ring`, …) onto the `gm-*` tokens, so the shared primitives are styled
+once and every screen inherits them. A screen that colours a `<Button>` or a `<Card>` by hand is
+drifting: fix the variant, not the call site. Stacking order is a token scale too (`--z-sticky` 30 →
+`--z-dropdown` 40 → `--z-overlay` 50 → `--z-modal` 60 → `--z-toast` 70 → `--z-tooltip` 80); bare
+`z-50` or `z-[999]` is prohibited.
 
 ## 2. Colors
 
@@ -376,7 +377,7 @@ turning lime on hover; a closing line carries the author credit above a 2px rule
 - **Do** use logical properties (`ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`) and `rtl:rotate-180` on directional arrows; the product ships Persian.
 - **Do** test every heading in German, Turkish and Hindi at 375px before calling it done.
 - **Do** keep `<video>` backdrops muted, looping, `playsInline`, with `preload="none"` until playback is decided, and a poster that is the clip's own first frame.
-- **Do** style shared primitives once in `src/components/ui/*` and let screens inherit them; a screen only passes layout classes.
+- **Do** style shared primitives once in `packages/ui/src/*` and let screens inherit them (the app's `src/components/ui/*` files re-export them; only the app-specific `password-input.tsx` lives there); a screen only passes layout classes.
 - **Do** keep app UI calm: the landing page's display sizes and drenched sections stay on the landing page, while buttons, panels, fields and motion curves stay identical across both.
 
 ### Don't:
