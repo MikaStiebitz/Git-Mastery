@@ -322,7 +322,9 @@ export function SqlConsole({
             </div>
 
             {/* The input sits in the gutter colour, a step darker than the output, like A's sheets. */}
-            <div className="border-gm-line bg-gm-gutter border-t-2" hidden={inputHidden}>
+            <div
+                className="border-gm-line bg-gm-gutter has-[textarea:focus-visible]:border-gm-cyan border-t-2 transition-colors motion-reduce:transition-none"
+                hidden={inputHidden}>
                 {toolbar}
                 {completion && (
                     <div
