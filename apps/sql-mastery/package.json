@@ -13,6 +13,7 @@
         "typecheck": "tsc --noEmit -p ."
     },
     "dependencies": {
+        "@mastery/account": "*",
         "@mastery/i18n": "*",
         "@mastery/sql-engine": "*",
         "@mastery/ui": "*",

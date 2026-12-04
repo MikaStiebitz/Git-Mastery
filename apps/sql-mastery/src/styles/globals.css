@@ -2,8 +2,9 @@
 @import "@mastery/ui/tokens.css";
 @import "./theme.css";
 
-/* The shared primitives live in packages/ui; Tailwind only scans this app by default. */
+/* The shared primitives live in packages/ui and packages/account; Tailwind only scans this app by default. */
 @source "../../../../packages/ui/src";
+@source "../../../../packages/account/src";
 
 /* ═══════════════════════════════════════════════════════════════════════════
    SQL Mastery's own surfaces. Everything else comes from the shared tokens.

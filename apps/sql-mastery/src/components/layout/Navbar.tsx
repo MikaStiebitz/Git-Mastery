@@ -9,6 +9,7 @@ import { LANGUAGES } from "~/lib/languages";
 import { summary, useHydrated, useProgress } from "~/lib/progress";
 import { GIT_MASTERY_URL } from "~/lib/site";
 
+import { AccountButton } from "./AccountButton";
 import { Brand } from "./Brand";
 
 /**
@@ -95,6 +96,8 @@ export function Navbar() {
                             </button>
                         ))}
                     </div>
+
+                    <AccountButton />
 
                     <a
                         href={GIT_MASTERY_URL}

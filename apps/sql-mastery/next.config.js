@@ -16,7 +16,7 @@ const config = {
     },
 
     // Workspace packages ship TypeScript source; Next compiles them like the app's own files.
-    transpilePackages: ["@mastery/i18n", "@mastery/sql-engine", "@mastery/ui"],
+    transpilePackages: ["@mastery/account", "@mastery/i18n", "@mastery/sql-engine", "@mastery/ui"],
 
     trailingSlash: true,
     images: { unoptimized: true },
