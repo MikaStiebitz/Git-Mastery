@@ -1,7 +1,7 @@
 import type { ResultSet } from "@mastery/sql-engine";
 import { describe, expect, it } from "vitest";
 
-import { complete } from "~/lib/completion";
+import { sqlCompletions } from "~/lib/completion";
 import { changesData, feedbackFor, formatRow } from "~/lib/feedback";
 import {
     currentCourse,
@@ -114,44 +114,66 @@ describe("diffTable", () => {
     });
 });
 
-describe("complete", () => {
-    const context = { tables: ["products", "orders"], columns: ["price", "product_id", "name"] };
+describe("sqlCompletions", () => {
+    const tables = [
+        { name: "products", columns: ["id", "name", "price"] },
+        { name: "orders", columns: ["id", "product_id"] },
+    ];
+    const labels = (text: string, pos = text.length, explicit = false) =>
+        sqlCompletions(text, pos, tables, explicit)?.options.map(option => option.label);
 
-    it("completes keywords in the case they were started in", () => {
-        expect(complete("sel", 3, context)?.replacement).toBe("select");
-        expect(complete("SEL", 3, context)?.replacement).toBe("SELECT");
+    it("offers keywords in the case they were started in", () => {
+        expect(labels("SE")).toEqual(["SELECT", "SET"]);
+        expect(labels("se")).toEqual(["select", "set"]);
+        expect(sqlCompletions("SELECT * FROM products WHERE pr", 31, tables)?.from).toBe(29);
     });
 
-    it("completes names and stops at a shared prefix", () => {
-        expect(complete("SELECT na", 9, context)?.replacement).toBe("name");
-        // `orders` and the keyword ORDER share "order", so that is as far as Tab can go.
-        expect(complete("SELECT * FROM ord", 17, context)?.candidates).toEqual(["orders", "order"]);
-        const ambiguous = complete("SELECT pro", 10, context)!;
-        expect(ambiguous.replacement).toBe("product");
-        expect(ambiguous.candidates).toEqual(["products", "product_id"]);
+    it("puts what fits first: keywords to start, tables after FROM, else names", () => {
+        expect(labels("SELECT * FROM ord")).toEqual(["orders", "order"]);
+        expect(labels("SELECT pr")).toEqual(["price", "product_id", "products", "primary", "printf"]);
+        expect(labels("SELECT 1; S")?.[0]).toBe("SELECT");
+        const kinds = sqlCompletions("SELECT pr", 9, tables)!.options.map(option => option.type);
+        expect(kinds).toEqual(["column", "column", "table", "keyword", "function"]);
+        expect(sqlCompletions("SELECT i", 8, tables)!.options[0]).toEqual({
+            label: "id",
+            type: "column",
+            detail: "products, orders",
+        });
     });
 
     it("knows the keywords and functions of the advanced course", () => {
-        const one = (word: string) => complete(word, word.length, context)?.replacement;
-        expect(one("COAL")).toBe("COALESCE");
-        expect(one("hav")).toBe("having");
-        expect(one("LEFT OU")).toBe("OUTER");
-        expect(one("SELECT strf")).toBe("strftime");
-        expect(one("SELECT INST")).toBe("INSTR");
-        expect(one("UNI")).toBe("UNION");
-        expect(complete("CASE WHEN x TH", 14, context)?.replacement).toBe("THEN");
-        // JULIANDAY and JOIN share only "J".
-        expect(complete("J", 1, context)?.candidates).toEqual(expect.arrayContaining(["JOIN", "JULIANDAY"]));
+        expect(labels("SELECT COAL")).toEqual(["COALESCE"]);
+        expect(labels("hav")).toEqual(["having"]);
+        expect(labels("LEFT OU")).toEqual(["OUTER"]);
+        expect(labels("SELECT strf")).toEqual(["strftime"]);
+        expect(labels("CASE WHEN x TH")).toEqual(["THEN"]);
+        expect(labels("SELECT * FROM a J")).toEqual(["JOIN", "JULIANDAY"]);
+        // A statement starts with a keyword, not a function.
+        expect(labels("J")).toEqual(["JOIN"]);
     });
 
-    it("completes dot commands only at the start", () => {
-        expect(complete(".ta", 3, context)?.replacement).toBe(".tables");
-        expect(complete("SELECT .ta", 10, context)).toBeUndefined();
+    it("offers a table's columns after its name or alias", () => {
+        expect(labels("SELECT products.")).toEqual(["id", "name", "price"]);
+        expect(labels("SELECT p.pr FROM products AS p", 11)).toEqual(["price"]);
+        expect(labels("SELECT o.p FROM orders o", 10)).toEqual(["product_id"]);
+        expect(labels("SELECT x.")).toBeUndefined();
     });
 
-    it("returns nothing when nothing fits", () => {
-        expect(complete("SELECT zzz", 10, context)).toBeUndefined();
-        expect(complete("SELECT ", 7, context)).toBeUndefined();
+    it("offers dot commands only at the start", () => {
+        expect(labels(".ta")).toEqual([".tables"]);
+        expect(labels(".")).toEqual([".tables", ".schema", ".help", ".clear"]);
+        expect(labels("SELECT .ta")).toBeUndefined();
+    });
+
+    it("stays quiet in strings and comments, for a whole word, and for nothing typed", () => {
+        expect(labels("SELECT * FROM products WHERE name = 'Se")).toBeUndefined();
+        expect(labels("-- se")).toBeUndefined();
+        expect(labels("SELECT")).toBeUndefined();
+        expect(labels("SELECT * FROM products")).toBeUndefined();
+        expect(labels("SELECT ")).toBeUndefined();
+        expect(labels("SELECT zzz")).toBeUndefined();
+        // Ctrl+Space asks anyway.
+        expect(labels("SELECT ", 7, true)).toContain("products");
     });
 });
 

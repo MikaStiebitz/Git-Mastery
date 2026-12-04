@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@mastery/ui/button";
-import { Blocks, CornerDownLeft, Loader2, RotateCcw, SquareTerminal, TriangleAlert } from "lucide-react";
+import { Blocks, CodeXml, CornerDownLeft, Loader2, RotateCcw, TriangleAlert } from "lucide-react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
@@ -829,7 +829,7 @@ export function QueryBuilder({
                                 {t("builder.run")}
                             </Button>
                             <Button type="button" variant="outline" onClick={() => onOpenInConsole(sql)}>
-                                <SquareTerminal className="h-4 w-4" aria-hidden="true" />
+                                <CodeXml className="h-4 w-4" aria-hidden="true" />
                                 {t("builder.openInConsole")}
                             </Button>
                             <Button

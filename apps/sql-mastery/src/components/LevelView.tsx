@@ -52,7 +52,7 @@ import { expandTemplate, getToolbox, insertSnippet, toolStates, type Tool } from
 
 import { useQueryBuilder } from "./builder/useQueryBuilder";
 import { tablePicks, WriteColumn } from "./builder/WriteColumn";
-import { holeKey, useSqlConsole } from "./console/useSqlConsole";
+import { DRAFT_KEY_PREFIX, holeKey, useSqlConsole } from "./console/useSqlConsole";
 import { RichText } from "./RichText";
 import { RecordRow } from "./sheet/Record";
 import { Sheet } from "./sheet/Sheet";
@@ -130,7 +130,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                 return feedbackFor(result, task, scripts.current, t);
             } catch {
                 // Grading is ours to get right (the content tests run every solution); a failure
-                // here must not cost the learner their console.
+                // here must not cost the learner their editor.
                 return undefined;
             } finally {
                 // Grading runs in the same worker; a restart it caused is not the next script's.
@@ -149,7 +149,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
         setMissingKeywords([]);
     }, []);
 
-    const sql = useSqlConsole({ seed, onScript, onReset });
+    const sql = useSqlConsole({ seed, draftKey: `${DRAFT_KEY_PREFIX}${level.id}`, onScript, onReset });
 
     const [mode, setMode] = useWriteMode();
     const start = useMemo(() => startModel(level), [level]);
@@ -241,7 +241,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
             }`}>
             <section
                 aria-label={pick(level.title)}
-                className={`sheet order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[640px] ${
+                className={`sheet order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[720px] ${
                     building ? "lg:sticky lg:top-4" : ""
                 }`}>
                 {/* Task and Tables are the sheet's own tabs: the open one breaks the header's rule. */}
@@ -399,8 +399,8 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                     onReset: () => void sql.reset(),
                     resetLabel: t("level.reset"),
                 }}
-                consoleClassName="h-[480px] sm:h-[540px] lg:h-[584px]"
-                outputClassName="h-[360px] sm:h-[400px]"
+                consoleClassName="min-h-[520px] lg:h-[664px]"
+                outputClassName="min-h-[280px] lg:h-[400px]"
                 className="order-2 lg:order-1"
             />
         </div>
@@ -619,8 +619,8 @@ export function LevelView({ levelId }: { levelId: string }) {
 
                 {!hydrated ? (
                     <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2" aria-hidden="true">
-                        <div className="sheet order-2 h-[480px] sm:h-[540px] lg:order-1 lg:h-[640px]" />
-                        <div className="sheet order-1 h-[320px] lg:order-2 lg:h-[640px]" />
+                        <div className="sheet order-2 h-[520px] lg:order-1 lg:h-[720px]" />
+                        <div className="sheet order-1 h-[320px] lg:order-2 lg:h-[720px]" />
                     </div>
                 ) : unlocked ? (
                     <LevelContent key={entry.level.id} entry={entry} />

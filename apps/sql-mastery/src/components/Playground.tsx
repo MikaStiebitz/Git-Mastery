@@ -11,7 +11,7 @@ import { withTable } from "~/lib/queryBuilder";
 
 import { useQueryBuilder } from "./builder/useQueryBuilder";
 import { tablePicks, WriteColumn } from "./builder/WriteColumn";
-import { useSqlConsole } from "./console/useSqlConsole";
+import { DRAFT_KEY_PREFIX, useSqlConsole } from "./console/useSqlConsole";
 import { TablesPanel } from "./TablesPanel";
 import { PageLayout } from "./layout/PageLayout";
 import { Sheet } from "./sheet/Sheet";
@@ -72,7 +72,7 @@ export function Playground() {
                     </div>
                     <DatasetPicker value={dataset.id} onChange={setDataset} />
                 </header>
-                {/* The console opens its database once the stored choice is known, so a learner in
+                {/* The editor opens its database once the stored choice is known, so a learner in
                     the advanced course does not get the beginner shop first. A new pick reopens the
                     database in place, so focus stays on the picker. */}
                 {hydrated ? (
@@ -130,7 +130,7 @@ function DatasetPicker({ value, onChange }: { value: string; onChange: (id: stri
 function PlaygroundConsole({ dataset }: { dataset: Dataset }) {
     const { t } = useI18n();
     const seed = dataset.schema + dataset.visible;
-    const sql = useSqlConsole({ seed });
+    const sql = useSqlConsole({ seed, draftKey: `${DRAFT_KEY_PREFIX}playground` });
     const [mode, setMode] = useWriteMode();
     const builder = useQueryBuilder(undefined);
     const building = mode === "builder";
@@ -158,8 +158,8 @@ function PlaygroundConsole({ dataset }: { dataset: Dataset }) {
                     onReset: () => void sql.reset(),
                     resetLabel: t("playground.reset"),
                 }}
-                consoleClassName="h-[520px] lg:h-[624px]"
-                outputClassName="h-[360px] sm:h-[400px]"
+                consoleClassName="min-h-[520px] lg:h-[624px]"
+                outputClassName="min-h-[280px] lg:h-[400px]"
             />
             <Sheet
                 tab={
