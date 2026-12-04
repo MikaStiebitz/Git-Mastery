@@ -33,7 +33,15 @@ export function Navbar() {
     const accountsOn = useOptionalAccount()?.enabled === true;
 
     const links = [
-        { href: "/", label: t("nav.home"), icon: Home, current: pathname === "/" },
+        {
+            href: "/",
+            label: t("nav.home"),
+            icon: Home,
+            current: pathname === "/",
+            // With the Class link and the account button, a phone has no room for five links. The
+            // logo leads home as well, so Home is the one that steps aside there.
+            phoneHidden: accountsOn,
+        },
         {
             href: levelCourse ? coursePath(levelCourse.id) : "/#course",
             label: t("courses.nav"),
@@ -67,14 +75,14 @@ export function Navbar() {
                 aria-label={t("nav.main")}>
                 <Brand className="sm:me-3" compact />
 
-                <ul className="flex min-w-0 items-center gap-1">
-                    {links.map(({ href, label, icon: Icon, current }) => (
-                        <li key={href}>
+                <ul className="flex min-w-0 items-center gap-0 sm:gap-1">
+                    {links.map(({ href, label, icon: Icon, current, phoneHidden }) => (
+                        <li key={href} className={phoneHidden ? "hidden sm:block" : undefined}>
                             <Link
                                 href={href}
                                 aria-current={current ? "page" : undefined}
                                 title={label}
-                                className={`focus-visible:outline-gm-cyan flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 ${
+                                className={`focus-visible:outline-gm-cyan flex h-10 min-w-9 items-center justify-center gap-2 rounded-full px-0 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
                                     current
                                         ? "bg-gm-deep text-gm-ink"
                                         : "text-gm-ink-dim hover:bg-gm-night hover:text-gm-ink"

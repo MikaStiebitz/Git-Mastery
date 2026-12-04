@@ -7,6 +7,7 @@ import { ClassBanner } from "~/components/classroom/ClassBanner";
 import { ClassPage } from "~/components/classroom/ClassPage";
 import { ClassroomHub } from "~/components/classroom/ClassroomHub";
 import { JoinPage } from "~/components/classroom/JoinPage";
+import { Navbar } from "~/components/layout/Navbar";
 import { LanguageProvider } from "~/contexts/LanguageContext";
 import { rememberClasses } from "~/lib/classroom";
 
@@ -546,5 +547,19 @@ describe("the class bar", () => {
         renderPage(<ClassBanner levelId="having" />);
         await act(async () => {});
         expect(screen.queryByRole("navigation")).toBeNull();
+    });
+});
+
+describe("the navigation in a build with accounts", () => {
+    it("links the classroom, and makes room for it on a phone by letting Home step aside", async () => {
+        stubWorker({});
+        navigation.pathname = "/classroom/";
+        renderPage(<Navbar />, "de");
+        const nav = await screen.findByRole("navigation", { name: /./ });
+        const classLink = within(nav).getByRole("link", { name: "Klasse" });
+        expect(classLink.getAttribute("href")).toMatch(/^\/classroom\/?$/);
+        expect(classLink).toHaveAttribute("aria-current", "page");
+        // The logo still leads home on a phone; from sm up, the Home link is back.
+        expect(within(nav).getByRole("link", { name: "Start" }).closest("li")).toHaveClass("hidden", "sm:block");
     });
 });

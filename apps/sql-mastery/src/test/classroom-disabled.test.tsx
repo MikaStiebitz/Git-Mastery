@@ -41,6 +41,8 @@ describe("the classroom without NEXT_PUBLIC_ACCOUNT_API_URL", () => {
         renderWithAccount(<Navbar />);
         expect(await screen.findByRole("navigation")).toBeInTheDocument();
         expect(screen.queryByRole("link", { name: /class/i })).toBeNull();
+        // Without the Class link there is room for Home on a phone, so it stays.
+        expect(screen.getByRole("link", { name: "Home" }).closest("li")).not.toHaveClass("hidden");
     });
 
     it("renders no class bar, even with a stored session and a cached class", async () => {
