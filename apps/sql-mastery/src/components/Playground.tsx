@@ -1,7 +1,6 @@
 "use client";
 
-import { Card, CardContent } from "@mastery/ui/card";
-import { Database } from "lucide-react";
+import { Database, Table2 } from "lucide-react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
@@ -15,6 +14,7 @@ import { tablePicks, WriteColumn } from "./builder/WriteColumn";
 import { useSqlConsole } from "./console/useSqlConsole";
 import { TablesPanel } from "./TablesPanel";
 import { PageLayout } from "./layout/PageLayout";
+import { Sheet } from "./sheet/Sheet";
 
 /** The dataset last picked in the playground: a convenience on this device, nothing more. */
 export const PLAYGROUND_DATASET_KEY = "sql-mastery-playground-dataset";
@@ -81,8 +81,8 @@ export function Playground() {
                     <div
                         className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]"
                         aria-hidden="true">
-                        <div className="gm-panel h-[520px] lg:h-[680px]" />
-                        <div className="gm-panel h-[360px] lg:h-[680px]" />
+                        <div className="sheet h-[520px] lg:h-[680px]" />
+                        <div className="sheet h-[360px] lg:h-[680px]" />
                     </div>
                 )}
             </div>
@@ -95,23 +95,30 @@ function DatasetPicker({ value, onChange }: { value: string; onChange: (id: stri
     const { t, pick } = useI18n();
     return (
         <fieldset className="min-w-0 shrink-0">
-            <legend className="text-gm-ink-dim mb-1.5 flex items-center gap-1.5 text-xs font-semibold">
+            <legend className="text-gm-ink-dim mb-1.5 flex items-center gap-1.5 [font-family:var(--font-code)] text-xs font-semibold">
                 <Database className="h-3.5 w-3.5" aria-hidden="true" />
                 {t("playground.dataset")}
             </legend>
-            <div className="gm-inset flex w-full flex-wrap gap-1 p-1 sm:w-fit">
+            {/* One ruled strip of cells, like a sheet's header: the picked database is pressed in. */}
+            <div className="border-gm-line bg-gm-gutter flex w-full flex-wrap overflow-hidden rounded-[8px] border-2 sm:w-fit">
                 {DATASETS.map(dataset => (
                     <label
                         key={dataset.id}
-                        className="has-[:focus-visible]:outline-gm-cyan has-[:checked]:bg-gm-grape has-[:checked]:text-gm-ink text-gm-ink-dim hover:text-gm-ink flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-[0.7rem] px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-150 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2 motion-reduce:transition-none sm:flex-none">
+                        className="has-[:focus-visible]:outline-gm-cyan has-[:checked]:bg-gm-deep has-[:checked]:text-gm-ink text-gm-ink-soft hover:text-gm-ink border-gm-line flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 px-3.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 not-first:border-s has-[:focus-visible]:outline-3 has-[:focus-visible]:-outline-offset-3 motion-reduce:transition-none sm:flex-none">
                         <input
                             type="radio"
                             name="playground-dataset"
                             value={dataset.id}
                             checked={value === dataset.id}
                             onChange={() => onChange(dataset.id)}
-                            className="sr-only"
+                            className="peer sr-only"
                         />
+                        {/* A radio dot: a ring, filled amber once picked, so the choice is not colour alone. */}
+                        <span
+                            className="border-gm-line peer-checked:border-gm-cyan flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 peer-checked:[&>span]:block"
+                            aria-hidden="true">
+                            <span className="bg-gm-cyan hidden h-1.5 w-1.5 rounded-full" />
+                        </span>
                         {pick(dataset.name)}
                     </label>
                 ))}
@@ -154,20 +161,24 @@ function PlaygroundConsole({ dataset }: { dataset: Dataset }) {
                 consoleClassName="h-[520px] lg:h-[624px]"
                 outputClassName="h-[360px] sm:h-[400px]"
             />
-            <Card
-                className={`flex min-w-0 flex-col overflow-hidden lg:h-[680px] ${
-                    building ? "lg:sticky lg:top-4" : ""
-                }`}>
-                <CardContent className="flex min-h-[360px] flex-1 flex-col p-3 sm:p-5">
-                    <TablesPanel
-                        dbId={sql.dbId}
-                        seed={seed}
-                        schema={sql.schema}
-                        dataVersion={sql.dataVersion}
-                        {...tablePicks(builder, building)}
-                    />
-                </CardContent>
-            </Card>
+            <Sheet
+                tab={
+                    <>
+                        <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t("tables.label")}
+                    </>
+                }
+                meta={[`${dataset.id}.db`]}
+                className={`flex min-w-0 flex-col overflow-hidden lg:h-[680px] ${building ? "lg:sticky lg:top-4" : ""}`}
+                bodyClassName="flex min-h-[360px] flex-1 flex-col p-3 sm:p-4">
+                <TablesPanel
+                    dbId={sql.dbId}
+                    seed={seed}
+                    schema={sql.schema}
+                    dataVersion={sql.dataVersion}
+                    {...tablePicks(builder, building)}
+                />
+            </Sheet>
         </div>
     );
 }
