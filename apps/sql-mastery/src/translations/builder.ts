@@ -127,7 +127,6 @@ const en = {
     "builder.pick": "Pick from the table view",
     "builder.picking": "Click a column header or a table tab in the table view. Esc cancels.",
     "builder.pickCancel": "Cancel",
-    "builder.pickHint": "Click a column header to put it into the builder.",
     "builder.pickColumn": "Put {column} into the builder",
     "builder.problem.table": "Choose a table.",
     "builder.problem.condition": "Fill in every condition: a column and a value.",
@@ -274,7 +273,6 @@ const de: Record<keyof typeof en, string> = {
     "builder.picking":
         "Klick in der Tabellenansicht auf eine Spaltenüberschrift oder einen Tabellen-Reiter. Esc bricht ab.",
     "builder.pickCancel": "Abbrechen",
-    "builder.pickHint": "Klick auf eine Spaltenüberschrift, um sie in den Baukasten zu übernehmen.",
     "builder.pickColumn": "{column} in den Baukasten übernehmen",
     "builder.problem.table": "Wähl eine Tabelle.",
     "builder.problem.condition": "Füll jede Bedingung aus: eine Spalte und einen Wert.",

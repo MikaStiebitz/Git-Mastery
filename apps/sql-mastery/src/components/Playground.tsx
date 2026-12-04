@@ -1,12 +1,15 @@
 "use client";
 
 import { Card, CardContent } from "@mastery/ui/card";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { COURSES, visibleSeed } from "~/content";
+import { useWriteMode } from "~/lib/builderMode";
+import { withTable } from "~/lib/queryBuilder";
 
-import { SqlConsole } from "./console/SqlConsole";
+import { useQueryBuilder } from "./builder/useQueryBuilder";
+import { tablePicks, WriteColumn } from "./builder/WriteColumn";
 import { useSqlConsole } from "./console/useSqlConsole";
 import { TablesPanel } from "./TablesPanel";
 import { PageLayout } from "./layout/PageLayout";
@@ -16,6 +19,16 @@ export function Playground() {
     const { t } = useI18n();
     const seed = useMemo(() => visibleSeed(COURSES[0]!), []);
     const sql = useSqlConsole({ seed });
+    const [mode, setMode] = useWriteMode();
+    const builder = useQueryBuilder(undefined);
+    const building = mode === "builder";
+
+    // The builder starts on the first table once the database is open, instead of an empty slot.
+    const firstTable = sql.schema[0]?.name;
+    const { model, setModel } = builder;
+    useEffect(() => {
+        if (firstTable && !model.table) setModel(withTable(model, firstTable));
+    }, [firstTable, model, setModel]);
 
     return (
         <PageLayout>
@@ -29,21 +42,31 @@ export function Playground() {
                     </p>
                 </header>
                 <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-                    <SqlConsole
-                        console={sql}
-                        path={`~/${t("playground.path")}/byte-shop.db`}
-                        onReset={() => void sql.reset()}
-                        resetLabel={t("playground.reset")}
-                        autoFocus
-                        className="h-[520px] lg:h-[680px]"
+                    <WriteColumn
+                        sql={sql}
+                        builder={builder}
+                        mode={mode}
+                        onModeChange={setMode}
+                        builderAvailable
+                        console={{
+                            path: `~/${t("playground.path")}/byte-shop.db`,
+                            onReset: () => void sql.reset(),
+                            resetLabel: t("playground.reset"),
+                        }}
+                        consoleClassName="h-[520px] lg:h-[624px]"
+                        outputClassName="h-[360px] sm:h-[400px]"
                     />
-                    <Card className="flex min-w-0 flex-col overflow-hidden lg:h-[680px]">
+                    <Card
+                        className={`flex min-w-0 flex-col overflow-hidden lg:h-[680px] ${
+                            building ? "lg:sticky lg:top-4" : ""
+                        }`}>
                         <CardContent className="flex min-h-[360px] flex-1 flex-col p-3 sm:p-5">
                             <TablesPanel
                                 dbId={sql.dbId}
                                 seed={seed}
                                 schema={sql.schema}
                                 dataVersion={sql.dataVersion}
+                                {...tablePicks(builder, building)}
                             />
                         </CardContent>
                     </Card>

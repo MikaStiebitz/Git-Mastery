@@ -109,6 +109,19 @@ export function switchKind(model: BuilderModel, kind: BuilderKind): BuilderModel
     return next;
 }
 
+/**
+ * The statement on another table. What named the old table's columns cannot stay; DISTINCT, LIMIT
+ * and OFFSET can.
+ */
+export function withTable(model: BuilderModel, table: string): BuilderModel {
+    if (table === model.table) return model;
+    const next = emptyModel(model.kind, table);
+    if (model.kind === "select" && next.kind === "select") {
+        return { ...next, distinct: model.distinct, limit: model.limit, offset: model.offset };
+    }
+    return next;
+}
+
 export const newCondition = (column = ""): Condition => ({ join: "AND", column, op: "=", values: [""] });
 
 /** Changes a condition's operator and gives it as many value slots as the operator takes. */
@@ -567,15 +580,7 @@ export interface Pick {
  * the statement to that table first, and drops what only made sense for the old one.
  */
 export function applyPick(model: BuilderModel, slot: PickSlot, pick: Pick): BuilderModel {
-    let next: BuilderModel = model;
-    if (pick.table !== model.table) {
-        next = { ...emptyModel(model.kind, pick.table) };
-        if (model.kind === "select" && next.kind === "select") {
-            next.distinct = model.distinct;
-            next.limit = model.limit;
-            next.offset = model.offset;
-        }
-    }
+    const next = withTable(model, pick.table);
     const column = pick.column;
     if (!column || slot.kind === "table") return next;
     switch (slot.kind) {

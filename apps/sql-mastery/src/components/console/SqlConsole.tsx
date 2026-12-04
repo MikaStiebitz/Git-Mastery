@@ -21,7 +21,7 @@ import { ResultTable } from "./ResultTable";
 import { useConsoleDraft } from "./useConsoleDraft";
 import type { ConsoleEntry, SqlConsoleState } from "./useSqlConsole";
 
-interface SqlConsoleProps {
+export interface SqlConsoleProps {
     console: SqlConsoleState;
     /** Shown in the title bar, like a shell shows its working directory. */
     path: string;

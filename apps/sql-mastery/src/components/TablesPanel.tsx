@@ -1,11 +1,12 @@
 "use client";
 
 import type { ExecOutcome, ResultSet } from "@mastery/sql-engine";
-import { KeyRound, Minus, Plus, Table2 } from "lucide-react";
+import { Crosshair, KeyRound, Minus, Plus, Table2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { getEngine } from "~/lib/engine";
+import { isNumericType } from "~/lib/sqlText";
 import { diffTable, ROWID_COLUMN, type TableDiff } from "~/lib/tableDiff";
 
 import { quoteIdentifier, type TableInfo } from "./console/useSqlConsole";
@@ -21,6 +22,10 @@ interface TablesPanelProps {
     /** Changes whenever the live data may have changed. */
     dataVersion: number;
     initialTable?: string;
+    /** While the builder waits for a table: a click on a table tab also picks that table. */
+    onPickTable?: (table: string) => void;
+    /** While the builder waits for a column: column headers become buttons that pick their column. */
+    onPickColumn?: (table: string, column: string) => void;
 }
 
 const firstSet = (outcome: ExecOutcome): ResultSet | undefined => (outcome.ok ? outcome.results[0] : undefined);
@@ -37,16 +42,8 @@ async function readTable(dbId: number, table: string) {
     return { rows, count: Number(count ?? 0) };
 }
 
-/**
- * Whether a column holds numbers, from its declared type, by SQLite's affinity rules: INTEGER and
- * REAL affinity, and NUMERIC or DECIMAL. Numbers sit on the right, as in the console's result grid.
- */
-export function isNumericType(declared: string | undefined): boolean {
-    const type = (declared ?? "").toUpperCase();
-    if (type.includes("INT")) return true;
-    if (/CHAR|CLOB|TEXT|BLOB/.test(type)) return false;
-    return /REAL|FLOA|DOUB|NUM|DEC/.test(type);
-}
+// Numbers sit on the right, as in the console's result grid.
+export { isNumericType };
 
 /** The names of the columns an UPDATE changed in at least one row, in table order. */
 export function changedColumnNames(diff: TableDiff): string[] {
@@ -86,7 +83,15 @@ export function revealOffset(frame: Box, target: Box, header = 0): { x: number; 
  * are marked, cells an UPDATE changed light up, and rows a DELETE removed stay visible, struck
  * through, so every change can be seen and not just trusted.
  */
-export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: TablesPanelProps) {
+export function TablesPanel({
+    dbId,
+    seed,
+    schema,
+    dataVersion,
+    initialTable,
+    onPickTable,
+    onPickColumn,
+}: TablesPanelProps) {
     const { t } = useI18n();
     const baseId = useId();
     const frameRef = useRef<HTMLDivElement>(null);
@@ -206,7 +211,10 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                         aria-selected={name === active}
                         aria-controls={panelId}
                         tabIndex={name === active ? 0 : -1}
-                        onClick={() => setSelected(name)}
+                        onClick={() => {
+                            setSelected(name);
+                            onPickTable?.(name);
+                        }}
                         className={`focus-visible:outline-gm-cyan flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-3 [font-family:var(--font-code)] text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 ${
                             name === active
                                 ? "bg-gm-cyan text-gm-void"
@@ -217,6 +225,15 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                     </button>
                 ))}
             </div>
+
+            {(onPickTable || onPickColumn) && (
+                <p
+                    role="status"
+                    className="border-gm-cyan bg-gm-deep text-gm-ink flex items-start gap-2 rounded-[0.85rem] border-2 border-dashed px-3 py-2 text-sm">
+                    <Crosshair className="text-gm-cyan mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    {t("builder.picking")}
+                </p>
+            )}
 
             {changed && diff && (
                 <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" aria-label={t("tables.legendLabel")}>
@@ -267,11 +284,8 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                                 />
                                 {diff.columns.map(column => {
                                     const meta = info?.columns.find(entry => entry.name === column);
-                                    return (
-                                        <th
-                                            key={column}
-                                            scope="col"
-                                            className="bg-gm-deep border-gm-line border-s border-b-2 px-3 py-1.5 text-start align-bottom whitespace-nowrap">
+                                    const heading = (
+                                        <>
                                             <span className="text-gm-cyan flex items-center gap-1 font-semibold">
                                                 {meta?.primaryKey && (
                                                     <KeyRound
@@ -285,6 +299,26 @@ export function TablesPanel({ dbId, seed, schema, dataVersion, initialTable }: T
                                                 <span className="text-gm-ink-dim block text-[11px] font-normal">
                                                     {meta.type.toLowerCase()}
                                                 </span>
+                                            )}
+                                        </>
+                                    );
+                                    return (
+                                        <th
+                                            key={column}
+                                            scope="col"
+                                            className={`bg-gm-deep border-gm-line border-s border-b-2 text-start align-bottom whitespace-nowrap ${
+                                                onPickColumn && active ? "p-1" : "px-3 py-1.5"
+                                            }`}>
+                                            {onPickColumn && active ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onPickColumn(active, column)}
+                                                    aria-label={t("builder.pickColumn", { column })}
+                                                    className="border-gm-cyan hover:bg-gm-night focus-visible:outline-gm-cyan block min-h-11 w-full cursor-pointer rounded-[0.6rem] border-2 border-dashed px-2 py-1 text-start focus-visible:outline-3 focus-visible:outline-offset-2">
+                                                    {heading}
+                                                </button>
+                                            ) : (
+                                                heading
                                             )}
                                         </th>
                                     );
