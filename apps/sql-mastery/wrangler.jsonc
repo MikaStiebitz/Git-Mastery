@@ -1,0 +1,25 @@
+// SQL Mastery on Cloudflare: the static export in ./out, served as Workers static assets on its own
+// domain. There is no Worker script; accounts live in the separate account Worker (../../worker).
+// Deployed by .github/workflows/deploy-sql.yml on every push to main; see DEPLOY.md.
+{
+    "$schema": "../../worker/node_modules/wrangler/config-schema.json",
+    "name": "sql-mastery",
+    "compatibility_date": "2026-12-01",
+
+    "assets": {
+        "directory": "./out",
+        // A path without a file gets out/404.html with status 404, not the home page.
+        "not_found_handling": "404-page",
+        // /levels/where serves levels/where/index.html after a redirect to /levels/where/, the
+        // trailing-slash form Next exports (trailingSlash: true).
+        "html_handling": "auto-trailing-slash",
+    },
+
+    // The Worker is the origin for the whole domain; Cloudflare creates the DNS record and the
+    // certificate on the first deploy. www.sqlmastery.app is a redirect rule in the dashboard.
+    "routes": [{ "pattern": "sqlmastery.app", "custom_domain": true }],
+
+    // One public address only, so search engines and sign-in see a single origin.
+    "workers_dev": false,
+    "preview_urls": false,
+}

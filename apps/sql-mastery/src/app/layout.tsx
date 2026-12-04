@@ -7,12 +7,14 @@ import { Bungee } from "next/font/google";
 
 import { AccountRoot } from "~/components/account/AccountRoot";
 import { DocumentLanguage, LanguageProvider } from "~/contexts/LanguageContext";
+import { SITE_URL } from "~/lib/site";
 import { en } from "~/translations/en";
 
 // The arcade marquee face, shared with Git Mastery.
 const bungee = Bungee({ weight: "400", subsets: ["latin", "latin-ext"], display: "swap", variable: "--font-bungee" });
 
 export const metadata: Metadata = {
+    metadataBase: new URL(SITE_URL),
     title: en["meta.title"],
     description: en["meta.description"],
     keywords: "sql, learn sql, sql tutorial, sqlite, sql practice, sql exercises, interactive sql",
