@@ -177,12 +177,23 @@ export const BYTE_SHOP_RELATIONSHIPS: readonly Relationship[] = [
     },
 ];
 
-export interface ErLayout {
+export interface Route {
+    oneSide: Side;
+    manySide: Side;
+    gutterX?: number;
+}
+
+/**
+ * Where the boxes of a diagram sit. A layout can draw only some of the tables (the home page's phone
+ * picture shows two); a relationship is drawn when both its tables are in the picture and it has a
+ * route.
+ */
+export interface ErLayout<E extends EntityName = EntityName> {
     width: number;
     height: number;
-    boxes: Record<EntityName, Box>;
+    boxes: Record<E, Box>;
     /** Which side of each box a relationship's line uses, and the gutter for stacked boxes. */
-    routes: Record<Relationship["id"], { oneSide: Side; manySide: Side; gutterX?: number }>;
+    routes: Partial<Record<Relationship["id"], Route>>;
 }
 
 const box = (entity: EntityName, x: number, y: number, width: number): Box => ({
@@ -234,16 +245,52 @@ export interface DrawnRelationship {
 }
 
 /** Every relationship line of a layout, with its anchors and path. */
-export function drawRelationships(layout: ErLayout): DrawnRelationship[] {
-    return BYTE_SHOP_RELATIONSHIPS.map(relationship => {
+export function drawRelationships<E extends EntityName>(layout: ErLayout<E>): DrawnRelationship[] {
+    const boxes: Partial<Record<EntityName, Box>> = layout.boxes;
+    return BYTE_SHOP_RELATIONSHIPS.flatMap(relationship => {
         const route = layout.routes[relationship.id];
-        const anchorOf = (side: Side, ref: Relationship["one"]) => {
-            const target = layout.boxes[ref.entity];
-            return edgeAnchor(target, side, columnY(target, BYTE_SHOP_ENTITIES[ref.entity], ref.column));
-        };
-        const one = anchorOf(route.oneSide, relationship.one);
-        const many = anchorOf(route.manySide, relationship.many);
+        const oneBox = boxes[relationship.one.entity];
+        const manyBox = boxes[relationship.many.entity];
+        if (!route || !oneBox || !manyBox) return [];
+        const anchorOf = (target: Box, side: Side, ref: Relationship["one"]) =>
+            edgeAnchor(target, side, columnY(target, BYTE_SHOP_ENTITIES[ref.entity], ref.column));
+        const one = anchorOf(oneBox, route.oneSide, relationship.one);
+        const many = anchorOf(manyBox, route.manySide, relationship.many);
         const { d, mid } = connectorPath(one, many, route.gutterX);
-        return { relationship, one, many, path: d, mid };
+        return [{ relationship, one, many, path: d, mid }];
     });
 }
+
+// ── The home page's picture ──────────────────────────────────────────────────
+
+/**
+ * For the title screen: customers above products on the left, orders between them on the right, so
+ * both foreign keys run into orders from the same side. Each line has its own stretch of the shared
+ * middle column, so they never overlap.
+ */
+export const HERO_LAYOUT: ErLayout = {
+    width: 532,
+    height: 424,
+    boxes: {
+        customers: box("customers", 4, 4, 224),
+        orders: box("orders", 304, 100, 224),
+        products: box("products", 4, 212, 224),
+    },
+    routes: {
+        "customer-orders": { oneSide: "right", manySide: "left" },
+        "product-orders": { oneSide: "right", manySide: "left" },
+    },
+};
+
+/** On a phone, two tables stacked with one line down the start gutter: products and their orders. */
+export const HERO_NARROW_LAYOUT: ErLayout<"products" | "orders"> = {
+    width: 336,
+    height: 452,
+    boxes: {
+        products: box("products", 48, 4, 280),
+        orders: box("orders", 48, 240, 280),
+    },
+    routes: {
+        "product-orders": { oneSide: "left", manySide: "left", gutterX: 12 },
+    },
+};
