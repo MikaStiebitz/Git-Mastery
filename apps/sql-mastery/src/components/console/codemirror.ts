@@ -79,6 +79,10 @@ const theme = EditorView.theme(
         },
         ".cm-line": { padding: "0 0.75rem" },
         ".cm-cursor, .cm-dropCursor": { borderLeft: `2px solid ${v("lime")}` },
+        // Reduced motion: a steady cursor instead of a blinking one.
+        "@media (prefers-reduced-motion: reduce)": {
+            ".cm-cursorLayer": { animation: "none !important" },
+        },
         ".cm-gutters": {
             backgroundColor: v("gutter"),
             color: v("ink-dim"),
@@ -96,7 +100,8 @@ const theme = EditorView.theme(
             color: v("ink"),
         },
         ".cm-nonmatchingBracket": { outline: `1px solid ${v("coral")}`, color: v("coral") },
-        ".cm-placeholder": { color: v("ink-dim") },
+        // A starter is a hint, not code: dim and slanted, so it never reads as something typed.
+        ".cm-placeholder": { color: v("ink-dim"), fontStyle: "italic" },
 
         // The suggestion list: a small sheet, the chosen row in cobalt.
         ".cm-tooltip": {
