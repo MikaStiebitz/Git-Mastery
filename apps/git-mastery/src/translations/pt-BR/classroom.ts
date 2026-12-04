@@ -116,6 +116,8 @@ const classroom: Record<string, string> = {
     "classroom.join.accountSettings": "Configurações da conta",
     "classroom.join.toClasses": "Suas turmas",
     "classroom.join.unknownTitle": "Nenhuma turma com este código",
+    "classroom.class.visualOff":
+        "Seu docente desligou o modo visual nesta turma, então você jogará os níveis no terminal.",
     "classroom.class.back": "Todas as turmas",
     "classroom.class.teacher": "Docente: {name}",
     "classroom.class.noteFrom": "Recado de {name}",
@@ -131,8 +133,6 @@ const classroom: Record<string, string> = {
         "Seu docente desativou o grafo de commits para esta turma, então você vai trabalhar só no terminal.",
     "classroom.class.graphViewOnly":
         "Seu docente deixou o grafo somente para visualização nesta turma: ele mostra o que acontece, e você digita os comandos.",
-    "classroom.class.visualOff":
-        "Seu docente desativou o modo Visual para esta turma, então você vai jogar os níveis dela no terminal.",
     "classroom.rail.done": "concluído, {stars} de 3 estrelas",
     "classroom.rail.next": "próximo",
     "classroom.rail.open": "aberto",

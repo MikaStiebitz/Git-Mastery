@@ -18,6 +18,7 @@ import graphTextEn from "./en/graphText";
 import reflogRescueEn from "./en/reflogRescue";
 import seasonalEn from "./en/seasonal";
 import shareEn from "./en/share";
+import supportEn from "./en/support";
 
 import commonDe from "./de/common";
 import levelsDe from "./de/levels";
@@ -39,6 +40,7 @@ import graphTextDe from "./de/graphText";
 import reflogRescueDe from "./de/reflogRescue";
 import seasonalDe from "./de/seasonal";
 import shareDe from "./de/share";
+import supportDe from "./de/support";
 
 import commonFa from "./fa/common";
 import levelsFa from "./fa/levels";
@@ -60,6 +62,7 @@ import graphTextFa from "./fa/graphText";
 import reflogRescueFa from "./fa/reflogRescue";
 import seasonalFa from "./fa/seasonal";
 import shareFa from "./fa/share";
+import supportFa from "./fa/support";
 
 import commonHi from "./hi/common";
 import levelsHi from "./hi/levels";
@@ -81,6 +84,7 @@ import graphTextHi from "./hi/graphText";
 import reflogRescueHi from "./hi/reflogRescue";
 import seasonalHi from "./hi/seasonal";
 import shareHi from "./hi/share";
+import supportHi from "./hi/support";
 
 import commonTr from "./tr/common";
 import levelsTr from "./tr/levels";
@@ -102,6 +106,7 @@ import graphTextTr from "./tr/graphText";
 import reflogRescueTr from "./tr/reflogRescue";
 import seasonalTr from "./tr/seasonal";
 import shareTr from "./tr/share";
+import supportTr from "./tr/support";
 
 import commonEs from "./es/common";
 import levelsEs from "./es/levels";
@@ -123,6 +128,7 @@ import graphTextEs from "./es/graphText";
 import reflogRescueEs from "./es/reflogRescue";
 import seasonalEs from "./es/seasonal";
 import shareEs from "./es/share";
+import supportEs from "./es/support";
 
 import commonPtBR from "./pt-BR/common";
 import levelsPtBR from "./pt-BR/levels";
@@ -144,6 +150,7 @@ import graphTextPtBR from "./pt-BR/graphText";
 import reflogRescuePtBR from "./pt-BR/reflogRescue";
 import seasonalPtBR from "./pt-BR/seasonal";
 import sharePtBR from "./pt-BR/share";
+import supportPtBR from "./pt-BR/support";
 
 export const translations = {
     en: {
@@ -167,6 +174,7 @@ export const translations = {
         ...reflogRescueEn,
         ...seasonalEn,
         ...shareEn,
+        ...supportEn,
     },
     de: {
         ...commonDe,
@@ -189,6 +197,7 @@ export const translations = {
         ...reflogRescueDe,
         ...seasonalDe,
         ...shareDe,
+        ...supportDe,
     },
     fa: {
         ...commonFa,
@@ -211,6 +220,7 @@ export const translations = {
         ...reflogRescueFa,
         ...seasonalFa,
         ...shareFa,
+        ...supportFa,
     },
     hi: {
         ...commonHi,
@@ -233,6 +243,7 @@ export const translations = {
         ...reflogRescueHi,
         ...seasonalHi,
         ...shareHi,
+        ...supportHi,
     },
     tr: {
         ...commonTr,
@@ -255,6 +266,7 @@ export const translations = {
         ...reflogRescueTr,
         ...seasonalTr,
         ...shareTr,
+        ...supportTr,
     },
     es: {
         ...commonEs,
@@ -277,6 +289,7 @@ export const translations = {
         ...reflogRescueEs,
         ...seasonalEs,
         ...shareEs,
+        ...supportEs,
     },
     "pt-BR": {
         ...commonPtBR,
@@ -299,5 +312,6 @@ export const translations = {
         ...reflogRescuePtBR,
         ...seasonalPtBR,
         ...sharePtBR,
+        ...supportPtBR,
     },
 };

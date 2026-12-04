@@ -37,6 +37,7 @@ import { BadgeDisplay } from "~/components/BadgeDisplay";
 import { DebugModal } from "~/components/DebugModal";
 import { cn } from "~/lib/utils";
 import { useSponsor } from "~/components/SponsorDialog";
+import { useSupporter } from "~/lib/supporter/store";
 import { useShop } from "~/components/Shop";
 import { useAuth } from "~/contexts/AuthContext";
 import { useAccountDialog } from "~/components/account/AccountDialog";
@@ -66,6 +67,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     } = useGameContext();
     const { language, setLanguage, t } = useLanguage();
     const { openSponsor } = useSponsor();
+    // A supporter's heart is filled, and its label says thanks instead of asking.
+    const isSupporter = useSupporter() !== null;
+    const sponsorLabel = isSupporter ? t("support.badge.label") : t("sponsor.action");
     const { openShop } = useShop();
     const auth = useAuth();
     const { openAccount } = useAccountDialog();
@@ -494,9 +498,12 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                             size="icon"
                             className="h-9 w-9"
                             onClick={openSponsor}
-                            title={t("sponsor.action")}
-                            aria-label={t("sponsor.action")}>
-                            <Heart className="text-gm-gold h-4 w-4" aria-hidden="true" />
+                            title={sponsorLabel}
+                            aria-label={sponsorLabel}>
+                            <Heart
+                                className={`text-gm-gold h-4 w-4 ${isSupporter ? "fill-current" : ""}`}
+                                aria-hidden="true"
+                            />
                         </Button>
 
                         {starChip("hidden 2xl:inline-flex")}
@@ -525,9 +532,12 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         size="icon"
                         className="inline-flex sm:hidden"
                         onClick={openSponsor}
-                        title={t("sponsor.action")}
-                        aria-label={t("sponsor.action")}>
-                        <Heart className="text-gm-gold h-4 w-4" aria-hidden="true" />
+                        title={sponsorLabel}
+                        aria-label={sponsorLabel}>
+                        <Heart
+                            className={`text-gm-gold h-4 w-4 ${isSupporter ? "fill-current" : ""}`}
+                            aria-hidden="true"
+                        />
                     </Button>
 
                     <Button asChild className="hidden px-3 lg:inline-flex xl:px-4">
@@ -611,8 +621,11 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                                 openSponsor();
                                 setMobileMenuOpen(false);
                             }}>
-                            <Heart className="text-gm-gold h-4 w-4" aria-hidden="true" />
-                            {t("sponsor.action")}
+                            <Heart
+                                className={`text-gm-gold h-4 w-4 ${isSupporter ? "fill-current" : ""}`}
+                                aria-hidden="true"
+                            />
+                            {sponsorLabel}
                         </Button>
 
                         <Button asChild className="mt-2 w-full">

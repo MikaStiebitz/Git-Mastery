@@ -172,6 +172,10 @@ and the time that goes into new levels — and keep the whole thing open source.
   </a>
 </p>
 
+Supporters get a small, purely cosmetic thank-you: the Barista terminal theme, a secret
+`coffee` command and a filled heart in the top bar. Nothing that teaches or grades is ever locked.
+How the codes work: [docs/supporter-codes.md](docs/supporter-codes.md).
+
 Not in a position to sponsor? A star helps just as much, and sharing it with someone who is
 fighting their first merge conflict helps even more.
 
