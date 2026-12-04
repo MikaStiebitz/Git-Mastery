@@ -141,6 +141,14 @@ describe("sqlCompletions", () => {
         });
     });
 
+    it("offers nothing right after AS, where a new name is made up, unless asked", () => {
+        expect(labels("SELECT COUNT(*) AS n")).toBeUndefined();
+        expect(labels("SELECT name FROM products AS p")).toBeUndefined();
+        expect(labels("SELECT COUNT(*) AS n", undefined, true)).toContain("name");
+        // Only the word right after AS: the next clause is offered as usual.
+        expect(labels("SELECT COUNT(*) AS n FR")).toEqual(["FROM"]);
+    });
+
     it("knows the keywords and functions of the advanced course", () => {
         expect(labels("SELECT COAL")).toEqual(["COALESCE"]);
         expect(labels("hav")).toEqual(["having"]);

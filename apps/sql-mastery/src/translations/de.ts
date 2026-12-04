@@ -95,7 +95,7 @@ export const de: Record<TranslationKey, string> = {
     "console.run": "Abfrage ausführen",
     "console.runSelection": "Auswahl ausführen",
     "console.runHint":
-        "Strg/⌘+Enter führt aus, eine Auswahl allein · Strg/⌘+↑ ↓ frühere Abfragen · Esc, Tab verlässt den Editor",
+        "Strg/⌘+Enter führt aus (nur die Auswahl, wenn etwas markiert ist) · Tab übernimmt einen Vorschlag · Strg/⌘+↑/↓ frühere Abfragen · Esc, dann Tab verlässt den Editor",
     "console.time": "{ms} ms",
     "console.ctrl": "Strg",
     "console.editorLoading": "Editor lädt…",
@@ -125,7 +125,7 @@ export const de: Record<TranslationKey, string> = {
         "Die Anweisung hat zu lange gedauert und wurde gestoppt. Gibt es eine Endlosschleife, etwa eine rekursive Abfrage ohne Abbruch?",
     "console.null": "NULL",
     "console.help":
-        ".tables listet die Tabellen · .schema [tabelle] zeigt, wie eine Tabelle aufgebaut ist · .clear leert die Ergebnisse · Strg/⌘+Enter führt aus, nur die Auswahl, wenn es eine gibt · Strg/⌘+↑ ↓ holt frühere Abfragen zurück · Strg+Leertaste zeigt Vorschläge · Esc, dann Tab verlässt den Editor",
+        ".tables listet die Tabellen · .schema [tabelle] zeigt, wie eine Tabelle aufgebaut ist · .clear leert die Ergebnisse · Strg/⌘+Enter führt aus, nur die Auswahl, wenn etwas markiert ist · Strg/⌘+↑/↓ holt frühere Abfragen zurück · Strg+Leertaste zeigt Vorschläge, Tab übernimmt den ersten (oder den mit ↑/↓ gewählten, auch mit Enter) · Esc, dann Tab verlässt den Editor",
     "console.tables": "Tabellen: {tables}",
     "console.noTables": "Es gibt keine Tabellen.",
     "console.unknownCommand": "Unbekannter Befehl {command}. Tippe .help für die Liste.",

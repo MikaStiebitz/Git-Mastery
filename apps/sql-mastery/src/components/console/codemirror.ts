@@ -4,6 +4,9 @@ import {
     closeBrackets,
     closeBracketsKeymap,
     completionKeymap,
+    completionStatus,
+    selectedCompletionIndex,
+    setSelectedCompletion,
     type CompletionContext,
     type CompletionResult,
 } from "@codemirror/autocomplete";
@@ -12,6 +15,7 @@ import { sql, SQLite } from "@codemirror/lang-sql";
 import { bracketMatching, HighlightStyle, indentOnInput, syntaxHighlighting } from "@codemirror/language";
 import { Compartment, EditorState, Prec, type Extension } from "@codemirror/state";
 import {
+    type Command,
     drawSelection,
     EditorView,
     highlightActiveLine,
@@ -31,9 +35,10 @@ import { sqlCompletions, type SchemaTable, type SqlOptionType } from "~/lib/comp
  * chunk.
  *
  * Keys: Ctrl/Cmd+Enter runs (the selection when there is one), Ctrl/Cmd+↑/↓ walk the history, Tab
- * takes a suggestion while the list is open and otherwise leaves the editor like any field, Esc
- * closes the list. Enter takes a suggestion too, so the list never offers a word that is already
- * complete (see `sqlCompletions`): then Enter starts a new line.
+ * takes a suggestion while the list is open (the first one, or the one picked with ↑/↓) and
+ * otherwise leaves the editor like any field, Esc closes the list. Enter takes a suggestion only
+ * after ↑/↓ picked one: a list that opened by itself never eats the Enter that ends a line, e.g.
+ * after the alias in `FROM orders o`, where `o` would otherwise become `order_items`.
  */
 
 const v = (token: string) => `var(--color-gm-${token})`;
@@ -121,6 +126,10 @@ const theme = EditorView.theme(
             lineHeight: "1.4",
             color: v("ink"),
         },
+        // Nothing picked yet: the first row is what Tab takes, so it carries a cobalt edge.
+        ".cm-tooltip-autocomplete ul:not(:has(li[aria-selected])) li:first-child": {
+            boxShadow: `inset 3px 0 0 ${v("grape-hi")}`,
+        },
         ".cm-tooltip-autocomplete ul li[aria-selected]": {
             backgroundColor: v("grape"),
             color: v("ink"),
@@ -173,6 +182,18 @@ export function completionSource(callbacks: Pick<EditorCallbacks, "tables" | "ki
     };
 }
 
+/**
+ * Tab while the list is open: takes the suggestion picked with ↑/↓, or else the first one. The Tab
+ * is the list's even when it comes too soon after the list opened to take anything, so focus does
+ * not jump away from a half-typed word.
+ */
+export const takeSuggestion: Command = view => {
+    if (completionStatus(view.state) !== "active") return false;
+    if (selectedCompletionIndex(view.state) === null) view.dispatch({ effects: setSelectedCompletion(0) });
+    acceptCompletion(view);
+    return true;
+};
+
 /** The text a run takes: the main selection when there is one, otherwise the whole document. */
 export function textToRun(state: EditorState): string {
     const { from, to } = state.selection.main;
@@ -221,7 +242,7 @@ export function createState({ doc, callbacks, placeholder: hint, attributes, edi
             { key: "Mod-ArrowUp", run: () => callbacks().history(-1) },
             { key: "Mod-ArrowDown", run: () => callbacks().history(1) },
             // Tab takes a suggestion while the list is open; otherwise it moves focus on as usual.
-            { key: "Tab", run: acceptCompletion },
+            { key: "Tab", run: takeSuggestion },
         ]),
     );
 
@@ -252,6 +273,8 @@ export function createState({ doc, callbacks, placeholder: hint, attributes, edi
                 ],
                 icons: true,
                 activateOnTyping: true,
+                // Nothing is picked until ↑/↓, so Enter stays a new line (see the keys above).
+                selectOnOpen: false,
                 closeOnBlur: true,
             }),
             keymap.of([...closeBracketsKeymap, ...completionKeymap, ...defaultKeymap, ...historyKeymap]),

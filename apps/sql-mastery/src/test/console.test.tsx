@@ -87,14 +87,39 @@ describe("SqlEditor", () => {
         expect(screen.getByRole("region", { name: en["console.label"] })).toBeInTheDocument();
     });
 
-    it("offers SELECT for SE, and takes it with Enter", async () => {
+    it("offers SELECT for SE, and takes the first suggestion with Tab", async () => {
         const { view, content } = await setup();
         type(view, "SE");
         expect(await suggestions(view)).toEqual(["SELECT", "SET"]);
-        // CodeMirror ignores Enter for a moment after the list opens, so a fast typist's Enter is a newline.
+        // CodeMirror ignores keys for a moment after the list opens; a person is never that fast.
+        await new Promise(resolve => setTimeout(resolve, 100));
+        expect(press(content, "Tab")).toBe(false);
+        expect(view.state.doc.toString()).toBe("SELECT");
+    });
+
+    it("takes a suggestion with Enter only after one was picked with the arrow keys", async () => {
+        const { view, content } = await setup();
+        type(view, "SE");
+        await suggestions(view);
+        await new Promise(resolve => setTimeout(resolve, 100));
+        press(content, "ArrowDown");
+        press(content, "ArrowDown");
+        press(content, "Enter");
+        expect(view.state.doc.toString()).toBe("SET");
+    });
+
+    it("keeps Enter a new line when a list opened by itself, e.g. after an alias", async () => {
+        const { view, content } = await setup();
+        type(view, "SELECT name FROM products p");
+        // `p` could be `price` or `products`, but the learner is naming the table, not asking.
+        expect(await suggestions(view)).toContain("price");
         await new Promise(resolve => setTimeout(resolve, 100));
         press(content, "Enter");
-        expect(view.state.doc.toString()).toBe("SELECT");
+        expect(view.state.doc.toString()).toBe("SELECT name FROM products p\n");
+        // After AS comes a new name: no list at all.
+        type(view, "SELECT COUNT(*) AS n");
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(currentCompletions(view.state)).toEqual([]);
     });
 
     it("offers the database's tables and columns, and a table's columns after its name", async () => {

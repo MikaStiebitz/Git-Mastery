@@ -221,9 +221,9 @@ const startsWith = (label: string, word: string) => label.toLowerCase().startsWi
 /**
  * What to offer for the word that ends at `pos` in `text`, or null when there is nothing to offer.
  *
- * Nothing is offered inside a string or a comment, for an empty word unless the learner asked
- * (`explicit`, Ctrl+Space), or when the word already is a whole keyword or name: then Enter must
- * start a new line instead of picking a longer word (`IN` is not `INSERT`).
+ * Nothing is offered inside a string or a comment, right after AS (a new name), for an empty word
+ * unless the learner asked (`explicit`, Ctrl+Space), or when the word already is a whole keyword or
+ * name (`IN` is not `INSERT`): a list that is not needed is only in the way.
  */
 export function sqlCompletions(
     text: string,
@@ -274,6 +274,8 @@ export function sqlCompletions(
     }
 
     if (!word && !explicit) return null;
+    // After AS comes a new name the learner makes up: offering `name` for `n` would only get in the way.
+    if (!explicit && last?.upper === "AS") return null;
 
     const lowerCase = word !== "" && word === word.toLowerCase();
     const keywordCase = (keyword: string) => (lowerCase ? keyword.toLowerCase() : keyword);
@@ -295,7 +297,7 @@ export function sqlCompletions(
         }),
     );
 
-    // A whole word needs no popup: Enter is for the next line then.
+    // A whole word needs no list.
     const all = [...tableOptions, ...columnOptions, ...keywordOptions];
     if (!explicit && all.some(option => option.label.toLowerCase() === word.toLowerCase())) return null;
 

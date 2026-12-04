@@ -93,7 +93,8 @@ export const en = {
     "console.placeholder": "Write SQL here, then press Run query or Ctrl/⌘+Enter.",
     "console.run": "Run query",
     "console.runSelection": "Run selection",
-    "console.runHint": "Ctrl/⌘+Enter runs, a selection alone · Ctrl/⌘+↑ ↓ earlier queries · Esc, Tab leaves the editor",
+    "console.runHint":
+        "Ctrl/⌘+Enter runs (only the selection, if something is selected) · Tab takes a suggestion · Ctrl/⌘+↑/↓ earlier queries · Esc, then Tab leaves the editor",
     "console.time": "{ms} ms",
     "console.ctrl": "Ctrl",
     "console.editorLoading": "Loading the editor…",
@@ -123,7 +124,7 @@ export const en = {
         "The statement took too long and was stopped. Is there an endless loop, like a recursive query without a stop?",
     "console.null": "NULL",
     "console.help":
-        ".tables lists the tables · .schema [table] shows how a table is built · .clear empties the results · Ctrl/⌘+Enter runs, only the selection if there is one · Ctrl/⌘+↑ ↓ bring back earlier queries · Ctrl+Space shows suggestions · Esc, then Tab leaves the editor",
+        ".tables lists the tables · .schema [table] shows how a table is built · .clear empties the results · Ctrl/⌘+Enter runs, only the selection if something is selected · Ctrl/⌘+↑/↓ bring back earlier queries · Ctrl+Space shows suggestions, Tab takes the first (or the one picked with ↑/↓, Enter too) · Esc, then Tab leaves the editor",
     "console.tables": "Tables: {tables}",
     "console.noTables": "There are no tables.",
     "console.unknownCommand": "Unknown command {command}. Type .help for the list.",
