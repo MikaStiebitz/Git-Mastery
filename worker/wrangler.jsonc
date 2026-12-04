@@ -80,6 +80,13 @@
         // when the Worker itself is running on localhost, which `wrangler dev` does and a deployed
         // Worker never can. That keeps the production allowlist to the real site while leaving
         // local development working without a flag.
+        //
+        // SQL Mastery uses the same accounts from its own site. Its dev server
+        // (http://localhost:3001) works with `wrangler dev` through the localhost rule above and
+        // needs no entry here.
+        // TODO(sql-mastery): append SQL Mastery's production origin(s) once its domain is decided,
+        // e.g. ",https://<sql-domain>,https://www.<sql-domain>". Until then its deployed site cannot
+        // sign in. Exact origins only: Cloudflare Pages preview URLs (*.pages.dev) never match.
         "ALLOWED_ORIGINS": "https://gitmastery.me,https://www.gitmastery.me",
         "SESSION_TTL_DAYS": "90",
     },

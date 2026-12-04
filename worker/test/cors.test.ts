@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { corsHeaders, isQuotaExhausted, isUniqueViolation } from "../src/http";
+import { corsHeaders, handlePreflight, isQuotaExhausted, isUniqueViolation } from "../src/http";
 import type { Env } from "../src/types";
 
 /**
@@ -69,9 +69,29 @@ describe("local development works without configuring anything", () => {
         );
     });
 
+    // SQL Mastery's dev server (`next dev --port 3001`) needs nothing of its own, and its preflight
+    // is answered for the app routes like for any other.
+    it("allows SQL Mastery's dev server the same way, preflight included", () => {
+        const sqlDev = request("http://localhost:8787/v1/apps/sql/sync", "http://localhost:3001");
+        const headers = corsHeaders(sqlDev, env);
+        expect(headers["Access-Control-Allow-Origin"]).toBe("http://localhost:3001");
+        expect(headers["Access-Control-Allow-Headers"]).toBe("Authorization, Content-Type");
+
+        const preflight = handlePreflight(
+            new Request("http://localhost:8787/v1/apps/sql/sync", {
+                method: "OPTIONS",
+                headers: { Origin: "http://localhost:3001", "Access-Control-Request-Method": "POST" },
+            }),
+            env,
+        );
+        expect(preflight.status).toBe(204);
+        expect(preflight.headers.get("Access-Control-Allow-Methods")).toContain("POST");
+    });
+
     // The whole point: this leniency cannot reach production.
     it("refuses a localhost origin once the Worker is deployed", () => {
         expect(corsHeaders(deployed("http://localhost:3000"), env)["Access-Control-Allow-Origin"]).toBeUndefined();
+        expect(corsHeaders(deployed("http://localhost:3001"), env)["Access-Control-Allow-Origin"]).toBeUndefined();
     });
 
     it("does not treat a remote host that merely mentions localhost as local", () => {
