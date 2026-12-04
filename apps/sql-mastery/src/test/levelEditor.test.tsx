@@ -157,6 +157,11 @@ describe("solving a level in the editor", () => {
         );
         const open = await screen.findByRole("button", { name: en["builder.openInConsole"] }, { timeout: 10_000 });
         await waitFor(() => expect(open).toBeEnabled());
+        // The builder picks its first table once the schema is read; until then its preview has the
+        // hole word ("table") and its statement is `FROM ?`.
+        await waitFor(() => expect(screen.getAllByText(/^SELECT \* FROM (?!table;)\w+;$/).length).toBeGreaterThan(0), {
+            timeout: 10_000,
+        });
         fireEvent.click(open);
         const { view } = await openEditor();
         await waitFor(() => expect(view.state.doc.toString()).toMatch(/^SELECT \* FROM \w+;$/));

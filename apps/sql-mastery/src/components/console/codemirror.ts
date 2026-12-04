@@ -227,6 +227,9 @@ export function createState({ doc, callbacks, placeholder: hint, attributes, edi
 
     return EditorState.create({
         doc,
+        // The cursor waits at the end, ready to go on writing: after a reload with a kept draft, and
+        // when a statement (the builder's, an earlier run's) arrived before the editor had loaded.
+        selection: { anchor: doc.length },
         extensions: [
             keys,
             lineNumbers(),
