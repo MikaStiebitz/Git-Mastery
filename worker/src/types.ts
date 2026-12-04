@@ -225,3 +225,27 @@ export interface ClassPreview {
     levelCount: number;
     joinOpen: boolean;
 }
+
+// ── Other apps ───────────────────────────────────────────────────────────────
+
+/** Stars for a level in another app. Unlike Git's `levelStars`, one star is stored too. */
+export type AppStars = 1 | 2 | 3;
+
+/**
+ * One app's progress, answered by `GET /v1/apps/:app/state` and the other two app routes.
+ *
+ * Deliberately not `ServerState`: another app has no ledger, no coins and no score, only levels done
+ * and how well. A client adopts it by taking, per level, the higher stars and the earlier time.
+ */
+export interface AppState {
+    app: string;
+    /** Every level the account has completed in this app, by the app's level id. */
+    levels: Record<string, { stars: AppStars; at: string }>;
+    /** The level the player was last on, or null if this app has never been told one. */
+    cursor: string | null;
+}
+
+export interface AppSyncResponse extends AppState {
+    /** Ids the request named that are not in this app's catalog. Not stored. */
+    rejected: string[];
+}

@@ -8,6 +8,8 @@
 
 import { nowSeconds } from "./http";
 import type {
+    AppState,
+    AppStars,
     ClassPreview,
     Cursor,
     LedgerRow,
@@ -202,6 +204,9 @@ export async function deleteUser(db: D1Database, userId: number): Promise<void> 
     // Cascades to sessions, events, cursor, minigame_best and level_stars, to the classes the account
     // teaches (and through them their members) and to its own memberships. Nothing of the account
     // survives, which is also why there is no archive table: a reset simply deletes the ledger.
+    //
+    // One account serves every Mastery app, so this also deletes the progress of every other app
+    // (app_progress and app_cursor, migration 0006). Each app's delete dialog has to say so.
     await db.prepare("DELETE FROM users WHERE id = ?1").bind(userId).run();
 }
 
@@ -689,7 +694,12 @@ export async function commitBatch(db: D1Database, input: CommitInput): Promise<v
     if (statements.length > 0) await db.batch(statements);
 }
 
-/** Clear the cloud save so the game can be replayed. `egg_awarded_at` deliberately survives. */
+/**
+ * Clear the cloud save so the game can be replayed. `egg_awarded_at` deliberately survives.
+ *
+ * Git only, and it must stay so: the other apps' progress (`app_progress`, `app_cursor`) is reset
+ * per app by `resetAppProgress`, and restarting Git must never wipe a SQL course.
+ */
 export async function resetProgress(db: D1Database, userId: number): Promise<void> {
     await db.batch([
         db.prepare("DELETE FROM events WHERE user_id = ?1").bind(userId),
@@ -700,6 +710,119 @@ export async function resetProgress(db: D1Database, userId: number): Promise<voi
             .bind(userId),
         db.prepare("UPDATE users SET reset_count = reset_count + 1 WHERE id = ?1").bind(userId),
     ]);
+}
+
+// ── Other apps ───────────────────────────────────────────────────────────────
+//
+// Progress of every app but Git, in `app_progress` and `app_cursor` (migration 0006). Every query
+// carries both the user and the app, so one app can never read, overwrite or reset another's rows,
+// and none of them touches Git's tables. Which app ids exist is decided in `apps.ts`, never here.
+
+interface AppProgressRecord {
+    level_id: string;
+    stars: number;
+    completed_at: number;
+}
+
+function appProgressQuery(db: D1Database, userId: number, app: string): D1PreparedStatement {
+    return db
+        .prepare("SELECT level_id, stars, completed_at FROM app_progress WHERE user_id = ?1 AND app = ?2")
+        .bind(userId, app);
+}
+
+function appCursorQuery(db: D1Database, userId: number, app: string): D1PreparedStatement {
+    return db.prepare("SELECT level_id FROM app_cursor WHERE user_id = ?1 AND app = ?2").bind(userId, app);
+}
+
+function toAppState(app: string, progress: AppProgressRecord[], cursor: { level_id: string }[]): AppState {
+    const levels: AppState["levels"] = {};
+    for (const row of progress) {
+        // The column's CHECK keeps stars in range; clamped anyway so the wire type is never a lie.
+        const stars = Math.min(3, Math.max(1, row.stars)) as AppStars;
+        levels[row.level_id] = { stars, at: new Date(row.completed_at * 1000).toISOString() };
+    }
+    return { app, levels, cursor: cursor[0]?.level_id ?? null };
+}
+
+/** One app's progress for one account. Both reads go in one batch: one round trip, one snapshot. */
+export async function loadAppState(db: D1Database, userId: number, app: string): Promise<AppState> {
+    const [progress, cursor] = await db.batch([appProgressQuery(db, userId, app), appCursorQuery(db, userId, app)]);
+    return toAppState(
+        app,
+        (progress?.results ?? []) as AppProgressRecord[],
+        (cursor?.results ?? []) as { level_id: string }[],
+    );
+}
+
+export interface AppSyncInput {
+    levels: readonly { id: string; stars: AppStars; completedAt: number }[];
+    cursor?: string;
+}
+
+/**
+ * Store an app sync and answer with the state as committed.
+ *
+ * The writes and the reads that answer them are one `batch()`, which D1 runs as one transaction, so
+ * the answer is exactly what the writes left behind, in one round trip.
+ *
+ * Stars only ever go up and the stored time is the earliest completion any device reported. The
+ * WHERE makes an upsert that changes neither a no-op, so a client resending what the server already
+ * has costs reads, not writes (as for Git's `level_stars`).
+ */
+export async function commitAppSync(
+    db: D1Database,
+    userId: number,
+    app: string,
+    input: AppSyncInput,
+): Promise<AppState> {
+    const statements: D1PreparedStatement[] = [];
+
+    for (const level of input.levels) {
+        statements.push(
+            db
+                .prepare(
+                    `INSERT INTO app_progress (user_id, app, level_id, stars, completed_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5)
+                     ON CONFLICT(user_id, app, level_id) DO UPDATE
+                        SET stars        = MAX(app_progress.stars, excluded.stars),
+                            completed_at = MIN(app_progress.completed_at, excluded.completed_at)
+                      WHERE excluded.stars > app_progress.stars
+                         OR excluded.completed_at < app_progress.completed_at`,
+                )
+                .bind(userId, app, level.id, level.stars, level.completedAt),
+        );
+    }
+
+    if (input.cursor !== undefined) {
+        statements.push(
+            db
+                .prepare(
+                    `INSERT INTO app_cursor (user_id, app, level_id, updated_at) VALUES (?1, ?2, ?3, unixepoch())
+                     ON CONFLICT(user_id, app) DO UPDATE
+                        SET level_id = excluded.level_id, updated_at = excluded.updated_at
+                      WHERE app_cursor.level_id <> excluded.level_id`,
+                )
+                .bind(userId, app, input.cursor),
+        );
+    }
+
+    const results = await db.batch([...statements, appProgressQuery(db, userId, app), appCursorQuery(db, userId, app)]);
+    const progress = results[results.length - 2];
+    const cursor = results[results.length - 1];
+    return toAppState(
+        app,
+        (progress?.results ?? []) as AppProgressRecord[],
+        (cursor?.results ?? []) as { level_id: string }[],
+    );
+}
+
+/** Forget one app's progress and bookmark for one account. Git's tables and other apps are untouched. */
+export async function resetAppProgress(db: D1Database, userId: number, app: string): Promise<AppState> {
+    await db.batch([
+        db.prepare("DELETE FROM app_progress WHERE user_id = ?1 AND app = ?2").bind(userId, app),
+        db.prepare("DELETE FROM app_cursor WHERE user_id = ?1 AND app = ?2").bind(userId, app),
+    ]);
+    return { app, levels: {}, cursor: null };
 }
 
 // ── Classrooms ───────────────────────────────────────────────────────────────

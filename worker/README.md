@@ -429,6 +429,89 @@ role switches, per account), `RL_CLASS_PREVIEW` (1008, 120 a minute: previewing 
 for a whole class opening the invite link from one school address) and `RL_CLASS_READ` (1009, 12 a
 minute: opening or saving a class, per account).
 
+## Other apps (SQL Mastery)
+
+One account serves every Mastery app. Identity is shared: registration, sign-in, sign-out, the
+password, the username, the role and deleting the account are the routes above, unchanged, and their
+answers keep carrying Git's `state` for the deployed Git client. Another app ignores that `state`
+and asks for its own progress under `/v1/apps/:app`. Each app runs on its own origin, so it keeps its
+own token (`sql-mastery-token`, `sql-mastery-username`, `sql-mastery-role` in `localStorage`) and the
+player signs in once per app. Like Git, the app shows no account UI at all unless it was built with
+`NEXT_PUBLIC_ACCOUNT_API_URL`.
+
+| Route                      | Body                                                    | Answer                              |
+| -------------------------- | ------------------------------------------------------- | ----------------------------------- |
+| `GET /v1/apps/:app/state`  |                                                         | `{ app, levels, cursor }`           |
+| `POST /v1/apps/:app/sync`  | `{ levels: [{ id, stars, at }], cursor? }`, at most 100 | `{ app, levels, cursor, rejected }` |
+| `POST /v1/apps/:app/reset` |                                                         | `{ app, levels: {}, cursor: null }` |
+
+`levels` in an answer is `{ [levelId]: { stars: 1 | 2 | 3, at: ISO 8601 } }`, and `cursor` is a level
+id or `null`. All three need the bearer token (`401 unauthorized` without one), carry the same CORS
+headers as every route, and spend the same per-account `RL_SYNC_USER` budget as `/v1/sync`
+(`429 rate_limited`, `Retry-After: 10`). A spent D1 quota answers `503 storage_quota_exhausted`.
+
+- **Which apps.** `:app` must be in the registry in `src/apps.ts`; today that is only `sql`. Git and
+  every unknown id answer `404 unknown_app`. Git is left out on purpose: its progress is the ledger
+  behind `/v1/sync`, which prices levels and feeds the leaderboard and the classrooms. The reverse
+  holds too: **an app other than Git must never write through `/v1/sync`.** The ledger would accept
+  its levels at zero reward, and they would show up in Git's `completedLevels`, inflate the
+  leaderboard's level count and grow the ledger every Git sync reads.
+- **What a sync may claim.** Level ids must be in the app's catalog (`src/catalogs/sql.ts`). A
+  well-formed id that is not (a level the site shipped before this Worker learned of it) is answered
+  in `rejected` and not stored; the client keeps it and sends it again later, so the order of deploys
+  loses nothing. A malformed entry (an id that is not lowercase words joined by dashes, stars outside
+  1 to 3, a time that does not parse), more than 100 entries or a malformed cursor refuse the whole
+  body with `400 malformed`; a body over 16 KB is `413 payload_too_large`. Repeats of one id in a
+  request are merged. Times from the future are clamped to now, and times before 2024 to 2024. An
+  absent or `null` cursor leaves the stored one alone, so a fresh device cannot erase another
+  device's position; a cursor outside the catalog is ignored.
+- **Stars and times.** Stars only ever go up. The stored time is the first completion: the earliest
+  `at` any device has sent for that level, in whole seconds. The upsert's `WHERE` makes a resend that
+  changes neither a no-op, so a client sending everything it has costs reads, not writes.
+- **Storage.** Migration `0006` adds `app_progress (user_id, app, level_id, stars, completed_at)` and
+  `app_cursor (user_id, app, level_id, updated_at)`, both `STRICT, WITHOUT ROWID` with the primary key
+  leading with `(user_id, app)`, so a sync writes one row per improved level and nothing else. There
+  is deliberately no `CHECK` on `app`: SQLite can only change a CHECK by rebuilding the table, and a
+  rebuild of a table other tables reference cascades its deletes in D1. Which apps exist is the
+  registry's decision, and a new app needs no migration. The migration also adds `classes.app`
+  (default `'git'`) for classrooms in other apps; nothing reads it yet.
+- **Resetting.** `POST /v1/apps/:app/reset` deletes that app's rows for the account and nothing
+  else. `POST /v1/account/reset` stays Git only and never touches another app's progress.
+- **Deleting the account deletes every app's progress.** `DELETE /v1/account` cascades to
+  `app_progress` and `app_cursor` as well as to Git's rows. The delete dialog of every app has to say
+  so. A password change signs out every device of every app, for the same reason.
+- **Reserved names.** `sqlmastery`, `sql-mastery` and `mastery` are reserved like `gitmastery`.
+  Before deploying, check that nobody holds one already:
+  `SELECT username FROM users WHERE username_key IN ('sqlmastery', 'mastery')` (keys are folded, so
+  `sql-mastery` is `sqlmastery`). An existing account keeps its name; only new claims are refused.
+- **The catalog.** `src/catalogs/sql.ts` is a copy of the game's level ids, not an import, because
+  the Worker bundles nothing from the apps.
+  `apps/sql-mastery/src/test/worker-catalog.test.ts` fails as soon as the two differ, so a new level
+  (the advanced course, for one) is added to both in the same change.
+
+Deploying it, in this order:
+
+```bash
+# 1. A backup, and a Time Travel bookmark to come back to.
+npx wrangler d1 export gitmastery-accounts --remote --output=backup-before-0006.sql
+npx wrangler d1 time-travel info gitmastery-accounts
+# 2. The migration, before the Worker that reads it. It only adds tables and a column, so the
+#    Worker running now keeps working on the new schema.
+npx wrangler d1 migrations apply gitmastery-accounts --remote
+# 3. The Worker.
+npx wrangler deploy
+```
+
+Deployed the other way round, Git keeps working, but every `/v1/apps` route answers 500 until the
+migration lands.
+
+**The SQL origin is not in `ALLOWED_ORIGINS` yet**, because SQL Mastery's domain is not decided
+(see the TODO in `wrangler.jsonc`). Until it is added there and the Worker redeployed, the deployed
+SQL site cannot sign in. Add the exact origins (with and without `www.` if both are served);
+Cloudflare Pages preview URLs (`*.pages.dev`) never match an exact list, so sign-in does not work on
+previews. Local development needs nothing: SQL Mastery's dev server on `http://localhost:3001` is
+allowed by the same localhost rule as Git's whenever the Worker runs under `wrangler dev`.
+
 ## Things that will cost you an afternoon if you do not know them
 
 - **PBKDF2 is capped at 100,000 iterations in production, and the cap is not enforced locally.**

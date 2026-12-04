@@ -160,25 +160,37 @@ export function isQuotaExhausted(error: unknown): boolean {
     return false;
 }
 
+export type JsonBody = { ok: true; value: unknown } | { ok: false; error: "payload_too_large" | "malformed" };
+
 /**
  * Read a JSON body, refusing oversized ones before parsing.
  *
  * The size check comes first deliberately. Parsing a 90MB body to then discover it has too many
  * events would be exactly the CPU exhaustion an attacker wants, so the cost of a hostile request
  * has to stay near zero.
+ *
+ * Tells a body that is too large from one that is not JSON, for the routes that answer the two
+ * differently. `readJson` below is the same read for the routes that do not.
  */
-export async function readJson(request: Request): Promise<unknown | undefined> {
+export async function readJsonBody(request: Request): Promise<JsonBody> {
     const declared = request.headers.get("Content-Length");
-    if (declared !== null && Number(declared) > MAX_BODY_BYTES) return undefined;
+    if (declared !== null && Number(declared) > MAX_BODY_BYTES) return { ok: false, error: "payload_too_large" };
 
     const text = await request.text().catch(() => null);
-    if (text === null || text.length > MAX_BODY_BYTES) return undefined;
+    if (text === null) return { ok: false, error: "malformed" };
+    if (text.length > MAX_BODY_BYTES) return { ok: false, error: "payload_too_large" };
 
     try {
-        return JSON.parse(text) as unknown;
+        return { ok: true, value: JSON.parse(text) as unknown };
     } catch {
-        return undefined;
+        return { ok: false, error: "malformed" };
     }
+}
+
+/** `readJsonBody` for routes that treat every unreadable body alike: undefined when it is one. */
+export async function readJson(request: Request): Promise<unknown | undefined> {
+    const body = await readJsonBody(request);
+    return body.ok ? body.value : undefined;
 }
 
 export function nowSeconds(): number {
