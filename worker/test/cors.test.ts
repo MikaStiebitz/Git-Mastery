@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { corsHeaders, handlePreflight, isQuotaExhausted, isUniqueViolation } from "../src/http";
+import { corsHeaders, handlePreflight, isQuotaExhausted, isUniqueViolation, readJson, readJsonBody } from "../src/http";
 import type { Env } from "../src/types";
+import { MAX_BODY_BYTES } from "../src/validate";
 
 /**
  * CORS, which is the only thing standing between this API and any website that wants to use a
@@ -128,5 +129,45 @@ describe("classifying D1 errors", () => {
             true,
         );
         expect(isQuotaExhausted(new Error('D1_ERROR: near "SELEKT": syntax error'))).toBe(false);
+    });
+});
+
+describe("reading a JSON body", () => {
+    const post = (body: string, headers: Record<string, string> = {}) =>
+        new Request("https://gitmastery-accounts.workers.dev/v1/apps/sql/sync", { method: "POST", body, headers });
+
+    it("parses a body within the limit", async () => {
+        expect(await readJsonBody(post('{"levels":[]}'))).toEqual({ ok: true, value: { levels: [] } });
+        expect(await readJson(post('{"levels":[]}'))).toEqual({ levels: [] });
+    });
+
+    // The declared length is believed before a byte is read, so a hostile client cannot make the
+    // Worker buffer what it then refuses.
+    it("refuses a declared length over the limit without reading the body", async () => {
+        const request = post("{}", { "Content-Length": String(MAX_BODY_BYTES + 1) });
+        expect(await readJsonBody(request)).toEqual({ ok: false, error: "payload_too_large" });
+        expect(request.bodyUsed).toBe(false);
+    });
+
+    it("refuses a body over the limit whatever length it declared", async () => {
+        const body = JSON.stringify({ padding: "x".repeat(MAX_BODY_BYTES) });
+        expect(await readJsonBody(post(body))).toEqual({ ok: false, error: "payload_too_large" });
+        expect(await readJsonBody(post(body, { "Content-Length": "10" }))).toEqual({
+            ok: false,
+            error: "payload_too_large",
+        });
+    });
+
+    it("tells a body that is not JSON from one that is too large", async () => {
+        expect(await readJsonBody(post("{levels:"))).toEqual({ ok: false, error: "malformed" });
+        expect(await readJsonBody(post(""))).toEqual({ ok: false, error: "malformed" });
+    });
+
+    // The routes that existed before the app routes treat every unreadable body alike, as before.
+    it("still answers undefined from readJson for every unreadable body", async () => {
+        expect(await readJson(post("{levels:"))).toBeUndefined();
+        expect(await readJson(post(JSON.stringify({ padding: "x".repeat(MAX_BODY_BYTES) })))).toBeUndefined();
+        expect(await readJson(post("{}", { "Content-Length": String(MAX_BODY_BYTES + 1) }))).toBeUndefined();
+        expect(await readJson(post("null"))).toBeNull();
     });
 });
