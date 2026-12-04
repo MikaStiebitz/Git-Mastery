@@ -143,6 +143,7 @@ describe("while signed in", () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(server.syncs).toEqual([{ levels: [{ id: "a", stars: 3, at: T1 }], cursor: "b" }]);
         expect(engine.getSnapshot()).toMatchObject({ status: "synced", pendingCount: 0 });
+        expect(engine.getSnapshot().lastSavedAt).toEqual(expect.any(String));
     });
 
     it("keeps the queue offline and retries with backoff", async () => {
@@ -231,6 +232,8 @@ describe("while signed in", () => {
         await engine.syncNow();
         expect(progress.read()).toEqual({ c: { stars: 2, at: T3 } });
         expect(server.log).toEqual(["GET /v1/apps/sql/state"]);
+        // Nothing was uploaded, so nothing was "saved".
+        expect(engine.getSnapshot().lastSavedAt).toBeNull();
     });
 
     it("ends the session on a dead token but keeps the queue", async () => {

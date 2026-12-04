@@ -34,17 +34,18 @@ export function AccountButton() {
     const { t } = useI18n();
     const hydrated = useHydrated();
     const [justSaved, setJustSaved] = useState(false);
-    const status = account?.status ?? "idle";
-    const previousStatus = useRef(status);
+    const lastSavedAt = account?.lastSavedAt ?? null;
+    const shownSave = useRef(lastSavedAt);
 
+    // Only an upload the server stored counts; pulling the account's progress on load does not.
     useEffect(() => {
-        const was = previousStatus.current;
-        previousStatus.current = status;
-        if (was !== "syncing" || status !== "synced") return;
+        if (lastSavedAt === shownSave.current) return;
+        shownSave.current = lastSavedAt;
+        if (!lastSavedAt) return;
         setJustSaved(true);
         const timer = setTimeout(() => setJustSaved(false), SAVED_FLASH_MS);
         return () => clearTimeout(timer);
-    }, [status]);
+    }, [lastSavedAt]);
 
     if (!account?.enabled || !dialog) return null;
     // Sessions live in localStorage, so the static HTML cannot know about one: hold the space.

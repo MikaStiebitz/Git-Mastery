@@ -51,6 +51,8 @@ export interface AccountSnapshot {
     sessionExpired: boolean;
     /** The failure behind `offline` or `paused`, for the status line. */
     lastError: string | null;
+    /** When this page last uploaded progress the server stored, as ISO time. */
+    lastSavedAt: string | null;
 }
 
 export interface AccountEngineOptions {
@@ -98,6 +100,7 @@ export const SIGNED_OUT: AccountSnapshot = Object.freeze({
     pendingCount: 0,
     sessionExpired: false,
     lastError: null,
+    lastSavedAt: null,
 });
 
 const UNAUTHORIZED: ApiFailure = { ok: false, code: "unauthorized", status: 401, retryable: false };
@@ -216,6 +219,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     };
 
     const push = async (current: string): Promise<boolean> => {
+        let saved = false;
         for (let round = 0; round < MAX_ROUNDS; round++) {
             const queue = outbox.list().filter(entry => isLevelEntry(entry) && !rejected.has(entry.id));
             if (queue.length === 0) break;
@@ -239,9 +243,11 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             // Stored, or refused for good (not in this app's catalog): either way it leaves the queue.
             outbox.settle(batch);
             for (const id of result.rejected) rejected.add(id);
+            saved ||= batch.some(entry => !result.rejected.includes(entry.id));
             mergeDown(result.levels);
             countPending();
         }
+        if (saved) set({ lastSavedAt: new Date().toISOString() });
         // Rejected and malformed leftovers are not "waiting": they cannot be saved as they are.
         outbox.settle(outbox.list().filter(entry => !isLevelEntry(entry) || rejected.has(entry.id)));
         return true;
