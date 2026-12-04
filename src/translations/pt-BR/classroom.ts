@@ -116,6 +116,8 @@ const classroom: Record<string, string> = {
     "classroom.join.accountSettings": "Configurações da conta",
     "classroom.join.toClasses": "Suas turmas",
     "classroom.join.unknownTitle": "Nenhuma turma com este código",
+    "classroom.class.visualOff":
+        "Seu docente desligou o modo visual nesta turma, então você jogará os níveis no terminal.",
     "classroom.class.back": "Todas as turmas",
     "classroom.class.teacher": "Docente: {name}",
     "classroom.class.noteFrom": "Recado de {name}",
