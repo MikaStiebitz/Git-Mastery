@@ -96,7 +96,11 @@ type App = ClassAppDefinition;
 
 async function handleList(request: Request, env: Env, session: db.SessionUser, app: App): Promise<Response> {
     const lists = await db.listClasses(env.DB, session.userId, app.id);
-    return json({ role: session.role, ...lists }, 200, request, env);
+    // Another app's list names the app, so its client can tell this Worker from one deployed before
+    // classes had an app (which ignores `?app=` and would answer with Git's classes). Git's list is
+    // answered as it always was.
+    const scope = app.id === "git" ? {} : { app: app.id };
+    return json({ role: session.role, ...scope, ...lists }, 200, request, env);
 }
 
 async function handleCreate(request: Request, env: Env, session: db.SessionUser, app: App): Promise<Response> {

@@ -1,4 +1,4 @@
-import type { AccountClient, ApiResult, Empty, Role } from "./client";
+import type { AccountClient, ApiFailure, ApiResult, Empty, Role } from "./client";
 
 /**
  * Classrooms for every Mastery app but Git Mastery (which keeps its own client in
@@ -86,6 +86,8 @@ export type ClassView =
     | { view: "student"; class: StudentClassSummary };
 
 export interface ClassList {
+    /** This client's app, which the Worker names in another app's list. */
+    app?: string;
     role: Role;
     teaching: TeacherClassSummary[];
     joined: StudentClassSummary[];
@@ -152,21 +154,52 @@ export interface ClassroomClient {
     removeMember(token: string, id: number, username: string): Promise<ApiResult<Empty>>;
 }
 
+/**
+ * What an answer means when it does not name this client's app: the Worker was deployed before
+ * classes had an app, ignores `?app=`, and is answering about Git's classes. Nothing from it may be
+ * shown or acted on as this app's. The cure is deploying the Worker, which the UI says.
+ */
+export const SERVER_OUTDATED: ApiFailure = { ok: false, code: "server_outdated", status: 200, retryable: false };
+
 /** The class routes for the app `client` was made for. */
 export function createClassroomClient(client: Pick<AccountClient, "app" | "call">): ClassroomClient {
     const app = encodeURIComponent(client.app);
     const scoped = (path: string) => `${path}${path.includes("?") ? "&" : "?"}app=${app}`;
+    const ours = (value: { app?: unknown } | undefined) => value?.app === client.app;
+
+    /** An answer carrying one class, passed on only when the class is this app's. */
+    async function oneClass<T extends { class?: { app?: unknown } }>(
+        pending: Promise<ApiResult<T>>,
+    ): Promise<ApiResult<T>> {
+        const result = await pending;
+        return result.ok && !ours(result.class) ? SERVER_OUTDATED : result;
+    }
 
     return {
         app: client.app,
-        list: token => client.call<ClassList>(scoped("/v1/classes"), { token }),
-        create: (token, input) => client.call(scoped("/v1/classes"), { method: "POST", token, body: input }),
-        get: (token, id) => client.call<ClassView>(scoped(`/v1/classes/${id}`), { token }),
-        update: (token, id, patch) => client.call(scoped(`/v1/classes/${id}`), { method: "POST", token, body: patch }),
+        async list(token) {
+            const result = await client.call<ClassList>(scoped("/v1/classes"), { token });
+            return result.ok && !ours(result) ? SERVER_OUTDATED : result;
+        },
+        create: (token, input) => oneClass(client.call(scoped("/v1/classes"), { method: "POST", token, body: input })),
+        get: (token, id) => oneClass(client.call<ClassView>(scoped(`/v1/classes/${id}`), { token })),
+        update: (token, id, patch) =>
+            oneClass(client.call(scoped(`/v1/classes/${id}`), { method: "POST", token, body: patch })),
         newCode: (token, id) => client.call(scoped(`/v1/classes/${id}/code`), { method: "POST", token }),
         remove: (token, id) => client.call<Empty>(scoped(`/v1/classes/${id}`), { method: "DELETE", token }),
-        preview: code => client.call<ClassPreview>(scoped(`/v1/classes/preview?code=${encodeURIComponent(code)}`)),
-        join: (token, code) => client.call(scoped("/v1/classes/join"), { method: "POST", token, body: { code } }),
+        async preview(code) {
+            const result = await client.call<ClassPreview>(
+                scoped(`/v1/classes/preview?code=${encodeURIComponent(code)}`),
+            );
+            // An older Worker previews any code and knows only Git classes, so a preview that names
+            // no app is a Git class, which is exactly what a current Worker would answer.
+            if (result.ok && !ours(result)) {
+                return { ok: false, code: "wrong_app", status: 409, retryable: false, app: "git" };
+            }
+            return result;
+        },
+        join: (token, code) =>
+            oneClass(client.call(scoped("/v1/classes/join"), { method: "POST", token, body: { code } })),
         leave: (token, id) => client.call<Empty>(scoped(`/v1/classes/${id}/leave`), { method: "POST", token }),
         removeMember: (token, id, username) =>
             client.call<Empty>(scoped(`/v1/classes/${id}/remove`), { method: "POST", token, body: { username } }),

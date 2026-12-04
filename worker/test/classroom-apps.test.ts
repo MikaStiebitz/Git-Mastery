@@ -332,8 +332,11 @@ describe.skipIf(sqlite === null)("classes of other apps", () => {
                 ["code", "createdAt", "dueAt", "id", "joinOpen", "levelCount", "memberCount", "name"].sort(),
             );
 
+            expect(Object.keys(gitList.body).sort()).toEqual(["joined", "role", "teaching"]);
+
+            // The SQL list names its app, which is how the client tells this Worker from an older one.
             const sqlList = await call("GET", `/v1/classes${SQL}`, { token: teacher.token });
-            expect(sqlList.body).toMatchObject({ role: "teacher", joined: [] });
+            expect(sqlList.body).toMatchObject({ role: "teacher", app: "sql", joined: [] });
             expect(sqlList.body.teaching).toEqual([
                 expect.objectContaining({ id: sql.id, app: "sql", levelCount: SQL_LEVEL_IDS.length, memberCount: 0 }),
             ]);

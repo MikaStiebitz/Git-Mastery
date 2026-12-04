@@ -66,10 +66,26 @@ describe("createClassroomClient", () => {
         expect(result).toEqual({ ok: true });
     });
 
-    it("passes the answer through", async () => {
-        const list = { role: "teacher", teaching: [{ id: 1, app: "sql", name: "SQL 9a" }], joined: [] };
+    it("passes an answer for its own app through", async () => {
+        const list = { role: "teacher", app: "sql", teaching: [{ id: 1, app: "sql", name: "SQL 9a" }], joined: [] };
         const result = await classroom(respond(200, list)).list("tok");
         expect(result).toEqual({ ok: true, ...list });
+        const created = await classroom(respond(201, { class: { id: 2, app: "sql" } })).create("tok", { name: "x" });
+        expect(created).toEqual({ ok: true, class: { id: 2, app: "sql" } });
+    });
+
+    it("refuses answers from a Worker that does not know apps yet, which would be Git's classes", async () => {
+        const oldList = await classroom(respond(200, { role: "teacher", teaching: [], joined: [] })).list("tok");
+        expect(oldList).toMatchObject({ ok: false, code: "server_outdated", retryable: false });
+        const oldCreate = await classroom(respond(201, { class: { id: 2, name: "x" } })).create("tok", { name: "x" });
+        expect(oldCreate).toMatchObject({ ok: false, code: "server_outdated" });
+        const oldJoin = await classroom(respond(200, { class: { id: 2 } })).join("tok", "ABCDEFGH");
+        expect(oldJoin).toMatchObject({ ok: false, code: "server_outdated" });
+        const oldView = await classroom(respond(200, { view: "teacher", class: { id: 2 } })).get("tok", 2);
+        expect(oldView).toMatchObject({ ok: false, code: "server_outdated" });
+        // Its preview of any code is a Git class's, so it reads as one.
+        const oldPreview = await classroom(respond(200, { name: "Git 7b", teacher: "x" })).preview("ABCDEFGH");
+        expect(oldPreview).toEqual({ ok: false, code: "wrong_app", status: 409, retryable: false, app: "git" });
     });
 
     it("reports a code of another app with the app it belongs to", async () => {
