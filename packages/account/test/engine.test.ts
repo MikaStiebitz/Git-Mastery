@@ -192,6 +192,29 @@ describe("while signed in", () => {
         expect(server.syncs).toHaveLength(1);
     });
 
+    it("drops a batch the server refuses as malformed instead of retrying it forever", async () => {
+        const original = server.fetch;
+        let refused = 0;
+        const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+            if (String(input).endsWith("/sync") && refused++ === 0) {
+                return new Response(JSON.stringify({ error: "malformed" }), { status: 400 });
+            }
+            return original(input, init);
+        });
+        server.fetch = fetch as typeof globalThis.fetch;
+        stop();
+        setup();
+        await flushAsync();
+
+        complete("a", 2, T1);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(engine.getSnapshot()).toMatchObject({ status: "paused", lastError: "malformed", pendingCount: 0 });
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(refused).toBe(1);
+        // The level is still on this device.
+        expect(progress.read()).toEqual({ a: { stars: 2, at: T1 } });
+    });
+
     it("sends an improvement made while a request was in flight", async () => {
         complete("a", 1, T1);
         await vi.advanceTimersByTimeAsync(999);

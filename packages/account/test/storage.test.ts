@@ -34,6 +34,14 @@ describe("level merge", () => {
         ]);
     });
 
+    it("never uploads an id the Worker would refuse the whole request over", () => {
+        const local = { "Bad Id": { stars: 3, at: T1 }, ok: { stars: 1, at: T1 } } as const;
+        expect(levelsToUpload(local, {})).toEqual([{ id: "ok", stars: 1, at: T1 }]);
+        expect(sanitizeLevels({ ["x".repeat(65)]: { stars: 1, at: T1 }, "a-b": { stars: 1, at: T1 } })).toEqual({
+            "a-b": { stars: 1, at: T1 },
+        });
+    });
+
     it("compares saves by content", () => {
         expect(sameLevels({ a: { stars: 1, at: T1 } }, { a: { stars: 1, at: T1 } })).toBe(true);
         expect(sameLevels({ a: { stars: 1, at: T1 } }, { a: { stars: 2, at: T1 } })).toBe(false);

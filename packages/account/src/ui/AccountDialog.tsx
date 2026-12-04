@@ -693,6 +693,11 @@ export function useAccountDialog(): AccountDialogContextValue {
     return context;
 }
 
+/** The dialog opener, or null outside `<AccountDialogProvider>`. */
+export function useOptionalAccountDialog(): AccountDialogContextValue | null {
+    return useContext(AccountDialogContext);
+}
+
 function AccountDialogBody({ request, onClose }: { request: { id: number; tab: Mode }; onClose: () => void }) {
     const { signedIn, t, appName } = useAccount();
 

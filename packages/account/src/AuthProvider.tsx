@@ -60,6 +60,11 @@ export function useAccount(): AccountContextValue {
     return context;
 }
 
+/** The account, or null outside `<AuthProvider>`: for UI that may also be rendered without one. */
+export function useOptionalAccount(): AccountContextValue | null {
+    return useContext(AccountContext);
+}
+
 export function AuthProvider({
     baseUrl,
     app,

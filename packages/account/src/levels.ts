@@ -20,18 +20,24 @@ export interface LevelEntry extends LevelRecord {
     id: string;
 }
 
-const MAX_ID_LENGTH = 128;
+/**
+ * Level ids are lowercase slugs ("select-all"), as every app's catalog on the Worker uses them. The
+ * Worker refuses a whole sync request over one id of another shape, so such an id (a hand-edited
+ * save, an old format) never leaves the device instead of blocking every other level in its batch.
+ */
+const LEVEL_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const MAX_ID_LENGTH = 64;
 
 export function isStars(value: unknown): value is Stars {
     return value === 1 || value === 2 || value === 3;
 }
 
 export function isLevelId(value: unknown): value is string {
-    return typeof value === "string" && value.length > 0 && value.length <= MAX_ID_LENGTH;
+    return typeof value === "string" && value.length <= MAX_ID_LENGTH && LEVEL_ID.test(value);
 }
 
 function isTime(value: unknown): value is string {
-    return typeof value === "string" && !Number.isNaN(Date.parse(value));
+    return typeof value === "string" && value.length <= 40 && !Number.isNaN(Date.parse(value));
 }
 
 export function isLevelEntry(value: unknown): value is LevelEntry {
@@ -89,6 +95,7 @@ export function sameLevels(a: LevelMap, b: LevelMap): boolean {
 export function levelsToUpload(local: LevelMap, server: LevelMap): LevelEntry[] {
     const entries: LevelEntry[] = [];
     for (const [id, record] of Object.entries(local)) {
+        if (!isLevelEntry({ id, ...record })) continue;
         const known = server[id];
         if (!known || record.stars > known.stars) entries.push({ id, stars: record.stars, at: record.at });
     }

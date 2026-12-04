@@ -7,7 +7,7 @@ import {
     type Empty,
     type Role,
 } from "./client";
-import { levelsToUpload, mergeLevels, sameLevels, type LevelEntry, type LevelMap } from "./levels";
+import { isLevelEntry, levelsToUpload, mergeLevels, sameLevels, type LevelEntry, type LevelMap } from "./levels";
 import type { Outbox } from "./outbox";
 import type { SessionStore } from "./session";
 
@@ -217,7 +217,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
 
     const push = async (current: string): Promise<boolean> => {
         for (let round = 0; round < MAX_ROUNDS; round++) {
-            const queue = outbox.list().filter(entry => !rejected.has(entry.id));
+            const queue = outbox.list().filter(entry => isLevelEntry(entry) && !rejected.has(entry.id));
             if (queue.length === 0) break;
             const batch = queue.slice(0, MAX_LEVELS_PER_SYNC);
             const result = await client.syncApp(current, {
@@ -226,6 +226,13 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             });
             if (token !== current) return false;
             if (!result.ok) {
+                if (result.status === 400) {
+                    // The server will refuse this batch however often it is sent. It leaves the
+                    // queue so the rest can go up; the levels stay on this device, and the next
+                    // pull (a reload, "Sync now") offers them again.
+                    for (const entry of batch) rejected.add(entry.id);
+                    outbox.settle(batch);
+                }
                 fail(result, current);
                 return false;
             }
@@ -235,8 +242,8 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             mergeDown(result.levels);
             countPending();
         }
-        // Rejected leftovers are not "waiting": they cannot be saved until the server knows them.
-        outbox.settle(outbox.list().filter(entry => rejected.has(entry.id)));
+        // Rejected and malformed leftovers are not "waiting": they cannot be saved as they are.
+        outbox.settle(outbox.list().filter(entry => !isLevelEntry(entry) || rejected.has(entry.id)));
         return true;
     };
 
@@ -249,7 +256,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             return;
         }
         clearTimer();
-        if (!needsPull && !outbox.list().some(entry => !rejected.has(entry.id))) {
+        if (!needsPull && !outbox.list().some(entry => isLevelEntry(entry) && !rejected.has(entry.id))) {
             // Nothing to send: no request, and no flicker of "saving" for a change that came down.
             set({ status: "synced", lastError: null });
             return;
