@@ -91,6 +91,22 @@ describe("diffTable", () => {
         expect(diff.counts).toEqual({ added: 1, changed: 1, removed: 1 });
     });
 
+    it("has no old value for a column the learner added", () => {
+        // ALTER TABLE … ADD COLUMN note: the new column changed, but it held nothing before, so the
+        // table view must not show " → NULL" or read "was , now NULL".
+        const after = set(
+            ["__rowid", "id", "stock", "note"],
+            [
+                ["1", "1", "0", "NULL"],
+                ["2", "2", "4", "NULL"],
+                ["3", "3", "0", "NULL"],
+            ],
+        );
+        const diff = diffTable(before, after);
+        expect([...diff.rows[0]!.changedColumns]).toEqual([2]);
+        expect(diff.rows[0]!.before).toEqual(["1", "0", undefined]);
+    });
+
     it("treats a table the learner created as plain data", () => {
         const diff = diffTable(undefined, set(["__rowid", "x"], [["1", "a"]]));
         expect(diff.rows.map(row => row.state)).toEqual(["same"]);
