@@ -201,17 +201,35 @@ export interface ConfirmProps {
     danger?: boolean;
     onConfirm: () => Promise<ApiFailure | null>;
     onClose: () => void;
+    /**
+     * Where focus goes once the dialog has closed, instead of the element that opened it. For an
+     * action that removes its own button (removing a learner); null keeps the default.
+     */
+    returnFocus?: () => HTMLElement | null;
 }
 
 /**
  * A yes-or-no question before something that cannot simply be taken back. Cancel is the default
  * focus, the action reports its own failure inside the dialog, and success closes it.
  */
-export function ConfirmDialog({ open, title, text, confirmLabel, danger, onConfirm, onClose }: ConfirmProps) {
+export function ConfirmDialog({
+    open,
+    title,
+    text,
+    confirmLabel,
+    danger,
+    onConfirm,
+    onClose,
+    returnFocus,
+}: ConfirmProps) {
     const { t } = useI18n();
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<ApiFailure | null>(null);
     const cancelRef = useRef<HTMLButtonElement>(null);
+    // The element that had focus when the dialog opened. Radix only gives focus back to a
+    // `DialogTrigger`, and these dialogs are opened from ordinary buttons, so without this focus
+    // would drop to the top of the page on every close.
+    const openerRef = useRef<HTMLElement | null>(null);
 
     useEffect(() => {
         if (open) setFailure(null);
@@ -231,8 +249,15 @@ export function ConfirmDialog({ open, title, text, confirmLabel, danger, onConfi
                 className="sm:max-w-md"
                 closeLabel={t("classroom.cancel")}
                 onOpenAutoFocus={event => {
+                    // Fired before focus moves, so the opener still has it.
+                    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
                     event.preventDefault();
                     cancelRef.current?.focus();
+                }}
+                onCloseAutoFocus={event => {
+                    event.preventDefault();
+                    const opener = openerRef.current?.isConnected ? openerRef.current : null;
+                    (returnFocus?.() ?? opener)?.focus();
                 }}>
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>

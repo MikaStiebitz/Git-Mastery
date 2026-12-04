@@ -354,6 +354,20 @@ describe("a class page", () => {
         expect(worker.requests.find(request => request.key.endsWith("/remove?app=sql"))?.body).toEqual({
             username: "Bob",
         });
+        // The button that opened the dialog went with Bob's row; focus must not fall to the page.
+        await waitFor(() => expect(screen.getByRole("heading", { name: "Progress" })).toHaveFocus());
+    });
+
+    it("returns focus to the remove button when the removal is cancelled", async () => {
+        stubWorker({ "GET /v1/classes/5?app=sql": () => json({ view: "teacher", class: detail([anna, bob]) }) });
+        signIn();
+        renderPage(<ClassPage />);
+        const button = await screen.findByRole("button", { name: "Remove Bob" });
+        button.focus();
+        fireEvent.click(button);
+        fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(screen.getByRole("button", { name: "Remove Bob" })).toHaveFocus());
     });
 
     it("closes joining from the dashboard", async () => {

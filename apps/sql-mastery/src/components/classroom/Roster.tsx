@@ -3,7 +3,7 @@
 import type { ApiFailure, MemberProgress, TeacherClassDetail } from "@mastery/account";
 import { RotateCw, UserMinus } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import { levelPath } from "~/content";
@@ -36,6 +36,10 @@ export function Roster({
     // Kept after the dialog closes, so its text does not go blank while it animates out.
     const [removing, setRemoving] = useState<MemberProgress | null>(null);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    // Set when a removal succeeded: its row, and the button that opened the dialog, are gone, so
+    // focus goes to the sheet's title instead of falling back to the top of the page.
+    const removedRef = useRef(false);
+    const titleRef = useRef<HTMLHeadingElement>(null);
     const members = detail.members;
 
     const time = new Intl.DateTimeFormat(language, { hour: "2-digit", minute: "2-digit" }).format(loadedAt);
@@ -45,6 +49,7 @@ export function Roster({
         const result = await authed(token => classroomApi.removeMember(token, detail.id, removing.username));
         // Someone who is already gone is the outcome that was wanted.
         if (result.ok || result.code === "member_not_found") {
+            removedRef.current = true;
             onRemoved(removing.username);
             return null;
         }
@@ -55,7 +60,11 @@ export function Roster({
         <section aria-labelledby="roster-title" className="sheet min-w-0 shadow-[0_6px_0_var(--color-gm-line)]">
             <div className="sheet-head flex-wrap">
                 <span className="sheet-tab">{t("classroom.roster.tab")}</span>
-                <h2 id="roster-title" className="sheet-title">
+                <h2
+                    id="roster-title"
+                    ref={titleRef}
+                    tabIndex={-1}
+                    className="sheet-title focus-visible:outline-gm-cyan rounded focus-visible:outline-3 focus-visible:outline-offset-2">
                     {t("classroom.roster.title")}
                 </h2>
                 <span className="sheet-meta">
@@ -100,7 +109,11 @@ export function Roster({
                 <p className="text-gm-ink-soft p-5 leading-relaxed">{t("classroom.roster.empty")}</p>
             ) : (
                 <>
-                    <div className="scroll-frame gm-scroll relative" tabIndex={0} aria-labelledby="roster-title">
+                    <div
+                        className="scroll-frame gm-scroll relative"
+                        role="region"
+                        tabIndex={0}
+                        aria-labelledby="roster-title">
                         <table className="sql-grid w-full min-w-max">
                             <caption className="sr-only">
                                 {t("classroom.roster.title")}: {pick(group.course.title)}
@@ -261,6 +274,11 @@ export function Roster({
                 danger
                 onConfirm={remove}
                 onClose={() => setConfirmOpen(false)}
+                returnFocus={() => {
+                    if (!removedRef.current) return null;
+                    removedRef.current = false;
+                    return titleRef.current;
+                }}
             />
         </section>
     );
