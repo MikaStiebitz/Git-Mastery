@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptionalAccount } from "@mastery/account/AuthProvider";
-import { BookOpen, FlaskConical, GitBranch, GraduationCap, Home, School } from "lucide-react";
+import { BookOpen, Coins, FlaskConical, GitBranch, GraduationCap, Home, School } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,6 +9,7 @@ import { useI18n } from "~/contexts/LanguageContext";
 import { coursePath, findLevel } from "~/content";
 import { LANGUAGES } from "~/lib/languages";
 import { summary, useHydrated, useProgress } from "~/lib/progress";
+import { useCoins } from "~/lib/shopStore";
 import { GIT_MASTERY_URL } from "~/lib/site";
 
 import { AccountButton } from "./AccountButton";
@@ -25,7 +26,9 @@ export function Navbar() {
     const progress = useProgress();
     const hydrated = useHydrated();
     const { xp } = summary(progress);
+    const { balance: coins } = useCoins();
     const shownXp = hydrated ? xp : 0;
+    const shownCoins = hydrated ? coins : 0;
 
     // On a level page, "Courses" leads back to that level's course; elsewhere to the current one.
     const levelId = /^\/levels\/([^/]+)/.exec(pathname)?.[1];
@@ -85,7 +88,7 @@ export function Navbar() {
                                 aria-current={current ? "page" : undefined}
                                 title={label}
                                 className={`focus-visible:outline-gm-cyan flex h-10 items-center gap-2 rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 ${
-                                    accountsOn ? "min-w-9 justify-center px-0 sm:px-3" : "px-3"
+                                    accountsOn ? "min-w-8 justify-center px-0 sm:min-w-9 sm:px-3" : "px-3"
                                 } ${
                                     current
                                         ? "bg-gm-deep text-gm-ink"
@@ -99,17 +102,33 @@ export function Navbar() {
                 </ul>
 
                 <div className="ms-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-                    {/* The readout stays on a phone too: there it drops the pill and stacks the
-                        number over a small "XP", so it fits next to the language switch. */}
-                    <span
-                        className="text-gm-gold sm:border-gm-gold-edge sm:bg-gm-night flex shrink-0 items-center px-1 text-xs font-bold tabular-nums sm:h-10 sm:rounded-full sm:border-2 sm:px-3"
-                        aria-live="polite">
-                        <span className="flex flex-col items-center leading-none sm:hidden" aria-hidden="true">
-                            <span>{shownXp.toLocaleString(language)}</span>
-                            <span className="mt-0.5 text-[10px]">XP</span>
+                    {/* XP and coins in one link to the shop. On a phone it drops the pill and stacks
+                        the numbers over small labels, so it fits next to the language switch. */}
+                    <Link
+                        href="/shop/"
+                        aria-current={pathname.startsWith("/shop") ? "page" : undefined}
+                        title={t("shop.nav")}
+                        className="text-gm-gold sm:border-gm-gold-edge sm:bg-gm-night focus-visible:outline-gm-cyan hover:text-gm-ink flex shrink-0 items-center gap-2 px-1 text-xs font-bold tabular-nums focus-visible:outline-3 focus-visible:outline-offset-2 sm:h-10 sm:rounded-full sm:border-2 sm:px-3">
+                        <span className="flex flex-col gap-0.5 text-[10px] leading-none sm:hidden" aria-hidden="true">
+                            <span className="flex items-center justify-end gap-0.5">
+                                <span>{shownXp.toLocaleString(language)}</span>
+                                <span className="w-3 text-[8px]">XP</span>
+                            </span>
+                            <span className="flex items-center justify-end gap-0.5">
+                                <span>{shownCoins.toLocaleString(language)}</span>
+                                <Coins className="h-3 w-3" />
+                            </span>
                         </span>
-                        <span className="sr-only sm:not-sr-only">{t("nav.xp", { xp: shownXp })}</span>
-                    </span>
+                        <span className="hidden items-center gap-2 sm:flex" aria-hidden="true">
+                            <span>{t("nav.xp", { xp: shownXp })}</span>
+                            <span className="bg-gm-line h-4 w-px" />
+                            <Coins className="h-4 w-4" />
+                            <span>{shownCoins.toLocaleString(language)}</span>
+                        </span>
+                        <span className="sr-only" aria-live="polite">
+                            {t("shop.nav.readout", { xp: shownXp, coins: shownCoins })}
+                        </span>
+                    </Link>
 
                     <div
                         role="group"

@@ -193,9 +193,27 @@ describe("creating an account", () => {
         const { name, password } = openRegister();
         fireEvent.change(name, { target: { value: "neu" } });
         fireEvent.change(password, { target: { value: "a long password" } });
+        fireEvent.click(within(dialog()).getByRole("radio", { name: /I'm learning/ }));
         fireEvent.submit(within(dialog()).getByRole("tabpanel"));
         await waitFor(() => expect(screen.getByTestId("who")).toHaveTextContent("neu"));
         expect(localStorage.getItem("sql-mastery-username")).toBe("neu");
+    });
+
+    it("asks learning or teaching, and sends no request until one is chosen", async () => {
+        const { name, password } = openRegister();
+        fireEvent.change(name, { target: { value: "lehrer" } });
+        fireEvent.change(password, { target: { value: "a long password" } });
+        fireEvent.submit(within(dialog()).getByRole("tabpanel"));
+        expect(await within(dialog()).findByRole("alert")).toHaveTextContent(
+            "Choose whether you are learning or teaching.",
+        );
+        expect(server.log.some(line => line.includes("register"))).toBe(false);
+
+        fireEvent.click(within(dialog()).getByRole("radio", { name: /I'm teaching/ }));
+        expect(within(dialog()).queryByText("Choose whether you are learning or teaching.")).toBeNull();
+        fireEvent.submit(within(dialog()).getByRole("tabpanel"));
+        await waitFor(() => expect(screen.getByTestId("who")).toHaveTextContent("lehrer"));
+        expect(localStorage.getItem("sql-mastery-role")).toBe("teacher");
     });
 });
 

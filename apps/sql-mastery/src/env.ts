@@ -29,3 +29,22 @@ export function parseAccountApiUrl(raw: string | undefined): string {
 
 // Spelled out in full so Next can inline it into the client bundle.
 export const ACCOUNT_API_URL = parseAccountApiUrl(process.env.NEXT_PUBLIC_ACCOUNT_API_URL);
+
+/**
+ * The site token of Cloudflare Web Analytics (dashboard → Analytics & Logs → Web Analytics → the
+ * site → "Manage site"). Public by design: it sits in every visitor's page source, and only says
+ * which site a page view belongs to. Unset, the beacon is not loaded at all. A value that is not a
+ * 32-character hex token is ignored (with a build-time warning) instead of shipping a script tag
+ * that can never work.
+ */
+export function parseAnalyticsToken(raw: string | undefined): string {
+    const token = raw?.trim() ?? "";
+    if (!token) return "";
+    if (!/^[0-9a-f]{32}$/i.test(token)) {
+        console.warn("NEXT_PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN is not a 32-character token, so Web Analytics stays off.");
+        return "";
+    }
+    return token;
+}
+
+export const CLOUDFLARE_ANALYTICS_TOKEN = parseAnalyticsToken(process.env.NEXT_PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN);

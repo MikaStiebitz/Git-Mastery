@@ -1,5 +1,6 @@
 import { accountTranslations } from "./account";
 import { builderStrings } from "./builder";
+import { shopStrings } from "./shop";
 import { classroomStrings } from "./classroom";
 import { coursesDe } from "./courses";
 import type { TranslationKey } from "./en";
@@ -96,6 +97,11 @@ export const de: Record<TranslationKey, string> = {
     "console.runSelection": "Auswahl ausführen",
     "console.runHint":
         "Strg/⌘+Enter führt aus (nur die Auswahl, wenn etwas markiert ist) · Tab übernimmt einen Vorschlag · Strg/⌘+↑/↓ frühere Abfragen · Esc, dann Tab verlässt den Editor",
+    "console.keys": "Tastenkürzel",
+    "console.keysRun": "Ausführen (nur die Auswahl, wenn etwas markiert ist)",
+    "console.keysTab": "Vorschlag übernehmen",
+    "console.keysHistory": "Frühere Abfragen",
+    "console.keysEsc": "Editor verlassen",
     "console.time": "{ms} ms",
     "console.ctrl": "Strg",
     "console.editorLoading": "Editor lädt…",
@@ -184,6 +190,7 @@ export const de: Record<TranslationKey, string> = {
 
     ...accountTranslations.de,
     ...builderStrings.de,
+    ...shopStrings.de,
     ...learnStrings.de,
     ...sheetStrings.de,
     ...classroomStrings.de,

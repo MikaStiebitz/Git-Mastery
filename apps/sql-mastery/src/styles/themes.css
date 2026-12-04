@@ -1,0 +1,81 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   The shop's looks, switched by attributes on <html> (lib/shop.ts `applyShop`, and an inline boot
+   script in the layout so nothing flashes). "Tiefsee" (theme.css) stays the standard.
+
+   A theme redefines the same colour roles as theme.css, nothing else, so layout and components are
+   untouched. Contrast, ink/dim on night, void on the amber and mint roles, ink on the main blue:
+     Phosphor  16.4 / 7.8 / 14.7 / 13.5 / 5.9     Dämmerung  16.7 / 7.5 / 12.7 / 13.7 / 6.2
+     Kupfer    16.3 / 7.7 / 12.6 / 12.6 / 5.8     (Tiefsee 16.6 / 7.6 / 10.6 / 13.6 / 5.8)
+   Re-check them when a value changes.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Phosphor: a green terminal. The signature is phosphor green, "go" turns aqua. */
+html[data-sql-theme="phosphor"] {
+    --color-gm-void: oklch(0.14 0.03 150);
+    --color-gm-night: oklch(0.19 0.04 150);
+    --color-gm-deep: oklch(0.245 0.05 150);
+    --color-gm-line: oklch(0.37 0.07 150);
+    --color-gm-rule: oklch(0.275 0.05 150);
+    --color-gm-gutter: oklch(0.168 0.035 150);
+    --color-gm-grape: oklch(0.46 0.13 155);
+    --color-gm-grape-hi: oklch(0.72 0.17 150);
+    --color-gm-grape-edge: oklch(0.3 0.09 155);
+    --color-gm-cyan: oklch(0.88 0.19 145);
+    --color-gm-cyan-edge: oklch(0.62 0.16 148);
+    --color-gm-lime: oklch(0.86 0.12 200);
+    --color-gm-lime-edge: oklch(0.6 0.1 200);
+    --color-gm-ink: oklch(0.96 0.015 150);
+    --color-gm-ink-soft: oklch(0.86 0.04 150);
+    --color-gm-ink-dim: oklch(0.73 0.05 150);
+}
+
+/* Dämmerung: dusk violet with a teal signature. */
+html[data-sql-theme="dusk"] {
+    --color-gm-void: oklch(0.15 0.04 300);
+    --color-gm-night: oklch(0.2 0.055 300);
+    --color-gm-deep: oklch(0.255 0.07 300);
+    --color-gm-line: oklch(0.37 0.08 302);
+    --color-gm-rule: oklch(0.28 0.06 300);
+    --color-gm-gutter: oklch(0.172 0.045 300);
+    --color-gm-grape: oklch(0.5 0.21 320);
+    --color-gm-grape-hi: oklch(0.7 0.18 318);
+    --color-gm-grape-edge: oklch(0.32 0.14 320);
+    --color-gm-cyan: oklch(0.84 0.13 195);
+    --color-gm-cyan-edge: oklch(0.6 0.12 200);
+    --color-gm-lime: oklch(0.86 0.16 150);
+    --color-gm-lime-edge: oklch(0.6 0.13 152);
+    --color-gm-ink: oklch(0.97 0.012 300);
+    --color-gm-ink-soft: oklch(0.86 0.04 300);
+    --color-gm-ink-dim: oklch(0.73 0.05 300);
+}
+
+/* Kupfer: warm brown with a brass signature. */
+html[data-sql-theme="copper"] {
+    --color-gm-void: oklch(0.16 0.025 50);
+    --color-gm-night: oklch(0.21 0.035 50);
+    --color-gm-deep: oklch(0.26 0.045 50);
+    --color-gm-line: oklch(0.38 0.06 52);
+    --color-gm-rule: oklch(0.29 0.045 50);
+    --color-gm-gutter: oklch(0.186 0.03 50);
+    --color-gm-grape: oklch(0.5 0.12 45);
+    --color-gm-grape-hi: oklch(0.72 0.13 55);
+    --color-gm-grape-edge: oklch(0.32 0.09 45);
+    --color-gm-cyan: oklch(0.86 0.13 85);
+    --color-gm-cyan-edge: oklch(0.62 0.12 80);
+    --color-gm-lime: oklch(0.84 0.14 160);
+    --color-gm-lime-edge: oklch(0.6 0.12 162);
+    --color-gm-ink: oklch(0.97 0.012 60);
+    --color-gm-ink-soft: oklch(0.86 0.035 58);
+    --color-gm-ink-dim: oklch(0.74 0.04 55);
+}
+
+/* Zebra: every second result row a little lighter, for long result sets. */
+html[data-sql-zebra] .data-grid tbody tr:nth-child(even) > td {
+    background: color-mix(in oklab, var(--color-gm-deep) 45%, transparent);
+}
+
+/* A taller editor: about twelve lines instead of eight, six more on a phone (SqlEditor reads these). */
+html[data-sql-wide] {
+    --sql-editor-height: 18rem;
+    --sql-editor-height-phone: 14rem;
+}

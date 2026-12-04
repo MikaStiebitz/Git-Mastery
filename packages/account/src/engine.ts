@@ -72,7 +72,8 @@ export interface AccountEngine {
     getSnapshot(): AccountSnapshot;
     subscribe(listener: () => void): () => void;
 
-    register(username: string, password: string): Promise<ApiResult<AuthSuccess>>;
+    /** `role` is what the person said they are; left out, the Worker makes a learner account. */
+    register(username: string, password: string, role?: Role): Promise<ApiResult<AuthSuccess>>;
     signIn(username: string, password: string): Promise<ApiResult<AuthSuccess>>;
     signOut(): Promise<void>;
     /** Pull the account's progress, merge it in, and push what the account is missing. */
@@ -390,8 +391,8 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             return () => listeners.delete(listener);
         },
 
-        async register(username, password) {
-            const result = await client.register(username.trim(), password);
+        async register(username, password, role) {
+            const result = await client.register(username.trim(), password, role);
             if (result.ok) accept(result);
             return result;
         },

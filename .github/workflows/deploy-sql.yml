@@ -51,6 +51,9 @@ jobs:
                   # The same repository variable Git Mastery's deploy uses: the public address of the
                   # account Worker. Unset, the site builds without sign-in.
                   NEXT_PUBLIC_ACCOUNT_API_URL: ${{ vars.ACCOUNT_API_URL }}
+                  # Cloudflare Web Analytics site token for sqlmastery.app (public, so a variable, not a
+                  # secret). Not Git Mastery's: each site has its own. Unset, no beacon is loaded.
+                  NEXT_PUBLIC_CLOUDFLARE_ANALYTICS_TOKEN: ${{ vars.SQL_CLOUDFLARE_ANALYTICS_TOKEN }}
               run: npm run build
 
             # Until the Cloudflare secrets exist, a push to main still builds (so a broken build shows

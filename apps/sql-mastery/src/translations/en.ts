@@ -1,5 +1,6 @@
 import { accountTranslations } from "./account";
 import { builderStrings } from "./builder";
+import { shopStrings } from "./shop";
 import { classroomStrings } from "./classroom";
 import { coursesEn } from "./courses";
 import { learnStrings } from "./learn";
@@ -95,6 +96,11 @@ export const en = {
     "console.runSelection": "Run selection",
     "console.runHint":
         "Ctrl/⌘+Enter runs (only the selection, if something is selected) · Tab takes a suggestion · Ctrl/⌘+↑/↓ earlier queries · Esc, then Tab leaves the editor",
+    "console.keys": "Shortcuts",
+    "console.keysRun": "Run (only the selection, if one is marked)",
+    "console.keysTab": "Take a suggestion",
+    "console.keysHistory": "Earlier queries",
+    "console.keysEsc": "Leave the editor",
     "console.time": "{ms} ms",
     "console.ctrl": "Ctrl",
     "console.editorLoading": "Loading the editor…",
@@ -182,6 +188,7 @@ export const en = {
 
     ...accountTranslations.en,
     ...builderStrings.en,
+    ...shopStrings.en,
     ...learnStrings.en,
     ...sheetStrings.en,
     ...classroomStrings.en,

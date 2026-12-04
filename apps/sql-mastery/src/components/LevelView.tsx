@@ -41,13 +41,16 @@ import {
     isCourseUnlocked,
     isUnlocked,
     nextOpenLevel,
+    readProgress,
     starsFor,
     summary,
+    XP_PER_LEVEL,
     useHydrated,
     useProgress,
     type Stars,
 } from "~/lib/progress";
 import { startModel } from "~/lib/queryBuilder";
+import { coinsEarned } from "~/lib/shop";
 import { expandTemplate, getToolbox, insertSnippet, toolStates, type Tool } from "~/lib/toolbox";
 
 import { useQueryBuilder } from "./builder/useQueryBuilder";
@@ -78,6 +81,8 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     const [showHints, setShowHints] = useState(false);
     const [toolUsed, setToolUsed] = useState(false);
     const [solvedStars, setSolvedStars] = useState<Stars>();
+    /** What this visit paid so far: a replay that raises the stars adds its bonus to the first payout. */
+    const [reward, setReward] = useState<{ coins: number; xp: number }>();
     /** The latest script and the keywords the grader missed in it, for the toolbox's chips. */
     const [lastScript, setLastScript] = useState("");
     const [missingKeywords, setMissingKeywords] = useState<string[]>([]);
@@ -125,7 +130,16 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                 if (result.passed) {
                     const stars = starsFor(mistakes.current);
                     setSolvedStars(previous => previous ?? stars);
+                    const before = readProgress();
                     completeLevel(level.id, stars);
+                    const coins = coinsEarned(readProgress()) - coinsEarned(before);
+                    if (coins > 0) {
+                        const xp = before.levels[level.id] ? 0 : XP_PER_LEVEL;
+                        setReward(previous => ({
+                            coins: (previous?.coins ?? 0) + coins,
+                            xp: (previous?.xp ?? 0) + xp,
+                        }));
+                    }
                 }
                 return feedbackFor(result, task, scripts.current, t);
             } catch {
@@ -145,6 +159,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
         mistakes.current = 0;
         setToolUsed(false);
         setSolvedStars(undefined);
+        setReward(undefined);
         setLastScript("");
         setMissingKeywords([]);
     }, []);
@@ -204,6 +219,16 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                         tone="onLime"
                         label={t("level.completedStars", { stars: solvedStars })}
                     />
+                    {reward && (
+                        <p className="mt-1 text-xs font-semibold tabular-nums">
+                            {[
+                                reward.xp > 0 && t("shop.earned.xp", { xp: reward.xp }),
+                                t("shop.earned.level", { coins: reward.coins }),
+                            ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                        </p>
+                    )}
                 </div>
                 <Link
                     href={nextHref}

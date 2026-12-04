@@ -31,6 +31,7 @@ import { useI18n, type Translate } from "~/contexts/LanguageContext";
 import type { SqlOptionType } from "~/lib/completion";
 
 import { ResultTable } from "./ResultTable";
+import { ShortcutsHint } from "./ShortcutsHint";
 import { useConsoleDraft } from "./useConsoleDraft";
 import type { ConsoleEntry, SqlConsoleState } from "./useSqlConsole";
 
@@ -416,7 +417,7 @@ export function SqlEditor({
                 {toolbar}
                 {/* The editor: a fixed height of about six lines on a phone and eight above; longer
                         queries scroll inside it, so Run and the results stay where they are. */}
-                <div className="sql-editor has-[.cm-focused]:outline-gm-cyan h-[9.5rem] -outline-offset-3 has-[.cm-focused]:outline-3 sm:h-[11.5rem]">
+                <div className="sql-editor has-[.cm-focused]:outline-gm-cyan h-[var(--sql-editor-height-phone,9.5rem)] -outline-offset-3 has-[.cm-focused]:outline-3 sm:h-[var(--sql-editor-height,11.5rem)]">
                     <Suspense
                         fallback={
                             <p className="bg-gm-void text-gm-ink-dim flex h-full items-start gap-2 px-4 py-3 [font-family:var(--font-code)] text-sm">
@@ -444,9 +445,11 @@ export function SqlEditor({
                 </div>
                 {/* The editor's footer: the keys on the start side, Run on the end side. */}
                 <div className="bg-gm-gutter border-gm-line flex items-center gap-3 border-t px-3 py-2">
-                    <p id={hintId} className="text-gm-ink-dim hidden min-w-0 flex-1 text-xs leading-relaxed sm:block">
+                    {/* The editor's description for screen readers; sighted users get the popover. */}
+                    <p id={hintId} className="sr-only">
                         {t("console.runHint")}
                     </p>
+                    <ShortcutsHint mod={mod} />
                     <Button
                         type="button"
                         onClick={runFromButton}
