@@ -1,3 +1,4 @@
+import { builderStrings } from "./builder";
 import type { TranslationKey } from "./en";
 
 /** Deutsche UI-Texte. Level-Texte stehen bei den Leveln (src/content). */
@@ -163,4 +164,6 @@ export const de: Record<TranslationKey, string> = {
     "notFound.title": "Tabelle nicht gefunden",
     "notFound.body": "SELECT * FROM seiten WHERE url = diese; hat keine Zeilen geliefert.",
     "notFound.home": "Zur Startseite",
+
+    ...builderStrings.de,
 };
