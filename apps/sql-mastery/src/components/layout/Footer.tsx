@@ -1,6 +1,6 @@
 "use client";
 
-import { FlaskConical, GitBranch, Github, Home, Scale, ShieldCheck } from "lucide-react";
+import { FlaskConical, GitBranch, Github, GraduationCap, Home, Scale, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 import { useI18n } from "~/contexts/LanguageContext";
@@ -38,6 +38,12 @@ export function Footer() {
                             <Link href="/" className={linkClass}>
                                 <Home className="text-gm-ink-dim h-4 w-4" aria-hidden="true" />
                                 {t("nav.home")}
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href="/learn/" className={linkClass}>
+                                <GraduationCap className="text-gm-ink-dim h-4 w-4" aria-hidden="true" />
+                                {t("learn.nav")}
                             </Link>
                         </li>
                         <li>

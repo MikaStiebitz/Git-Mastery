@@ -7,6 +7,7 @@ import { useI18n } from "~/contexts/LanguageContext";
 import { ALL_LEVELS, COURSES, levelPath } from "~/content";
 import { isUnlocked, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
 
+import { LearnTeaser } from "../learn/LearnTeaser";
 import { PageLayout } from "../layout/PageLayout";
 import { Features } from "./Features";
 import { HeroDemo } from "./HeroDemo";
@@ -333,6 +334,8 @@ export function Home() {
                                 );
                             })}
                         </ol>
+
+                        <LearnTeaser />
                     </div>
                 </section>
 
