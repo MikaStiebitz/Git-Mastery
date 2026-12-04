@@ -16,6 +16,11 @@ export interface MockServer {
     syncs: { levels: { id: string; stars: number; at: string }[]; cursor?: string | null }[];
     catalog: Set<string>;
     fail(kind: "network" | "server" | "quota" | "unauthorized" | "rate", times?: number): void;
+    /**
+     * Hold every request whose path ends with `suffix` before the server sees it, until the returned
+     * release is called: a slow request, for races with whatever happens meanwhile.
+     */
+    hold(suffix: string): () => void;
     levelsOf(username: string): LevelMap;
 }
 
@@ -31,6 +36,7 @@ export function createMockServer(options: { catalog?: string[]; app?: string } =
     const catalog = new Set(options.catalog ?? ["a", "b", "c", "d"]);
     let failures: { kind: Parameters<MockServer["fail"]>[0]; times: number } | null = null;
     let nextToken = 1;
+    let holding: { suffix: string; waiting: (() => void)[] } | null = null;
 
     const issue = (username: string) => {
         const token = `token-${nextToken++}`;
@@ -45,6 +51,11 @@ export function createMockServer(options: { catalog?: string[]; app?: string } =
         const method = init?.method ?? "GET";
         const path = url.pathname;
         log.push(`${method} ${path}`);
+
+        if (holding && path.endsWith(holding.suffix)) {
+            const { waiting } = holding;
+            await new Promise<void>(resolve => waiting.push(resolve));
+        }
 
         if (failures && failures.times > 0) {
             failures.times -= 1;
@@ -150,6 +161,14 @@ export function createMockServer(options: { catalog?: string[]; app?: string } =
         catalog,
         fail(kind, times = 1) {
             failures = { kind, times };
+        },
+        hold(suffix) {
+            const held = { suffix, waiting: [] as (() => void)[] };
+            holding = held;
+            return () => {
+                if (holding === held) holding = null;
+                for (const resolve of held.waiting.splice(0)) resolve();
+            };
         },
         levelsOf: username => users.get(username.toLowerCase())?.levels ?? {},
     };

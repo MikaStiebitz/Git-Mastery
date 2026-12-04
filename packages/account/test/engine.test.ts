@@ -265,6 +265,34 @@ describe("while signed in", () => {
         expect(server.levelsOf("mika")).toEqual({ a: { stars: 1, at: T1 } });
     });
 
+    it("does not lose an upload that was in flight during a password change", async () => {
+        complete("a", 2, T1);
+        const release = server.hold("/sync");
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(engine.getSnapshot().status).toBe("syncing");
+
+        // The change revokes the token the held upload carries, so that upload answers 401.
+        expect(await engine.changePassword("new password")).toEqual({ ok: true });
+        release();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(engine.getSnapshot()).toMatchObject({ username: "mika", sessionExpired: false, status: "synced" });
+        expect(localStorage.getItem("sql-mastery-username")).toBe("mika");
+        expect(server.levelsOf("mika")).toEqual({ a: { stars: 2, at: T1 } });
+        expect(outbox.size()).toBe(0);
+    });
+
+    it("does not sign back in after a sign-out during a password change", async () => {
+        const release = server.hold("/login");
+        const changing = engine.changePassword("new password");
+        await flushAsync();
+        await engine.signOut();
+        release();
+        await changing;
+        expect(engine.getSnapshot().username).toBeNull();
+        expect(localStorage.getItem("sql-mastery-token")).toBeNull();
+    });
+
     it("renames the stored session", async () => {
         expect(await engine.changeUsername("Mila ")).toEqual({ ok: true, username: "Mila" });
         expect(engine.getSnapshot().username).toBe("Mila");
@@ -279,6 +307,33 @@ describe("while signed in", () => {
         expect(progress.read()).toEqual({});
         expect(outbox.size()).toBe(0);
         expect(engine.getSnapshot()).toMatchObject({ username: "mika", status: "synced" });
+    });
+
+    it("lets an upload in flight land before resetting, so nothing comes back", async () => {
+        complete("a", 2, T1);
+        const release = server.hold("/sync");
+        await vi.advanceTimersByTimeAsync(1_000);
+
+        const resetting = engine.resetProgress();
+        await flushAsync();
+        // The reset waits for the upload instead of racing it.
+        expect(server.log.filter(entry => entry.endsWith("/reset"))).toHaveLength(0);
+        release();
+        expect(await resetting).toEqual({ ok: true });
+        await vi.advanceTimersByTimeAsync(5_000);
+
+        expect(server.levelsOf("mika")).toEqual({});
+        expect(progress.read()).toEqual({});
+        expect(engine.getSnapshot().status).toBe("synced");
+    });
+
+    it("keeps the queue when the reset fails", async () => {
+        complete("a", 2, T1);
+        server.fail("server");
+        expect(await engine.resetProgress()).toMatchObject({ ok: false, code: "internal" });
+        expect(progress.read()).toEqual({ a: { stars: 2, at: T1 } });
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(server.levelsOf("mika")).toEqual({ a: { stars: 2, at: T1 } });
     });
 
     it("keeps the session when the delete password is wrong", async () => {

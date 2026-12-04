@@ -122,6 +122,14 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     let timer: ReturnType<typeof setTimeout> | null = null;
     let busy = false;
     let rerun = false;
+    /** The sync run in progress, so a reset can wait for it to land before clearing anything. */
+    let inflight: Promise<void> | null = null;
+    /** True while a reset is on its way: nothing is uploaded that the reset would then have to undo. */
+    let resetting = false;
+    /** Bumped whenever the session is replaced or ended, so a slow request knows it is stale. */
+    let generation = 0;
+    /** The token a password change is revoking: its 401s are expected and do not end the session. */
+    let retiring: string | null = null;
     let failures = 0;
     /** Pull the account's progress before the next upload: after a sign-in, a restore or a failed pull. */
     let needsPull = false;
@@ -146,6 +154,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
 
     const forgetSession = (expired: boolean) => {
         clearTimer();
+        generation += 1;
         token = null;
         failures = 0;
         needsPull = false;
@@ -154,6 +163,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     };
 
     const adoptSession = (next: { token: string; username: string; role: Role | null }) => {
+        generation += 1;
         token = next.token;
         failures = 0;
         needsPull = true;
@@ -187,6 +197,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     const fail = (result: ApiFailure, sentWith: string) => {
         if (token !== sentWith) return;
         if (isDeadSession(result)) {
+            if (sentWith === retiring) return;
             // The queue stays: it still describes real progress, and it uploads after the next sign-in.
             forgetSession(true);
             return;
@@ -256,7 +267,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
     /** One sync run: pull if needed, then push the queue. Never two at once. */
     const sync = async (): Promise<void> => {
         const current = token;
-        if (!client.enabled || !current) return;
+        if (!client.enabled || !current || resetting) return;
         if (busy) {
             rerun = true;
             return;
@@ -269,20 +280,27 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
         }
         busy = true;
         set({ status: "syncing" });
-        try {
-            const ok = (!needsPull || (await pull(current))) && (await push(current));
-            if (ok && token === current) {
-                failures = 0;
-                set({ status: "synced", lastError: null });
+        const run = (async () => {
+            try {
+                const ok = (!needsPull || (await pull(current))) && (await push(current));
+                if (ok && token === current) {
+                    failures = 0;
+                    set({ status: "synced", lastError: null });
+                }
+            } finally {
+                busy = false;
+                inflight = null;
+                countPending();
+                // A session that replaced this one mid-run (a password change, a sign-in in another
+                // tab) gets its own run: this one's answers were dropped, and "syncing" must not stay.
+                if (rerun || (token !== null && token !== current)) {
+                    rerun = false;
+                    schedule(0);
+                }
             }
-        } finally {
-            busy = false;
-            countPending();
-            if (rerun) {
-                rerun = false;
-                schedule(0);
-            }
-        }
+        })();
+        inflight = run;
+        return run;
     };
 
     const accept = (auth: AuthSuccess) => {
@@ -297,7 +315,7 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
         const result = await call(current);
         // Only if this is still the session the call was made with: a sign-in that raced the
         // request must not be thrown away because the old token expired.
-        if (!result.ok && isDeadSession(result) && token === current) forgetSession(true);
+        if (!result.ok && isDeadSession(result) && token === current && current !== retiring) forgetSession(true);
         return result;
     };
 
@@ -382,19 +400,40 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
         },
         checkUsername: username => client.checkUsername(username.trim()),
         async changePassword(newPassword) {
-            const result = await authed(current => client.changePassword(current, newPassword));
-            if (result.ok && snapshot.username) {
-                // The server revoked every session, including this one, so the client signs itself
-                // straight back in with the new password rather than dropping the learner out.
-                const again = await client.login(snapshot.username, newPassword);
+            const current = token;
+            const username = snapshot.username;
+            if (!current || !username) return UNAUTHORIZED;
+            // The server revokes every session, including this one, so the client signs itself
+            // straight back in with the new password rather than dropping the learner out. Until
+            // then, an upload in flight with the old token answers 401, and that must not end the
+            // session the sign-in below is about to replace.
+            retiring = current;
+            try {
+                const result = await client.changePassword(current, newPassword);
+                if (token !== current) return result;
+                if (!result.ok) {
+                    if (isDeadSession(result)) forgetSession(true);
+                    // An upload whose 401 was set aside above gets another go with the kept token.
+                    else schedule();
+                    return result;
+                }
+                clearTimer();
+                token = null;
+                const before = generation;
+                const again = await client.login(username, newPassword);
+                // Signed out, or signed in in another tab, while this was running.
+                if (generation !== before) return result;
                 if (again.ok) {
                     token = again.token;
                     session.update({ token: again.token });
+                    void sync();
                 } else {
                     forgetSession(true);
                 }
+                return result;
+            } finally {
+                retiring = null;
             }
-            return result;
         },
         async changeUsername(newUsername) {
             const result = await authed(current => client.changeUsername(current, newUsername.trim()));
@@ -419,12 +458,27 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             return result;
         },
         async resetProgress() {
-            const result = await authed(current => client.resetApp(current));
-            if (!result.ok) return result;
+            // An upload that lands after the reset would put the levels straight back, on the
+            // server or (through its answer) on this device. So: let the one in flight finish, and
+            // start none until the reset has answered.
+            clearTimer();
+            resetting = true;
+            let result: ApiResult<unknown>;
+            try {
+                if (inflight) await inflight;
+                result = await authed(current => client.resetApp(current));
+            } finally {
+                resetting = false;
+            }
+            if (!result.ok) {
+                schedule();
+                return result;
+            }
             outbox.clear();
             rejected.clear();
             needsPull = false;
             progress.write({});
+            clearTimer();
             set({ status: "synced", lastError: null, pendingCount: 0 });
             return { ok: true };
         },
