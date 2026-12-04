@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExecOutcome, ResultSet } from "@mastery/sql-engine";
-import { Crosshair, KeyRound, Minus, Plus, Table2 } from "lucide-react";
+import { Crosshair, KeyRound, Table2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
@@ -12,6 +12,9 @@ import { diffTable, ROWID_COLUMN, type TableDiff } from "~/lib/tableDiff";
 import { quoteIdentifier, type TableInfo } from "./console/useSqlConsole";
 
 const ROW_LIMIT = 200;
+
+/** The sign in the gutter for each kind of change: the meaning never rests on colour alone. */
+const MARK_SIGN = { added: "+", changed: "~", removed: "−" } as const;
 
 interface TablesPanelProps {
     /** The live database of the console. */
@@ -80,8 +83,9 @@ export function revealOffset(frame: Box, target: Box, header = 0): { x: number; 
 
 /**
  * The data, as it is right now, next to how it was when the level started. Rows an INSERT added
- * are marked, cells an UPDATE changed light up, and rows a DELETE removed stay visible, struck
- * through, so every change can be seen and not just trusted.
+ * are marked, cells an UPDATE changed show "old → new", and rows a DELETE removed stay visible,
+ * struck through, so every change can be seen and not just trusted. Every mark is a sign in the
+ * gutter (+ ~ −) as well as a colour; the gutter only appears once something changed.
  */
 export function TablesPanel({
     dbId,
@@ -196,201 +200,208 @@ export function TablesPanel({
         : [];
 
     return (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
-            <div
-                role="tablist"
-                aria-label={t("tables.label")}
-                onKeyDown={onTabKey}
-                className="gm-inset flex flex-wrap items-center gap-1 p-1">
-                {tables.map(name => (
-                    <button
-                        key={name}
-                        type="button"
-                        role="tab"
-                        id={tabId(name)}
-                        aria-selected={name === active}
-                        aria-controls={panelId}
-                        tabIndex={name === active ? 0 : -1}
-                        onClick={() => {
-                            setSelected(name);
-                            onPickTable?.(name);
-                        }}
-                        className={`focus-visible:outline-gm-cyan flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-3 [font-family:var(--font-code)] text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 ${
-                            name === active
-                                ? "bg-gm-cyan text-gm-void"
-                                : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
-                        }`}>
-                        <Table2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        {name}
-                    </button>
-                ))}
-            </div>
-
+        <div className="flex min-h-0 flex-1 flex-col gap-2.5">
             {(onPickTable || onPickColumn) && (
                 <p
                     role="status"
-                    className="border-gm-cyan bg-gm-deep text-gm-ink flex items-start gap-2 rounded-[0.85rem] border-2 border-dashed px-3 py-2 text-sm">
+                    className="border-gm-cyan bg-gm-deep text-gm-ink flex items-start gap-2 rounded-[8px] border-2 border-dashed px-3 py-2 text-sm">
                     <Crosshair className="text-gm-cyan mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                     {t("builder.picking")}
                 </p>
             )}
 
-            {changed && diff && (
-                <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" aria-label={t("tables.legendLabel")}>
-                    {diff.counts.added > 0 && (
-                        <span className="text-gm-cyan flex items-center gap-1 font-semibold">
-                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                            {diff.counts.added} {t("tables.legend.added")}
-                        </span>
-                    )}
-                    {diff.counts.changed > 0 && (
-                        <span className="text-gm-lime flex items-center gap-1 font-semibold">
-                            <span
-                                className="bg-gm-lime/25 border-gm-lime-edge h-3 w-3 rounded-sm border"
-                                aria-hidden="true"
-                            />
-                            {diff.counts.changed} {t("tables.legend.changed")}
-                            {changedNames.length > 0 && (
-                                <span className="[font-family:var(--font-code)] font-normal">
-                                    · {changedNames.join(", ")}
-                                </span>
-                            )}
-                        </span>
-                    )}
-                    {diff.counts.removed > 0 && (
-                        <span className="text-gm-coral flex items-center gap-1 font-semibold">
-                            <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                            {diff.counts.removed} {t("tables.legend.removed")}
-                        </span>
-                    )}
-                </p>
-            )}
+            <div className="border-gm-line flex min-h-0 flex-1 flex-col overflow-hidden rounded-[8px] border-2">
+                {/* The tables of the database as tabs on the grid's top edge. On a phone the strip
+                    scrolls sideways, and its end fades out while there is more. */}
+                <div
+                    role="tablist"
+                    aria-label={t("tables.label")}
+                    onKeyDown={onTabKey}
+                    className="tab-strip scroll-frame shrink-0">
+                    {tables.map(name => (
+                        <button
+                            key={name}
+                            type="button"
+                            role="tab"
+                            id={tabId(name)}
+                            aria-selected={name === active}
+                            aria-controls={panelId}
+                            tabIndex={name === active ? 0 : -1}
+                            onClick={() => {
+                                setSelected(name);
+                                onPickTable?.(name);
+                            }}>
+                            <Table2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                            {name}
+                        </button>
+                    ))}
+                </div>
 
-            <div
-                ref={frameRef}
-                role="tabpanel"
-                id={panelId}
-                aria-labelledby={active ? tabId(active) : undefined}
-                tabIndex={0}
-                className="border-gm-line gm-scroll focus-visible:outline-gm-cyan min-h-0 flex-1 overflow-auto rounded-[0.85rem] border-2 focus-visible:outline-3 focus-visible:outline-offset-2">
-                {diff && (
-                    <table className="sql-grid w-max min-w-full">
-                        <thead className="sticky top-0 z-10">
-                            <tr>
-                                <th
-                                    scope="col"
-                                    className="bg-gm-deep border-gm-line w-6 border-b-2 px-1"
-                                    aria-hidden="true"
-                                />
-                                {diff.columns.map(column => {
-                                    const meta = info?.columns.find(entry => entry.name === column);
-                                    const heading = (
-                                        <>
-                                            <span className="text-gm-cyan flex items-center gap-1 font-semibold">
-                                                {meta?.primaryKey && (
-                                                    <KeyRound
-                                                        className="text-gm-gold h-3 w-3 shrink-0"
-                                                        aria-label={t("tables.primaryKey")}
-                                                    />
-                                                )}
-                                                {column}
-                                            </span>
-                                            {meta?.type && (
-                                                <span className="text-gm-ink-dim block text-[11px] font-normal">
-                                                    {meta.type.toLowerCase()}
+                <div
+                    ref={frameRef}
+                    role="tabpanel"
+                    id={panelId}
+                    aria-labelledby={active ? tabId(active) : undefined}
+                    tabIndex={0}
+                    className="bg-gm-night gm-scroll focus-visible:outline-gm-cyan min-h-0 flex-1 overflow-auto focus-visible:outline-3 focus-visible:-outline-offset-3">
+                    {diff && (
+                        <table className="data-grid">
+                            <thead className="sticky top-0 z-10">
+                                <tr>
+                                    {/* The gutter only exists while a row has a mark to show. */}
+                                    {changed && <th scope="col" className="grid-gutter" aria-hidden="true" />}
+                                    {diff.columns.map((column, index) => {
+                                        const meta = info?.columns.find(entry => entry.name === column);
+                                        const heading = (
+                                            <>
+                                                <span
+                                                    className={`flex items-center gap-1 ${numeric[index] && !onPickColumn ? "justify-end" : ""}`}>
+                                                    {meta?.primaryKey && (
+                                                        <KeyRound
+                                                            className="text-gm-gold h-3 w-3 shrink-0"
+                                                            aria-label={t("tables.primaryKey")}
+                                                        />
+                                                    )}
+                                                    {column}
                                                 </span>
-                                            )}
-                                        </>
-                                    );
-                                    return (
-                                        <th
-                                            key={column}
-                                            scope="col"
-                                            className={`bg-gm-deep border-gm-line border-s border-b-2 text-start align-bottom whitespace-nowrap ${
-                                                onPickColumn && active ? "p-1" : "px-3 py-1.5"
-                                            }`}>
-                                            {onPickColumn && active ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => onPickColumn(active, column)}
-                                                    aria-label={t("builder.pickColumn", { column })}
-                                                    className="border-gm-cyan hover:bg-gm-night focus-visible:outline-gm-cyan block min-h-11 w-full cursor-pointer rounded-[0.6rem] border-2 border-dashed px-2 py-1 text-start focus-visible:outline-3 focus-visible:outline-offset-2">
-                                                    {heading}
-                                                </button>
-                                            ) : (
-                                                heading
-                                            )}
-                                        </th>
-                                    );
-                                })}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {diff.rows.map(row => (
-                                <tr
-                                    key={row.key}
-                                    className={
-                                        row.state === "added"
-                                            ? "bg-gm-cyan/10 animate-row-flash"
-                                            : row.state === "removed"
-                                              ? "bg-gm-coral/10 text-gm-ink-dim decoration-gm-coral line-through"
-                                              : "odd:bg-gm-void/40"
-                                    }>
-                                    <td
-                                        data-change={row.state === "added" || row.state === "removed" ? "" : undefined}
-                                        className={`w-6 px-1 text-center font-bold ${
-                                            row.state === "added"
-                                                ? "text-gm-cyan"
-                                                : row.state === "removed"
-                                                  ? "text-gm-coral"
-                                                  : row.state === "changed"
-                                                    ? "text-gm-lime"
-                                                    : "text-transparent"
-                                        }`}>
-                                        <span aria-hidden="true">
-                                            {row.state === "added"
-                                                ? "+"
-                                                : row.state === "removed"
-                                                  ? "−"
-                                                  : row.state === "changed"
-                                                    ? "~"
-                                                    : ""}
-                                        </span>
-                                        {row.state !== "same" && (
-                                            <span className="sr-only">{t(`tables.legend.${row.state}`)}</span>
-                                        )}
-                                    </td>
-                                    {row.cells.map((cell, index) => {
-                                        const changedCell = row.changedColumns.has(index);
+                                                {meta?.type && (
+                                                    <span className="type-tag block font-normal">
+                                                        {meta.type.toLowerCase()}
+                                                    </span>
+                                                )}
+                                            </>
+                                        );
                                         return (
-                                            <td
-                                                key={index}
-                                                data-change={changedCell ? "" : undefined}
-                                                className={`border-gm-line/60 border-s px-3 py-1 whitespace-pre ${
-                                                    numeric[index] ? "text-end" : "text-start"
-                                                } ${
-                                                    cell === "NULL"
-                                                        ? "text-gm-ink-dim italic"
-                                                        : row.state === "removed"
-                                                          ? ""
-                                                          : "text-gm-ink"
-                                                } ${changedCell ? "bg-gm-lime/20 text-gm-lime animate-row-flash font-semibold" : ""}`}>
-                                                {cell}
-                                            </td>
+                                            <th
+                                                key={column}
+                                                scope="col"
+                                                className={`${numeric[index] && !onPickColumn ? "text-end" : "text-start"} ${onPickColumn && active ? "p-1!" : ""}`}>
+                                                {onPickColumn && active ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onPickColumn(active, column)}
+                                                        aria-label={t("builder.pickColumn", { column })}
+                                                        className="border-gm-cyan hover:bg-gm-night focus-visible:outline-gm-cyan block min-h-11 w-full cursor-pointer rounded-[6px] border-2 border-dashed px-2 py-1 text-start focus-visible:outline-3 focus-visible:outline-offset-2">
+                                                        {heading}
+                                                    </button>
+                                                ) : (
+                                                    heading
+                                                )}
+                                            </th>
                                         );
                                     })}
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                )}
-                {diff && diff.rows.length === 0 && <p className="text-gm-ink-soft p-3 text-sm">{t("tables.empty")}</p>}
+                            </thead>
+                            <tbody>
+                                {diff.rows.map(row => {
+                                    const mark = row.state === "same" ? undefined : row.state;
+                                    return (
+                                        <tr
+                                            key={row.key}
+                                            data-mark={mark}
+                                            className={
+                                                row.state === "added"
+                                                    ? "animate-row-flash"
+                                                    : row.state === "removed"
+                                                      ? "decoration-gm-coral line-through"
+                                                      : ""
+                                            }>
+                                            {changed && (
+                                                <td
+                                                    className="grid-gutter"
+                                                    data-mark={mark}
+                                                    data-change={
+                                                        row.state === "added" || row.state === "removed"
+                                                            ? ""
+                                                            : undefined
+                                                    }>
+                                                    <span aria-hidden="true">{mark ? MARK_SIGN[mark] : ""}</span>
+                                                    {mark && (
+                                                        <span className="sr-only">{t(`tables.legend.${mark}`)}</span>
+                                                    )}
+                                                </td>
+                                            )}
+                                            {row.cells.map((cell, index) => {
+                                                const changedCell = row.changedColumns.has(index);
+                                                const before = row.before?.[index];
+                                                return (
+                                                    <td
+                                                        key={index}
+                                                        data-change={changedCell ? "" : undefined}
+                                                        className={`${numeric[index] ? "text-end" : "text-start"} ${
+                                                            cell === "NULL"
+                                                                ? "text-gm-ink-dim italic"
+                                                                : row.state === "removed"
+                                                                  ? "text-gm-ink-dim"
+                                                                  : ""
+                                                        } ${changedCell ? "animate-row-flash" : ""}`}>
+                                                        {changedCell && before !== undefined ? (
+                                                            <>
+                                                                <span aria-hidden="true">
+                                                                    <span className="text-gm-ink-dim">{before}</span>
+                                                                    <span className="text-gm-ink-dim mx-1.5 inline-block rtl:-scale-x-100">
+                                                                        →
+                                                                    </span>
+                                                                    <span className="text-gm-lime font-semibold">
+                                                                        {cell}
+                                                                    </span>
+                                                                </span>
+                                                                <span className="sr-only">
+                                                                    {t("tables.was", { before, after: cell })}
+                                                                </span>
+                                                            </>
+                                                        ) : (
+                                                            cell
+                                                        )}
+                                                    </td>
+                                                );
+                                            })}
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    )}
+                    {diff && diff.rows.length === 0 && (
+                        <p className="text-gm-ink-soft p-3 text-sm">{t("tables.empty")}</p>
+                    )}
+                </div>
             </div>
 
             {view && view.table === active && (
-                <p className="text-gm-ink-dim text-xs">
-                    {view.count === 1 ? t("tables.row") : t("tables.rows", { count: view.count })}
-                    {view.count > shown && shown > 0 ? ` · ${t("tables.more", { count: view.count - shown })}` : ""}
+                <p className="sheet-caption flex flex-wrap gap-x-3 gap-y-0.5">
+                    <span>
+                        {view.count === 1 ? t("tables.row") : t("tables.rows", { count: view.count })}
+                        {view.count > shown && shown > 0 ? ` · ${t("tables.more", { count: view.count - shown })}` : ""}
+                    </span>
+                    {changed && diff && (
+                        <>
+                            <span className="sr-only">{t("tables.legendLabel")}:</span>
+                            {diff.counts.changed > 0 && (
+                                <span className="text-gm-lime">
+                                    <span aria-hidden="true">{MARK_SIGN.changed} </span>
+                                    {changedNames.length > 0
+                                        ? t("tables.changedIn", {
+                                              count: diff.counts.changed,
+                                              columns: changedNames.join(", "),
+                                          })
+                                        : `${diff.counts.changed} ${t("tables.legend.changed")}`}
+                                </span>
+                            )}
+                            {diff.counts.added > 0 && (
+                                <span className="text-gm-cyan">
+                                    <span aria-hidden="true">{MARK_SIGN.added} </span>
+                                    {t("tables.addedCount", { count: diff.counts.added })}
+                                </span>
+                            )}
+                            {diff.counts.removed > 0 && (
+                                <span className="text-gm-coral">
+                                    <span aria-hidden="true">{MARK_SIGN.removed} </span>
+                                    {t("tables.removedCount", { count: diff.counts.removed })}
+                                </span>
+                            )}
+                        </>
+                    )}
                 </p>
             )}
         </div>
