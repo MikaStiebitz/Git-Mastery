@@ -16,7 +16,7 @@ export interface KeyExperiment {
 
 /**
  * Two tries on the slice's customers table: a second customer with an id that is taken (SQLite
- * refuses it), and a second "Anna Becker" without an id (SQLite gives her the next free one).
+ * refuses it), and a second "Anna Becker" without an id (SQLite gives her the highest id so far plus one).
  */
 export const KEY_EXPERIMENTS: readonly KeyExperiment[] = [
     {

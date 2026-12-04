@@ -261,7 +261,7 @@ export function KeysChapter() {
                 <P text={t("learn.keys.fk.why")} className="mt-8" />
                 <P text={t("learn.keys.fk.schema")} />
                 <SqlBlock
-                    code="customer_id INTEGER NOT NULL REFERENCES customers (id)"
+                    code={"customer_id INTEGER NOT NULL\n    REFERENCES customers (id)"}
                     className="border-gm-line mt-3 rounded-lg border-2"
                 />
             </Section>

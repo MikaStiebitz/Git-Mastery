@@ -99,21 +99,21 @@ function ResultGrid({
     const delay = type === "cross" ? 35 : 110;
     return (
         <div className="scroll-frame gm-scroll">
-            <table className="sql-grid w-full min-w-max" onMouseLeave={() => onHover(null)}>
+            <table className="sql-grid w-full min-w-max max-sm:text-xs" onMouseLeave={() => onHover(null)}>
                 <thead>
                     <tr>
                         <th
                             scope="col"
-                            className="bg-gm-deep border-gm-line w-7 border-e border-b-2"
+                            className="bg-gm-deep border-gm-line w-6 border-e border-b-2 sm:w-7"
                             aria-hidden="true"
                         />
                         {RESULT_COLUMNS.map((column, index) => (
                             <th
                                 key={column}
                                 scope="col"
-                                className={`bg-gm-deep border-gm-line border-b-2 px-3 py-2 text-start font-semibold whitespace-nowrap ${index > 0 ? "border-gm-rule border-s" : ""} ${index === 2 ? "!border-gm-line border-s-2" : ""}`}>
+                                className={`bg-gm-deep border-gm-line border-b-2 px-2 py-2 text-start font-semibold whitespace-nowrap sm:px-3 ${index > 0 ? "border-gm-rule border-s" : ""} ${index === 2 ? "!border-gm-line border-s-2" : ""}`}>
                                 <span className="text-gm-cyan">{column}</span>
-                                <span className="type-tag block font-normal">
+                                <span className="type-tag hidden font-normal sm:block">
                                     {column.startsWith("c.") ? "customers" : "orders"}
                                 </span>
                             </th>
@@ -137,7 +137,7 @@ function ResultGrid({
                                     return (
                                         <td
                                             key={column}
-                                            className={`border-b border-b-[var(--color-gm-rule)] px-3 py-1.5 whitespace-nowrap ${column > 0 ? "border-s border-s-[var(--color-gm-rule)]" : ""} ${column === 2 ? "!border-s-2 !border-s-[var(--color-gm-line)]" : ""} ${column === 0 || column >= 2 ? "text-end" : ""} ${isNull ? "null-cell" : "text-gm-ink"}`}>
+                                            className={`border-b border-b-[var(--color-gm-rule)] px-2 py-1.5 whitespace-nowrap sm:px-3 ${column > 0 ? "border-s border-s-[var(--color-gm-rule)]" : ""} ${column === 2 ? "!border-s-2 !border-s-[var(--color-gm-line)]" : ""} ${column === 0 || column >= 2 ? "text-end" : ""} ${isNull ? "null-cell" : "text-gm-ink"}`}>
                                             {isNull ? t("learn.null") : cell}
                                         </td>
                                     );
@@ -315,10 +315,12 @@ export function JoinLab() {
                     <span className="text-gm-ink-dim">
                         {set ? (rowCount === 1 ? t("learn.row") : t("learn.rows", { count: rowCount })) : ""}
                     </span>
-                    <span className="text-gm-lime ms-auto flex items-center gap-1.5">
-                        <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
-                        {t("learn.realOutput")}
-                    </span>
+                    {set && (
+                        <span className="text-gm-lime ms-auto flex items-center gap-1.5">
+                            <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />
+                            {t("learn.realOutput")}
+                        </span>
+                    )}
                 </div>
 
                 {set ? (

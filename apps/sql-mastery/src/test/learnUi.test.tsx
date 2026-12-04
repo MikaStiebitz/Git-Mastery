@@ -9,7 +9,7 @@ import { JoinLab } from "~/components/learn/JoinLab";
 import { NotationToggle, useNotation } from "~/components/learn/NotationToggle";
 import { KeysChapter } from "~/components/learn/chapters/KeysChapter";
 import { CardinalityQuiz } from "~/components/learn/chapters/RelationshipsChapter";
-import { TableExplorer } from "~/components/learn/chapters/TablesChapter";
+import { TableExplorer, TablesChapter } from "~/components/learn/chapters/TablesChapter";
 import { Footer } from "~/components/layout/Footer";
 import { Navbar } from "~/components/layout/Navbar";
 import { LanguageProvider } from "~/contexts/LanguageContext";
@@ -109,10 +109,28 @@ describe("TableExplorer", () => {
         fireEvent.keyDown(grid, { key: "ArrowLeft" });
         expect(grid.querySelector('[data-cell="1-0"]')).toHaveFocus();
     });
+
+    it("stays reachable by keyboard after switching to a table with fewer columns", () => {
+        wrap(<TablesChapter />);
+        let grid = screen.getByRole("grid");
+        // The last column of products (6 columns) does not exist in customers (5 columns).
+        fireEvent.focus(grid.querySelector('[data-cell="0-1"]')!);
+        fireEvent.keyDown(grid, { key: "End" });
+        expect(grid.querySelector('[data-cell="0-5"]')).toHaveFocus();
+
+        fireEvent.click(screen.getByRole("radio", { name: /customers/ }));
+        grid = screen.getByRole("grid");
+        expect(grid).toHaveAccessibleName(/table customers/);
+        const stops = grid.querySelectorAll('td[tabindex="0"]');
+        expect(stops).toHaveLength(1);
+        fireEvent.focus(stops[0]!);
+        fireEvent.keyDown(grid, { key: "End" });
+        expect(grid.querySelector('[data-cell="0-4"]')).toHaveFocus();
+    });
 });
 
 describe("Keys chapter", () => {
-    it("shows SQLite refusing a taken id, and handing out the next free one", async () => {
+    it("shows SQLite refusing a taken id, and handing out the highest id plus one", async () => {
         wrap(<KeysChapter />);
         fireEvent.click(screen.getByRole("button", { name: en["learn.keys.experiment.duplicate"] }));
         expect(await screen.findByText(/UNIQUE constraint failed: customers\.id/)).toBeInTheDocument();
@@ -216,8 +234,11 @@ describe("JoinLab", () => {
 
     it("runs the chosen join and shows the missing partner as NULL", async () => {
         wrap(<JoinLab />);
+        // Nothing is labelled as SQLite's output before SQLite has answered.
+        expect(screen.queryByText(en["learn.realOutput"])).not.toBeInTheDocument();
         // LEFT JOIN is the first one shown: every customer stays, Deniz with NULL.
         await waitFor(() => expect(resultRows()).toHaveLength(5));
+        expect(screen.getByText(en["learn.realOutput"])).toBeInTheDocument();
         // The legend list stays in place while its entries change with the join type.
         const legendList = screen.getByText(en["learn.joins.fate.matched"], { selector: "li" }).closest("ul")!;
         expect(within(resultRows()[4]!).getAllByText("NULL")).toHaveLength(2);

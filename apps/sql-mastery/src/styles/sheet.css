@@ -127,14 +127,40 @@
     box-shadow: inset var(--mark-x, 3px) 0 0 var(--color-gm-grape-hi);
 }
 
-/* A wide sheet body that scrolls sideways inside its frame. The fading end edge
-   says there is more; it goes away once the end is reached (scroll-driven where
-   supported, always shown otherwise). */
+/* A wide sheet body that scrolls sideways inside its frame. When it does not fit,
+   its end edge fades out to say there is more, and the fade goes away once the end
+   is reached. The fade is scroll-driven: a frame that fits has an inactive scroll
+   timeline and so no fade, and a browser without scroll timelines keeps the plain
+   scrollbar. */
+@property --scroll-fade {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+@keyframes scroll-frame-fade {
+    from {
+        --scroll-fade: 2.5rem;
+    }
+    90% {
+        --scroll-fade: 2.5rem;
+    }
+    to {
+        --scroll-fade: 0px;
+    }
+}
 @utility scroll-frame {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: thin;
     scrollbar-color: var(--color-gm-line) transparent;
+    @supports (animation-timeline: scroll()) {
+        animation: scroll-frame-fade linear both;
+        animation-timeline: scroll(self inline);
+        mask-image: linear-gradient(to right, #000 calc(100% - var(--scroll-fade)), transparent);
+        &:dir(rtl) {
+            mask-image: linear-gradient(to left, #000 calc(100% - var(--scroll-fade)), transparent);
+        }
+    }
 }
 
 /* A result row that arrives, one after the other. The finished state is the

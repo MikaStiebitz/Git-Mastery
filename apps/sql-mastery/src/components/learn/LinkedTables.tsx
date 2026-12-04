@@ -58,7 +58,7 @@ const TONE_CLASS: Record<Exclude<RowTone, null>, string> = {
     coral: "mark-coral",
     amber: "mark-amber",
     cobalt: "mark-cobalt",
-    dim: "opacity-45 [&_.cell]:line-through [&_.cell]:decoration-gm-ink-dim",
+    dim: "opacity-60 [&_.cell]:line-through [&_.cell]:decoration-gm-ink-dim",
 };
 
 const LINE_COLOR: Record<LineTone, string> = {
@@ -79,7 +79,7 @@ function Table({ side, edge, linked }: { side: LinkedSide; edge: "end" | "start"
         row.cells.map((cell, index) => (
             <span
                 key={index}
-                className={`cell px-1.5 whitespace-nowrap sm:px-2.5 ${side.columns[index]?.numeric ? "text-end tabular-nums" : ""} ${cell === null ? "text-gm-coral italic" : ""}`}>
+                className={`cell px-1 whitespace-nowrap sm:px-2.5 ${side.columns[index]?.numeric ? "text-end tabular-nums" : ""} ${cell === null ? "text-gm-coral italic" : ""}`}>
                 {cell ?? "NULL"}
             </span>
         ));
@@ -111,7 +111,7 @@ function Table({ side, edge, linked }: { side: LinkedSide; edge: "end" | "start"
                     {side.columns.map(column => (
                         <span
                             key={column.name}
-                            className={`px-1.5 leading-tight sm:px-2.5 ${column.numeric ? "text-end" : ""}`}>
+                            className={`px-1 leading-tight sm:px-2.5 ${column.numeric ? "text-end" : ""}`}>
                             <span className="text-gm-cyan block font-semibold">{column.name}</span>
                             <span className="type-tag hidden sm:block">{column.type}</span>
                         </span>

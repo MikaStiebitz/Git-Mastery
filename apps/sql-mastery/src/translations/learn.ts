@@ -99,7 +99,7 @@ const en = {
         "How does the database know which row is which, and how does an order know who placed it? With keys.",
     "learn.keys.pk.title": "The primary key",
     "learn.keys.pk.body":
-        "Every table has a column that tells its rows apart: the primary key. In the Byte Shop it is always `id`. No two rows may share a value, and it is never empty.",
+        "Every table should have a column that tells its rows apart: the primary key. In the Byte Shop it is always `id`. No two rows may share a value, and it is never empty.",
     "learn.keys.why.title": "Why a number and not the name?",
     "learn.keys.why.1": "Names repeat: there can be two Anna Beckers.",
     "learn.keys.why.2": "Names change: people marry, products get renamed.",
@@ -112,7 +112,7 @@ const en = {
     "learn.keys.experiment.automatic": "Add a second Anna without an id",
     "learn.keys.experiment.duplicateResult": "SQLite refuses: id 3 is taken. The primary key keeps every row unique.",
     "learn.keys.experiment.automaticResult":
-        "SQLite gives the new row the next free id, 5. Now there are two Anna Beckers, and the id still tells them apart.",
+        "SQLite gives the new row the highest id so far plus one: 5. Now there are two Anna Beckers, and the id still tells them apart.",
     "learn.keys.experiment.idle": "Pick one of the two inserts.",
     "learn.keys.fk.title": "The foreign key",
     "learn.keys.fk.body":
@@ -424,7 +424,7 @@ const de: Record<keyof typeof en, string> = {
         "Woher weiß die Datenbank, welche Zeile welche ist, und woher weiß eine Bestellung, wer sie aufgegeben hat? Mit Schlüsseln.",
     "learn.keys.pk.title": "Der Primärschlüssel",
     "learn.keys.pk.body":
-        "Jede Tabelle hat eine Spalte, die ihre Zeilen unterscheidet: den Primärschlüssel. Im Byte Shop ist das immer `id`. Zwei Zeilen dürfen nie denselben Wert haben, und er ist nie leer.",
+        "Jede Tabelle sollte eine Spalte haben, die ihre Zeilen unterscheidet: den Primärschlüssel. Im Byte Shop ist das immer `id`. Zwei Zeilen dürfen nie denselben Wert haben, und er ist nie leer.",
     "learn.keys.why.title": "Warum eine Nummer und nicht der Name?",
     "learn.keys.why.1": "Namen wiederholen sich: Es kann zwei Anna Beckers geben.",
     "learn.keys.why.2": "Namen ändern sich: Leute heiraten, Produkte werden umbenannt.",
@@ -438,7 +438,7 @@ const de: Record<keyof typeof en, string> = {
     "learn.keys.experiment.duplicateResult":
         "SQLite lehnt ab: Die id 3 ist schon vergeben. Der Primärschlüssel hält jede Zeile eindeutig.",
     "learn.keys.experiment.automaticResult":
-        "SQLite gibt der neuen Zeile die nächste freie id, 5. Jetzt gibt es zwei Anna Beckers, und die id unterscheidet sie trotzdem.",
+        "SQLite gibt der neuen Zeile die bisher höchste id plus eins, also 5. Jetzt gibt es zwei Anna Beckers, und die id unterscheidet sie trotzdem.",
     "learn.keys.experiment.idle": "Wähl einen der beiden INSERTs.",
     "learn.keys.fk.title": "Der Fremdschlüssel",
     "learn.keys.fk.body":

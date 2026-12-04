@@ -125,7 +125,10 @@ function MobileBar({ current }: { current: ChapterSlug }) {
             className="border-gm-line bg-gm-void sticky top-[calc(4rem+2px)] z-(--z-sticky) -mx-4 border-b-2 px-2 lg:hidden">
             <div className="flex items-center gap-1">
                 {previous ? (
-                    <Link href={chapterPath(previous)} className={step} aria-label={t("learn.pager.previous")}>
+                    <Link
+                        href={chapterPath(previous)}
+                        className={step}
+                        aria-label={`${t("learn.pager.previous")}: ${t(`learn.chapter.${previous}.title`)}`}>
                         <ArrowLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                     </Link>
                 ) : (
@@ -163,7 +166,10 @@ function MobileBar({ current }: { current: ChapterSlug }) {
                     </ol>
                 </details>
                 {next ? (
-                    <Link href={chapterPath(next)} className={step} aria-label={t("learn.pager.next")}>
+                    <Link
+                        href={chapterPath(next)}
+                        className={step}
+                        aria-label={`${t("learn.pager.next")}: ${t(`learn.chapter.${next}.title`)}`}>
                         <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                     </Link>
                 ) : (

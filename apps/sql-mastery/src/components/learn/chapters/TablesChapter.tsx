@@ -291,7 +291,8 @@ export function TablesChapter() {
             <Section title={t("learn.tables.grid.title")}>
                 <P text={t("learn.tables.grid.body")} />
                 <TryHint text={t("learn.tables.grid.try")} />
-                <TableExplorer table={SAMPLE_TABLES[table]!} />
+                {/* A fresh explorer per table: the focused cell of a wider table may not exist in the next one. */}
+                <TableExplorer key={SAMPLE_TABLES[table]!.name} table={SAMPLE_TABLES[table]!} />
             </Section>
             <Section title={t("learn.tables.types.title")}>
                 <P text={t("learn.tables.types.body")} />

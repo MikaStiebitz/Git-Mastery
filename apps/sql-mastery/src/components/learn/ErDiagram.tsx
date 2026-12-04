@@ -238,11 +238,14 @@ export function ErDiagram({ compact = false }: { compact?: boolean }) {
             <div className="sheet-head">
                 <span className="sheet-tab">byte-shop.db</span>
                 <span className="sheet-title" />
+                {/* On a phone the words do not fit next to the tab: the marks stay, both of them. */}
                 <span className="sheet-meta">
-                    <span className="text-gm-cyan font-bold">PK</span> {t("learn.er.pk")}
+                    <span className="text-gm-cyan font-bold">PK</span>
+                    <span className="max-sm:sr-only">{t("learn.er.pk")}</span>
                 </span>
-                <span className="sheet-meta hidden sm:flex">
-                    <span className="text-gm-grape-hi font-bold">FK</span> {t("learn.er.fk")}
+                <span className="sheet-meta">
+                    <span className="text-gm-grape-hi font-bold">FK</span>
+                    <span className="max-sm:sr-only">{t("learn.er.fk")}</span>
                 </span>
             </div>
             <div className="bg-gm-void @container relative [background-image:radial-gradient(var(--color-gm-deep)_1px,transparent_1.2px)] [background-size:18px_18px] px-3 py-5 sm:px-5">
