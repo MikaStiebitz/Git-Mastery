@@ -28,6 +28,9 @@ wherever `GITMASTERY_SUPPORTER_KEY` points) and writes the public key into
 without it you can still verify old codes, but you cannot make new ones, and a second `init` refuses
 to overwrite it (`--force` replaces it and invalidates every code handed out so far).
 
+If the private key already exists (a second checkout, a fresh clone), run `npm run supporter:sync`
+instead: it writes the matching public key into `src/lib/supporter/publicKey.ts`.
+
 ## Handing out codes
 
 ```bash

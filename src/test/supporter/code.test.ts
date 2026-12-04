@@ -115,6 +115,11 @@ describe("scripts/supporter-code.mjs", () => {
 
         expect(await verifySupporterCode(code, publicKey)).toEqual({ ok: true, payload: { v: 1, n: "Grace Hopper" } });
 
+        // `sync` derives the very same public key from the private key, for a fresh checkout.
+        copyFileSync(join(process.cwd(), "src/lib/supporter/publicKey.ts"), publicKeyFile);
+        execFileSync("node", [script, "sync"], { env });
+        expect(/SUPPORTER_PUBLIC_KEY = "([^"]+)"/.exec(readFileSync(publicKeyFile, "utf8"))![1]).toBe(publicKey);
+
         // A second init must not silently replace the key and orphan every code already sent out.
         expect(() => execFileSync("node", [script, "init"], { env, stdio: "pipe" })).toThrow();
     });

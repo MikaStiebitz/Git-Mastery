@@ -14,6 +14,7 @@
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",
     "supporter:init": "node scripts/supporter-code.mjs init",
+    "supporter:sync": "node scripts/supporter-code.mjs sync",
     "supporter:issue": "node scripts/supporter-code.mjs issue"
   },
   "dependencies": {
