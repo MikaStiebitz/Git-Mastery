@@ -326,7 +326,8 @@ function SignedOut({ initialMode, onDone }: { initialMode: Mode; onDone: () => v
                             role="tab"
                             id={`${ids}-tab-${option}`}
                             aria-selected={selected}
-                            aria-controls={`${ids}-panel-${option}`}
+                            // Only the chosen form is mounted, so only its tab may point at a panel.
+                            aria-controls={selected ? `${ids}-panel-${option}` : undefined}
                             tabIndex={selected ? 0 : -1}
                             onClick={() => setMode(option)}
                             onKeyDown={onKeyDown}

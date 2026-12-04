@@ -127,7 +127,11 @@ describe("signing in", () => {
         const register = within(dialog()).getByRole("tab", { name: "Create account" });
         expect(register).toHaveAttribute("aria-selected", "true");
         expect(register).toHaveFocus();
-        expect(within(dialog()).getByRole("tabpanel")).toHaveAttribute("aria-labelledby", register.id);
+        const panel = within(dialog()).getByRole("tabpanel");
+        expect(panel).toHaveAttribute("aria-labelledby", register.id);
+        // Every aria-controls points at a panel that exists.
+        expect(register).toHaveAttribute("aria-controls", panel.id);
+        expect(within(dialog()).getByRole("tab", { name: "Sign in" })).not.toHaveAttribute("aria-controls");
     });
 });
 
