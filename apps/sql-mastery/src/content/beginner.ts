@@ -55,8 +55,8 @@ export const beginnerCourse: Course = {
                             de: "Das Muster ist `SELECT * FROM tabellenname;`",
                         },
                         {
-                            en: "Type `SELECT * FROM products;` and press Enter.",
-                            de: "Tippe `SELECT * FROM products;` und drück Enter.",
+                            en: "Type `SELECT * FROM products;` and press Run query (or Ctrl/⌘+Enter).",
+                            de: "Tippe `SELECT * FROM products;` und drück „Abfrage ausführen“ (oder Strg/⌘+Enter).",
                         },
                     ],
                     focusTable: "products",

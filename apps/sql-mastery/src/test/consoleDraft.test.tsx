@@ -1,8 +1,9 @@
+import { EditorView } from "@codemirror/view";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { SqlConsole } from "~/components/console/SqlConsole";
+import { SqlEditor } from "~/components/console/SqlEditor";
 import { useConsoleDraft } from "~/components/console/useConsoleDraft";
 import { useSqlConsole, type SqlConsoleState } from "~/components/console/useSqlConsole";
 import { LanguageProvider } from "~/contexts/LanguageContext";
@@ -25,13 +26,20 @@ vi.mock("~/lib/engine", () => ({
 
 const wrapper = ({ children }: { children: ReactNode }) => <LanguageProvider>{children}</LanguageProvider>;
 
-/** A console whose draft the test can write into from outside, like the toolbox does. */
-function SharedDraftConsole({ onReady }: { onReady: (draft: ReturnType<typeof useConsoleDraft>) => void }) {
-    const draft = useConsoleDraft();
+/** An editor whose draft the test can write into from outside, like the toolbox does. */
+function SharedDraftEditor({
+    onReady,
+    storageKey,
+}: {
+    onReady: (draft: ReturnType<typeof useConsoleDraft>) => void;
+    storageKey?: string;
+}) {
+    const draft = useConsoleDraft(storageKey);
     onReady(draft);
     const state: SqlConsoleState = {
         status: "ready",
         entries: [],
+        history: [],
         schema: [],
         busy: false,
         dataVersion: 0,
@@ -40,23 +48,30 @@ function SharedDraftConsole({ onReady }: { onReady: (draft: ReturnType<typeof us
         reset: vi.fn(async () => {}),
         draft,
     };
-    return <SqlConsole console={state} path="shop.db" />;
+    return <SqlEditor console={state} path="shop.db" />;
 }
 
-describe("the console's shared draft", () => {
-    it("inserts a template at the caret and selects its first hole", () => {
-        let draft!: ReturnType<typeof useConsoleDraft>;
-        render(
-            <LanguageProvider>
-                <SharedDraftConsole onReady={value => (draft = value)} />
-            </LanguageProvider>,
-        );
-        const input = screen.getByRole("textbox") as HTMLTextAreaElement;
-        fireEvent.change(input, { target: { value: "SELECT * FROM products;" } });
-        input.setSelectionRange(22, 22);
+async function renderShared(storageKey?: string) {
+    let draft!: ReturnType<typeof useConsoleDraft>;
+    const utils = render(
+        <LanguageProvider>
+            <SharedDraftEditor onReady={value => (draft = value)} storageKey={storageKey} />
+        </LanguageProvider>,
+    );
+    const content = await screen.findByRole("textbox", { name: en["console.input"] });
+    return { ...utils, draft: () => draft, view: EditorView.findFromDOM(content)!, content };
+}
+
+afterEach(() => localStorage.clear());
+
+describe("the editor's shared draft", () => {
+    it("inserts a template at the cursor, selects its first hole and focuses the editor", async () => {
+        const { draft, view } = await renderShared();
+        act(() => draft().setDraft("SELECT * FROM products;", 22));
+        expect(view.state.selection.main.head).toBe(22);
 
         act(() =>
-            draft.insertAtCaret((text, start, end) =>
+            draft().insertAtCaret((text, start, end) =>
                 insertSnippet(
                     text,
                     start,
@@ -65,34 +80,77 @@ describe("the console's shared draft", () => {
                 ),
             ),
         );
-        expect(input.value).toBe("SELECT * FROM products WHERE condition;");
-        expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe("condition");
-        expect(input).toHaveFocus();
+        expect(view.state.doc.toString()).toBe("SELECT * FROM products WHERE condition;");
+        const { from, to } = view.state.selection.main;
+        expect(view.state.sliceDoc(from, to)).toBe("condition");
+        expect(view.hasFocus).toBe(true);
+        expect(draft().text).toBe("SELECT * FROM products WHERE condition;");
     });
 
-    it("takes a whole statement from outside and puts the caret at its end", () => {
-        let draft!: ReturnType<typeof useConsoleDraft>;
-        render(
-            <LanguageProvider>
-                <SharedDraftConsole onReady={value => (draft = value)} />
-            </LanguageProvider>,
+    it("replaces a selection with the snippet, and undo takes the insert back in one step", async () => {
+        const { draft, view, content } = await renderShared();
+        act(() => draft().setDraft("SELECT name FROM products;", 7, 11));
+        act(() =>
+            draft().insertAtCaret((text, start, end) =>
+                insertSnippet(
+                    text,
+                    start,
+                    end,
+                    expandTemplate("COUNT(*)", () => ""),
+                ),
+            ),
         );
-        act(() => draft.setDraft("SELECT name FROM products;"));
-        const input = screen.getByRole("textbox") as HTMLTextAreaElement;
-        expect(input.value).toBe("SELECT name FROM products;");
-        expect(input.selectionStart).toBe(input.value.length);
-        // Typing goes on where the caret is.
-        fireEvent.change(input, { target: { value: "SELECT name FROM products; --" } });
-        expect(draft.text).toBe("SELECT name FROM products; --");
+        expect(view.state.doc.toString()).toBe("SELECT COUNT(*) FROM products;");
+        fireEvent.keyDown(content, { key: "z", ctrlKey: true });
+        expect(view.state.doc.toString()).toBe("SELECT name FROM products;");
     });
 
-    it("hides the input but keeps the output when the builder writes the statements", () => {
+    it("takes a whole statement from outside and puts the cursor at its end", async () => {
+        const { draft, view } = await renderShared();
+        act(() => draft().setDraft("SELECT name FROM products;"));
+        expect(view.state.doc.toString()).toBe("SELECT name FROM products;");
+        expect(view.state.selection.main.head).toBe("SELECT name FROM products;".length);
+        // What the learner types reaches the draft.
+        act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: " --" }, userEvent: "input.type" }));
+        expect(draft().text).toBe("SELECT name FROM products; --");
+    });
+
+    it("keeps a level's text on this device and brings it back", async () => {
+        const first = await renderShared("sql-mastery-draft:where");
+        act(() => first.draft().setDraft("SELECT * FROM products\nWHERE price < 20;"));
+        expect(localStorage.getItem("sql-mastery-draft:where")).toBe("SELECT * FROM products\nWHERE price < 20;");
+        first.unmount();
+
+        const again = await renderShared("sql-mastery-draft:where");
+        expect(again.view.state.doc.toString()).toBe("SELECT * FROM products\nWHERE price < 20;");
+        // An emptied editor leaves nothing behind.
+        act(() => again.draft().setDraft(""));
+        expect(localStorage.getItem("sql-mastery-draft:where")).toBeNull();
+    });
+
+    it("works when storage is blocked", () => {
+        const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+            throw new Error("blocked");
+        });
+        const set = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+            throw new Error("blocked");
+        });
+        const { result } = renderHook(() => useConsoleDraft("sql-mastery-draft:x"));
+        expect(result.current.text).toBe("");
+        act(() => result.current.setDraft("SELECT 1;"));
+        expect(result.current.text).toBe("SELECT 1;");
+        spy.mockRestore();
+        set.mockRestore();
+    });
+
+    it("hides the editor but keeps the results when the builder writes the statements", async () => {
         render(
             <LanguageProvider>
-                <SqlConsole
+                <SqlEditor
                     console={{
                         status: "ready",
-                        entries: [{ id: 1, kind: "info", lines: ["hello"] }],
+                        entries: [{ id: 1, run: 0, kind: "info", lines: ["hello"] }],
+                        history: [],
                         schema: [],
                         busy: false,
                         dataVersion: 0,
@@ -107,6 +165,31 @@ describe("the console's shared draft", () => {
         );
         expect(screen.getByText("hello")).toBeVisible();
         expect(screen.queryByRole("textbox")).toBeNull();
+        expect(screen.queryByRole("button", { name: /Run query/ })).toBeNull();
+    });
+});
+
+describe("runs", () => {
+    async function readyConsole() {
+        const { result } = renderHook(() => useSqlConsole({ seed: "" }), { wrapper });
+        await waitFor(() => expect(result.current.status).toBe("ready"));
+        return result;
+    }
+
+    it("groups what one run shows, and keeps a history of what ran", async () => {
+        const sql = await readyConsole();
+        await act(() => sql.current.run(".tables\nSELECT 1;"));
+        const last = sql.current.entries.slice(-2);
+        expect(last.map(entry => entry.input)).toEqual([".tables", "SELECT 1;"]);
+        expect(last[0]!.run).toBe(last[1]!.run);
+        expect(last[0]!.run).toBeGreaterThan(0);
+        // The SQL after the dot command ran as SQL, on its own.
+        expect(fakeEngine.exec).toHaveBeenLastCalledWith(1, expect.stringContaining("sqlite_schema"));
+        expect(fakeEngine.exec).toHaveBeenCalledWith(1, "SELECT 1;");
+
+        await act(() => sql.current.run("SELECT 2;"));
+        await act(() => sql.current.run("SELECT 2;"));
+        expect(sql.current.history).toEqual([".tables\nSELECT 1;", "SELECT 2;"]);
     });
 });
 

@@ -1,12 +1,12 @@
 "use client";
 
-import { Blocks, SquareTerminal } from "lucide-react";
+import { Blocks, CodeXml } from "lucide-react";
 
 import { useI18n } from "~/contexts/LanguageContext";
 import type { WriteMode } from "~/lib/builderMode";
 
 /**
- * Console | Builder: how the learner writes SQL. Two cells of one ruled strip, the sheet grammar's
+ * Editor | Builder: how the learner writes SQL. Two cells of one ruled strip, the sheet grammar's
  * segmented switch; the current one is pressed in cobalt and announced.
  */
 export function ModeSwitch({
@@ -20,7 +20,7 @@ export function ModeSwitch({
 }) {
     const { t } = useI18n();
     const options = [
-        { value: "console", icon: SquareTerminal, label: t("builder.mode.console") },
+        { value: "console", icon: CodeXml, label: t("builder.mode.console") },
         { value: "builder", icon: Blocks, label: t("builder.mode.builder") },
     ] as const;
     return (

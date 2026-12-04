@@ -80,7 +80,7 @@ const en = {
     "toolbox.kw.PRIMARY KEY": "Marks the column that tells rows apart. Each value occurs only once.",
 
     "builder.mode.label": "How you write SQL",
-    "builder.mode.console": "Console",
+    "builder.mode.console": "Editor",
     "builder.mode.builder": "Builder",
     "builder.label": "Query builder",
     "builder.kind.label": "Statement",
@@ -122,7 +122,7 @@ const en = {
     "builder.insertHint": "Leave a field empty to leave the column out. SQLite numbers the id by itself.",
     "builder.preview": "Your SQL",
     "builder.run": "Run",
-    "builder.openInConsole": "Open in console",
+    "builder.openInConsole": "Open in editor",
     "builder.startOver": "Start over",
     "builder.pick": "Pick from the table view",
     "builder.picking": "Click a column header or a table tab in the table view. Esc cancels.",
@@ -146,7 +146,7 @@ const en = {
     "builder.confirm.undo": "Reset brings the original data back.",
     "builder.confirm.run": "Yes, run it",
     "builder.confirm.cancel": "Cancel",
-    "builder.unsupported": "The builder cannot put this level's statement together. Write it in the console instead.",
+    "builder.unsupported": "The builder cannot put this level's statement together. Write it in the editor instead.",
 } as const;
 
 const de: Record<keyof typeof en, string> = {
@@ -226,7 +226,7 @@ const de: Record<keyof typeof en, string> = {
     "toolbox.kw.PRIMARY KEY": "Markiert die Spalte, die Zeilen unterscheidet. Jeder Wert kommt nur einmal vor.",
 
     "builder.mode.label": "So schreibst du SQL",
-    "builder.mode.console": "Konsole",
+    "builder.mode.console": "Editor",
     "builder.mode.builder": "Baukasten",
     "builder.label": "Abfrage-Baukasten",
     "builder.kind.label": "Anweisung",
@@ -268,7 +268,7 @@ const de: Record<keyof typeof en, string> = {
     "builder.insertHint": "Lass ein Feld leer, um die Spalte wegzulassen. Die id vergibt SQLite selbst.",
     "builder.preview": "Dein SQL",
     "builder.run": "Ausführen",
-    "builder.openInConsole": "In Konsole öffnen",
+    "builder.openInConsole": "Im Editor öffnen",
     "builder.startOver": "Neu anfangen",
     "builder.pick": "Aus der Tabellenansicht wählen",
     "builder.picking":
@@ -294,7 +294,7 @@ const de: Record<keyof typeof en, string> = {
     "builder.confirm.run": "Ja, ausführen",
     "builder.confirm.cancel": "Abbrechen",
     "builder.unsupported":
-        "Der Baukasten kann die Anweisung für dieses Level nicht zusammensetzen. Schreib sie stattdessen in der Konsole.",
+        "Der Baukasten kann die Anweisung für dieses Level nicht zusammensetzen. Schreib sie stattdessen im Editor.",
 };
 
 export const builderStrings = { en, de };

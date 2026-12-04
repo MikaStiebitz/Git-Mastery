@@ -34,7 +34,7 @@ function Entries({ tools }: { tools: Tool[] }) {
 /**
  * The toolbox as a cheat sheet in the Task tab: one row of the task record, with what each keyword
  * of the level does in a line. What earlier levels taught is one tap away. The same text is in the
- * console as `.help KEYWORD`.
+ * editor as `.help KEYWORD`.
  */
 export function Glossary({ toolbox }: { toolbox: Toolbox }) {
     const { t } = useI18n();
