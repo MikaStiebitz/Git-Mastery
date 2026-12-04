@@ -6,4 +6,4 @@
  * maintainer's own machine and rewrites this file. Until that has run it is empty, and the app
  * behaves as if supporter codes did not exist (no code field, no perk list).
  */
-export const SUPPORTER_PUBLIC_KEY = "";
+export const SUPPORTER_PUBLIC_KEY = "A2zoLwNAMvCwukVQvhVaOxDWidRwO-sN_2AqBFBU7xY";
