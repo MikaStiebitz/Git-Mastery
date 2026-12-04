@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { FEATURE_DEMO } from "~/components/home/Features";
 import { HERO_DEMOS } from "~/components/home/SchemaHero";
 import { findCourse, hiddenSeed, visibleSeed } from "~/content";
-import { BYTE_SHOP_ENTITIES, type EntityName } from "~/lib/learn/erLayout";
+import { BYTE_SHOP_ENTITIES, drawRelationships, HERO_NARROW_LAYOUT, type EntityName } from "~/lib/learn/erLayout";
 
 /**
  * The home page shows three console moments. They are only worth showing if they are true, so each
@@ -73,7 +73,14 @@ describe("title screen schema", () => {
             for (const name of demo.columns) {
                 const [table, column] = name.split(".") as [EntityName, string];
                 expect(BYTE_SHOP_ENTITIES[table].columns.map(entry => entry.name)).toContain(column);
-                expect(demo.query).toContain(column);
+                // As a whole word: "id" must not pass just because "product_id" is in the query.
+                expect(demo.query, name).toMatch(new RegExp(`\\b${column}\\b`));
+                // The phone picture draws only some tables; a lit column there must be drawn.
+                expect(Object.keys(HERO_NARROW_LAYOUT.boxes), name).toContain(table);
+            }
+            if (demo.relationship) {
+                const drawn = drawRelationships(HERO_NARROW_LAYOUT).map(line => line.relationship.id);
+                expect(drawn).toContain(demo.relationship);
             }
         }
     });
