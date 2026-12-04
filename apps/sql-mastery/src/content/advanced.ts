@@ -524,7 +524,8 @@ export const advancedCourse: Course = {
                         kind: "query",
                         solution:
                             "SELECT c.name, COUNT(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.id;",
-                        requireKeywords: ["GROUP BY"],
+                        // The level is about counting after a LEFT JOIN, as its first objective says.
+                        requireKeywords: ["LEFT", "JOIN", "GROUP BY"],
                     },
                 },
                 {
@@ -865,8 +866,8 @@ export const advancedCourse: Course = {
                     id: "union",
                     title: { en: "Everyone on One List", de: "Alle auf einer Liste" },
                     goal: {
-                        en: "Make one list of names: all customers and all staff. Anyone who is on both lists appears only once.",
-                        de: "Mach eine Liste mit Namen: alle Kunden und das ganze Personal. Wer auf beiden Listen steht, erscheint nur einmal.",
+                        en: "Make one list of names: all customers and all staff. Every name appears only once, also when it is on both lists.",
+                        de: "Mach eine Liste mit Namen: alle Kunden und das ganze Personal. Jeder Name erscheint nur einmal, auch wenn er auf beiden Listen steht.",
                     },
                     lesson: {
                         en: "`UNION` stacks the results of two queries with the same number of columns and removes duplicate rows. `UNION ALL` keeps them: `SELECT city FROM customers UNION SELECT country FROM suppliers;`",

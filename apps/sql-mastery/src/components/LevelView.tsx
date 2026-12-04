@@ -344,8 +344,8 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
 
 /**
  * Where "Next" leads: the next level of the course; after a course's last level, the next course
- * (its first level when it is open, else its place on the home page, which offers to open it early);
- * after the last course, back to the course.
+ * (where the learner left off in it when it is open, else its place on the home page, which offers
+ * to open it early); after the last course, back to the course.
  */
 function useOnward(entry: LevelEntry): { href: string; label: string } {
     const { t, pick } = useI18n();
@@ -353,9 +353,10 @@ function useOnward(entry: LevelEntry): { href: string; label: string } {
     if (entry.next) return { href: levelPath(entry.next.id), label: t("level.next") };
     const course = entry.nextCourse;
     if (!course) return { href: coursePath(entry.course.id), label: t("level.finish") };
-    const first = courseLevels(course)[0]!;
+    // A learner who skipped ahead may be halfway through the next course already.
+    const resume = nextOpenLevel(progress, course) ?? courseLevels(course)[0]!;
     return {
-        href: isCourseUnlocked(progress, course) ? levelPath(first.level.id) : coursePath(course.id),
+        href: isCourseUnlocked(progress, course) ? levelPath(resume.level.id) : coursePath(course.id),
         label: t("level.nextCourse", { course: pick(course.title) }),
     };
 }

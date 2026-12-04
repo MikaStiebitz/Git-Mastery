@@ -18,8 +18,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: LevelPageProps): Promise<Metadata> {
     const entry = findLevel((await params).id);
     if (!entry) return {};
+    // Level numbers start again in every course, so the title names the course.
     return {
-        title: `${entry.level.title.en} · Level ${entry.number} · SQL Mastery`,
+        title: `${entry.level.title.en} · ${entry.course.title.en} Level ${entry.number} · SQL Mastery`,
         description: entry.level.goal.en.replaceAll("`", ""),
     };
 }

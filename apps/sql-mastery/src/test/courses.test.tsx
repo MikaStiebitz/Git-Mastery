@@ -165,6 +165,13 @@ describe("level navigation", () => {
         expectHref(onward, levelPath(advancedIds[0]!));
     });
 
+    it("picks the next course up where a learner who skipped ahead left off", async () => {
+        store([...beginnerIds, ...advancedIds.slice(0, 3)], ["sql-advanced"]);
+        inLanguage(<LevelView levelId={beginnerIds.at(-1)!} />);
+        await act(async () => {});
+        expectHref(screen.getByRole("link", { name: /Next course: Advanced/ }), levelPath(advancedIds[3]!));
+    });
+
     it("leads to the locked next course's page when the current one is not finished", async () => {
         store(beginnerIds.slice(1));
         inLanguage(<LevelView levelId={beginnerIds.at(-1)!} />);

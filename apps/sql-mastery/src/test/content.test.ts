@@ -115,6 +115,9 @@ describe("course structure", () => {
     it("pins the clock that the date levels talk about", async () => {
         // The date level says "today is 2 March 2026"; both the browser and the tests use this clock.
         expect(new Date(DEFAULT_DETERMINISM.nowMs).toISOString().slice(0, 10)).toBe("2026-03-02");
+        const { goal } = findLevel("date-functions")!.level;
+        expect(goal.en).toContain("today is 2 March 2026");
+        expect(goal.de).toContain("heute der 2. März 2026");
         const sandbox = await factory(visibleSeed(findCourse("sql-advanced")!));
         const outcome = await sandbox.exec("SELECT date('now'), date('now', '-30 days');");
         await sandbox.close();
@@ -438,6 +441,8 @@ const CASES: Record<string, { pass?: string[]; fail?: string[] }> = {
             "SELECT c.name, COUNT(o.id) FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY c.id;",
             "SELECT c.name, COUNT(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.name;",
             "SELECT c.name, COUNT(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id;",
+            // Right numbers, but not the LEFT JOIN the level teaches.
+            "SELECT c.name, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) FROM customers c GROUP BY c.id;",
         ],
     },
     "join-revenue": {
@@ -535,6 +540,8 @@ const CASES: Record<string, { pass?: string[]; fail?: string[] }> = {
             "SELECT name FROM customers;",
             "SELECT c.name FROM customers c JOIN staff s ON s.name = c.name;",
             "SELECT name FROM customers UNION SELECT role FROM staff;",
+            // Keeps the two hidden customers called Noah Weber apart: every name must appear once.
+            "SELECT name FROM customers UNION ALL SELECT name FROM staff WHERE name NOT IN (SELECT name FROM customers);",
         ],
     },
     "insert-select": {
