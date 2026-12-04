@@ -42,15 +42,35 @@ export interface Stage {
     levels: Level[];
 }
 
+/** The same three tiers as Git Mastery, so both games name their courses alike. */
+export type CourseTier = "beginner" | "advanced" | "pro";
+
 export interface Course {
+    /**
+     * Stable id. It is stored when a learner opens a course early, so never rename one that shipped.
+     * New ids carry the app (`sql-advanced`), because the tier names alone are Git Mastery's ids on
+     * the account server.
+     */
     id: string;
+    tier: CourseTier;
     title: Localized;
+    /** One sentence on what the course covers, shown in the course picker. */
+    summary: Localized;
+    /**
+     * The course to finish first. The learner can still choose to start this one early; until then
+     * its levels stay locked.
+     */
+    requires?: string;
     /** The data every level of the course starts from. */
     dataset: Dataset;
     stages: Stage[];
 }
 
 export interface Dataset {
+    /** Slug, used for the database file name in the console title. */
+    id: string;
+    /** The shop's name for this data, shown in the playground's dataset picker. */
+    name: Localized;
     /** CREATE TABLE statements; the same for both variants. */
     schema: string;
     /** INSERTs for the data the learner sees. */

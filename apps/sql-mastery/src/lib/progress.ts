@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { ALL_LEVELS } from "~/content";
+import { ALL_LEVELS, COURSES, courseLevels, findCourse, findLevel, type Course } from "~/content";
 import { queueForAccount } from "~/lib/accountSync";
 
 /**
@@ -23,8 +23,15 @@ export interface LevelRecord {
 }
 
 export interface Progress {
+    /**
+     * Stays 1 for as long as old records still read correctly: a tab running an older build drops
+     * records of any other version, and its next completion would overwrite them. New fields are
+     * optional instead.
+     */
     version: 1;
     levels: Readonly<Record<string, LevelRecord>>;
+    /** Courses the learner chose to start before finishing the course they require. */
+    openedCourses?: readonly string[];
 }
 
 export const EMPTY_PROGRESS: Progress = { version: 1, levels: {} };
@@ -49,13 +56,16 @@ function isRecord(value: unknown): value is LevelRecord {
 export function parseProgress(raw: string | null): Progress {
     if (!raw) return EMPTY_PROGRESS;
     try {
-        const parsed = JSON.parse(raw) as { version?: unknown; levels?: unknown };
+        const parsed = JSON.parse(raw) as { version?: unknown; levels?: unknown; openedCourses?: unknown };
         if (parsed.version !== 1 || !parsed.levels || typeof parsed.levels !== "object") return EMPTY_PROGRESS;
         const levels: Record<string, LevelRecord> = {};
         for (const [id, record] of Object.entries(parsed.levels as Record<string, unknown>)) {
             if (isRecord(record)) levels[id] = { stars: record.stars, at: record.at };
         }
-        return { version: 1, levels };
+        const opened = Array.isArray(parsed.openedCourses)
+            ? [...new Set(parsed.openedCourses.filter((id): id is string => typeof id === "string"))]
+            : [];
+        return opened.length > 0 ? { version: 1, levels, openedCourses: opened } : { version: 1, levels };
     } catch {
         return EMPTY_PROGRESS;
     }
@@ -66,31 +76,78 @@ export function withCompletion(progress: Progress, levelId: string, stars: Stars
     const previous = progress.levels[levelId];
     if (previous && previous.stars >= stars) return progress;
     return {
+        ...progress,
         version: 1,
         levels: { ...progress.levels, [levelId]: { stars, at: previous?.at ?? now.toISOString() } },
     };
 }
 
-/** A level is open when it is the first one or the one before it is done. */
+/** Records that the learner chose to start a course early. */
+export function withCourseOpened(progress: Progress, courseId: string): Progress {
+    if (progress.openedCourses?.includes(courseId)) return progress;
+    return { ...progress, version: 1, openedCourses: [...(progress.openedCourses ?? []), courseId] };
+}
+
+/** Every level of the course is done. */
+export function isCourseComplete(progress: Progress, course: Course): boolean {
+    return courseLevels(course).every(entry => progress.levels[entry.level.id]);
+}
+
+/**
+ * A course is open when it requires nothing, when the course it requires is complete, or when the
+ * learner chose to start it early. A level already done also opens it, so progress made in a course
+ * never ends up behind a lock.
+ */
+export function isCourseUnlocked(progress: Progress, course: Course): boolean {
+    if (!course.requires) return true;
+    if (progress.openedCourses?.includes(course.id)) return true;
+    const required = findCourse(course.requires);
+    if (!required || isCourseComplete(progress, required)) return true;
+    return courseLevels(course).some(entry => progress.levels[entry.level.id]);
+}
+
+/**
+ * A level is open when it is done already, or when its course is open and it is the course's first
+ * level or the one before it is done.
+ */
 export function isUnlocked(progress: Progress, levelId: string): boolean {
-    const index = ALL_LEVELS.findIndex(entry => entry.level.id === levelId);
-    if (index <= 0) return index === 0;
-    return Boolean(progress.levels[ALL_LEVELS[index - 1]!.level.id]);
+    const entry = findLevel(levelId);
+    if (!entry) return false;
+    if (progress.levels[levelId]) return true;
+    if (!isCourseUnlocked(progress, entry.course)) return false;
+    return !entry.previous || Boolean(progress.levels[entry.previous.id]);
 }
 
-/** The first level not yet done, or undefined when the course is finished. */
-export function nextOpenLevel(progress: Progress) {
-    return ALL_LEVELS.find(entry => !progress.levels[entry.level.id]);
+/** The course's first level not yet done, or undefined when the course is finished. */
+export function nextOpenLevel(progress: Progress, course: Course) {
+    return courseLevels(course).find(entry => !progress.levels[entry.level.id]);
 }
 
-export function summary(progress: Progress) {
-    const records = ALL_LEVELS.map(entry => progress.levels[entry.level.id]).filter(Boolean) as LevelRecord[];
+/** Totals for one course, or for every course when none is given (the XP in the navigation bar). */
+export function summary(progress: Progress, course?: Course) {
+    const levels = course ? courseLevels(course) : ALL_LEVELS;
+    const records = levels.map(entry => progress.levels[entry.level.id]).filter(Boolean) as LevelRecord[];
     return {
         completed: records.length,
-        total: ALL_LEVELS.length,
+        total: levels.length,
         xp: records.length * XP_PER_LEVEL,
         stars: records.reduce((sum, record) => sum + record.stars, 0),
     };
+}
+
+/**
+ * The course the learner is working on: of the open, unfinished courses the last one they started
+ * or chose to open early, else the first one. When every open course is finished, the last of them.
+ */
+export function currentCourse(progress: Progress): Course {
+    const open = COURSES.filter(course => isCourseUnlocked(progress, course));
+    const unfinished = open.filter(course => !isCourseComplete(progress, course));
+    const started = unfinished.filter(
+        course =>
+            progress.openedCourses?.includes(course.id) ||
+            courseLevels(course).some(entry => progress.levels[entry.level.id]),
+    );
+    return started[started.length - 1] ?? unfinished[0] ?? open[open.length - 1] ?? COURSES[0]!;
 }
 
 // ── The store ────────────────────────────────────────────────────────────────
@@ -151,8 +208,21 @@ export function completeLevel(levelId: string, stars: Stars) {
  * after the account's SQL Mastery progress was reset.
  */
 export function replaceLevels(levels: Readonly<Record<string, LevelRecord>>) {
-    save(parseProgress(JSON.stringify({ version: 1, levels })));
+    // Keeps everything else this device knows, such as courses opened early.
+    save(parseProgress(JSON.stringify({ ...read(), version: 1, levels })));
     window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Saves a change and announces it, unless nothing changed. */
+function write(next: Progress) {
+    if (next === read()) return;
+    save(next);
+    window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+/** Opens a course before the one it requires is finished: the learner's explicit choice. */
+export function openCourseEarly(courseId: string) {
+    write(withCourseOpened(read(), courseId));
 }
 
 /**

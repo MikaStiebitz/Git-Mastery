@@ -4,16 +4,21 @@ import { describe, expect, it } from "vitest";
 import { complete } from "~/lib/completion";
 import { changesData, feedbackFor, formatRow } from "~/lib/feedback";
 import {
+    currentCourse,
     EMPTY_PROGRESS,
+    isCourseComplete,
+    isCourseUnlocked,
     isUnlocked,
     nextOpenLevel,
     parseProgress,
     starsFor,
     summary,
     withCompletion,
+    withCourseOpened,
+    type Progress,
 } from "~/lib/progress";
 import { diffTable } from "~/lib/tableDiff";
-import { ALL_LEVELS } from "~/content";
+import { ALL_LEVELS, courseLevels, findCourse } from "~/content";
 import { de } from "~/translations/de";
 import { en } from "~/translations/en";
 
@@ -79,6 +84,19 @@ describe("complete", () => {
         const ambiguous = complete("SELECT pro", 10, context)!;
         expect(ambiguous.replacement).toBe("product");
         expect(ambiguous.candidates).toEqual(["products", "product_id"]);
+    });
+
+    it("knows the keywords and functions of the advanced course", () => {
+        const one = (word: string) => complete(word, word.length, context)?.replacement;
+        expect(one("COAL")).toBe("COALESCE");
+        expect(one("hav")).toBe("having");
+        expect(one("LEFT OU")).toBe("OUTER");
+        expect(one("SELECT strf")).toBe("strftime");
+        expect(one("SELECT INST")).toBe("INSTR");
+        expect(one("UNI")).toBe("UNION");
+        expect(complete("CASE WHEN x TH", 14, context)?.replacement).toBe("THEN");
+        // JULIANDAY and JOIN share only "J".
+        expect(complete("J", 1, context)?.candidates).toEqual(expect.arrayContaining(["JOIN", "JULIANDAY"]));
     });
 
     it("completes dot commands only at the start", () => {
@@ -164,9 +182,14 @@ describe("formatRow", () => {
 });
 
 describe("progress", () => {
-    const first = ALL_LEVELS[0]!.level.id;
-    const second = ALL_LEVELS[1]!.level.id;
+    const beginner = findCourse("beginner")!;
+    const advanced = findCourse("sql-advanced")!;
+    const first = courseLevels(beginner)[0]!.level.id;
+    const second = courseLevels(beginner)[1]!.level.id;
     const now = new Date("2026-12-03T10:00:00Z");
+    const complete = (progress: Progress, levelIds: string[]) =>
+        levelIds.reduce((done, id) => withCompletion(done, id, 3, now), progress);
+    const ids = (course: typeof beginner) => courseLevels(course).map(entry => entry.level.id);
 
     it("gives stars like Git Mastery", () => {
         expect([0, 1, 2, 3, 9].map(starsFor)).toEqual([3, 2, 2, 1, 1]);
@@ -177,8 +200,68 @@ describe("progress", () => {
         expect(isUnlocked(EMPTY_PROGRESS, second)).toBe(false);
         const progress = withCompletion(EMPTY_PROGRESS, first, 2, now);
         expect(isUnlocked(progress, second)).toBe(true);
-        expect(nextOpenLevel(progress)?.level.id).toBe(second);
+        expect(nextOpenLevel(progress, beginner)?.level.id).toBe(second);
         expect(isUnlocked(progress, "no-such-level")).toBe(false);
+    });
+
+    it("keeps the advanced course locked until the beginner course is done", () => {
+        const firstAdvanced = ids(advanced)[0]!;
+        expect(isCourseUnlocked(EMPTY_PROGRESS, beginner)).toBe(true);
+        expect(isCourseUnlocked(EMPTY_PROGRESS, advanced)).toBe(false);
+        expect(isUnlocked(EMPTY_PROGRESS, firstAdvanced)).toBe(false);
+
+        const almost = complete(EMPTY_PROGRESS, ids(beginner).slice(0, -1));
+        expect(isCourseComplete(almost, beginner)).toBe(false);
+        expect(isUnlocked(almost, firstAdvanced)).toBe(false);
+
+        const done = complete(almost, ids(beginner).slice(-1));
+        expect(isCourseComplete(done, beginner)).toBe(true);
+        expect(isCourseUnlocked(done, advanced)).toBe(true);
+        expect(isUnlocked(done, firstAdvanced)).toBe(true);
+        expect(isUnlocked(done, ids(advanced)[1]!)).toBe(false);
+        expect(nextOpenLevel(done, beginner)).toBeUndefined();
+        expect(nextOpenLevel(done, advanced)?.level.id).toBe(firstAdvanced);
+    });
+
+    it("opens a course early when the learner chooses to skip ahead", () => {
+        const opened = withCourseOpened(EMPTY_PROGRESS, advanced.id);
+        expect(opened).toEqual({ version: 1, levels: {}, openedCourses: [advanced.id] });
+        expect(withCourseOpened(opened, advanced.id)).toBe(opened);
+        expect(isCourseUnlocked(opened, advanced)).toBe(true);
+        expect(isUnlocked(opened, ids(advanced)[0]!)).toBe(true);
+        expect(isUnlocked(opened, ids(advanced)[1]!)).toBe(false);
+        // The beginner course stays as it was.
+        expect(isUnlocked(opened, second)).toBe(false);
+        // Completing a level keeps the choice.
+        expect(withCompletion(opened, first, 3, now).openedCourses).toEqual([advanced.id]);
+    });
+
+    it("never locks a level that is already done", () => {
+        const done = withCompletion(EMPTY_PROGRESS, ids(advanced)[3]!, 2, now);
+        expect(isUnlocked(done, ids(advanced)[3]!)).toBe(true);
+        // Progress made in a course opens the course, even when the early-open flag got lost.
+        expect(isCourseUnlocked(done, advanced)).toBe(true);
+        expect(isUnlocked(done, ids(advanced)[0]!)).toBe(true);
+    });
+
+    it("counts per course, and across all courses when none is given", () => {
+        const progress = complete(withCourseOpened(EMPTY_PROGRESS, advanced.id), [first, ids(advanced)[0]!]);
+        expect(summary(progress, beginner)).toEqual({ completed: 1, total: ids(beginner).length, xp: 10, stars: 3 });
+        expect(summary(progress, advanced)).toMatchObject({ completed: 1, total: ids(advanced).length });
+        expect(summary(progress)).toEqual({ completed: 2, total: ALL_LEVELS.length, xp: 20, stars: 6 });
+    });
+
+    it("picks the course the learner is working on", () => {
+        expect(currentCourse(EMPTY_PROGRESS)).toBe(beginner);
+        expect(currentCourse(withCompletion(EMPTY_PROGRESS, first, 3, now))).toBe(beginner);
+        // Skipping ahead makes the advanced course the current one, even with beginner levels left.
+        expect(currentCourse(withCourseOpened(withCompletion(EMPTY_PROGRESS, first, 3, now), advanced.id))).toBe(
+            advanced,
+        );
+        const beginnerDone = complete(EMPTY_PROGRESS, ids(beginner));
+        expect(currentCourse(beginnerDone)).toBe(advanced);
+        // Everything done: the last course.
+        expect(currentCourse(complete(beginnerDone, ids(advanced)))).toBe(advanced);
     });
 
     it("only ever raises the stars of a replayed level", () => {
@@ -193,6 +276,14 @@ describe("progress", () => {
         expect(parseProgress(null)).toEqual(EMPTY_PROGRESS);
         expect(parseProgress("{nope")).toEqual(EMPTY_PROGRESS);
         expect(parseProgress(JSON.stringify({ version: 2, levels: {} }))).toEqual(EMPTY_PROGRESS);
+        expect(
+            parseProgress(
+                JSON.stringify({ version: 1, levels: {}, openedCourses: ["sql-advanced", 3, "sql-advanced"] }),
+            ),
+        ).toEqual({ version: 1, levels: {}, openedCourses: ["sql-advanced"] });
+        expect(parseProgress(JSON.stringify({ version: 1, levels: {}, openedCourses: "sql-advanced" }))).toEqual(
+            EMPTY_PROGRESS,
+        );
         expect(
             parseProgress(
                 JSON.stringify({ version: 1, levels: { a: { stars: 4, at: "x" }, b: { stars: 1, at: "y" } } }),

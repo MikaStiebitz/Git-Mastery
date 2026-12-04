@@ -11,7 +11,7 @@ import { LanguageProvider } from "~/contexts/LanguageContext";
 import { diffTable } from "~/lib/tableDiff";
 import { en } from "~/translations/en";
 
-vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 /* ── A fake engine for the tables panel: db 1 is the live data, every other id the untouched seed. ── */
 

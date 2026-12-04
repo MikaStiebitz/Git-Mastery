@@ -11,7 +11,12 @@ import type { Course } from "./types";
  */
 export const beginnerCourse: Course = {
     id: "beginner",
+    tier: "beginner",
     title: { en: "Beginner", de: "Einsteiger" },
+    summary: {
+        en: "Your first queries: read a table, filter and sort rows, then change data and build a table.",
+        de: "Deine ersten Abfragen: Tabellen lesen, Zeilen filtern und sortieren, dann Daten ändern und eine Tabelle bauen.",
+    },
     dataset: byteShop,
     stages: [
         {

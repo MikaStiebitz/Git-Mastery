@@ -4,7 +4,7 @@ import { createNodeSandboxFactory } from "@mastery/sql-engine/node";
 import { describe, expect, it } from "vitest";
 
 import { FEATURE_DEMO } from "~/components/home/Features";
-import { COURSES, hiddenSeed, visibleSeed } from "~/content";
+import { findCourse, hiddenSeed, visibleSeed } from "~/content";
 
 /**
  * The home page shows three console moments. They are only worth showing if they are true, so each
@@ -12,7 +12,8 @@ import { COURSES, hiddenSeed, visibleSeed } from "~/content";
  */
 
 const factory = createNodeSandboxFactory();
-const course = COURSES[0]!;
+// The home page shows the beginner course's shop.
+const course = findCourse("beginner")!;
 
 async function run(seed: string, sql: string): Promise<ExecOutcome> {
     const sandbox = await factory(seed);
