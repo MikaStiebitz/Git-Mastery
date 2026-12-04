@@ -1,0 +1,30 @@
+{
+    "name": "@mastery/account",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "description": "The optional account shared by every Mastery app: the API client, the session, the offline outbox, and the sign-in and account dialogs.",
+    "exports": {
+        ".": "./src/index.ts",
+        "./client": "./src/client.ts",
+        "./session": "./src/session.ts",
+        "./outbox": "./src/outbox.ts",
+        "./levels": "./src/levels.ts",
+        "./strings": "./src/strings.ts",
+        "./AuthProvider": "./src/AuthProvider.tsx",
+        "./AccountDialog": "./src/ui/AccountDialog.tsx",
+        "./PasswordInput": "./src/ui/PasswordInput.tsx"
+    },
+    "scripts": {
+        "test": "vitest",
+        "test:run": "vitest run",
+        "typecheck": "tsc --noEmit -p ."
+    },
+    "peerDependencies": {
+        "@mastery/i18n": "*",
+        "@mastery/ui": "*",
+        "lucide-react": "^0.556.0",
+        "react": "^19.1.0",
+        "react-dom": "^19.1.0"
+    }
+}
