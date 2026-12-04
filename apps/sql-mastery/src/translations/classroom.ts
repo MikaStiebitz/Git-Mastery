@@ -139,7 +139,7 @@ const en = {
     "classroom.roster.starsState": "{count} of 3 stars",
     "classroom.roster.notDone": "not done",
     "classroom.roster.legend":
-        "1–3: stars in that level. Dot: not done yet. Amber: where the learner is now. The column numbers open the levels.",
+        "1–3: stars in that level. Dot: not done yet. Amber cell: where the learner is now. The column numbers open the levels.",
     "classroom.roster.refresh": "Refresh",
     "classroom.roster.updated": "As of {time}",
     "classroom.roster.remove": "Remove {username}",
@@ -207,7 +207,7 @@ const de: Record<keyof typeof en, string> = {
     "classroom.sheet.progress": "fortschritt",
     "classroom.title": "Klassenraum",
     "classroom.lead.signedOut":
-        "Lehrkräfte legen eine Klasse an und teilen ihren Code. Lernende treten damit bei, und die Lehrkraft sieht, wie weit alle in SQL Mastery gekommen sind. Für beides brauchst du ein kostenloses Konto.",
+        "Lehrkräfte legen eine Klasse an und teilen ihren Code. Lernende treten damit bei, und die Lehrkraft sieht, wie weit alle in SQL Mastery gekommen sind. Beide brauchen dafür ein kostenloses Konto.",
     "classroom.lead.teacher": "Deine Klassen in SQL Mastery. Öffne eine, um zu sehen, wie weit deine Lernenden sind.",
     "classroom.lead.student":
         "Tritt deiner Klasse mit dem Code deiner Lehrkraft bei. Deine Lehrkraft sieht dann, welche Level in SQL Mastery du geschafft hast, und sonst nichts.",
@@ -339,7 +339,7 @@ const de: Record<keyof typeof en, string> = {
     "classroom.roster.starsState": "{count} von 3 Sternen",
     "classroom.roster.notDone": "nicht geschafft",
     "classroom.roster.legend":
-        "1–3: Sterne in diesem Level. Punkt: noch nicht geschafft. Bernstein: Hier ist die Person gerade. Die Spaltennummern öffnen die Level.",
+        "1–3: Sterne in diesem Level. Punkt: noch nicht geschafft. Gelb hinterlegt: Hier ist die Person gerade. Die Spaltennummern öffnen die Level.",
     "classroom.roster.refresh": "Aktualisieren",
     "classroom.roster.updated": "Stand: {time}",
     "classroom.roster.remove": "{username} entfernen",
