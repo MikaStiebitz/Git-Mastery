@@ -169,7 +169,7 @@ describe("TablesPanel", () => {
             };
             rerender(renderPanel(1));
 
-            await waitFor(() => expect(screen.getByText(/· stock/)).toBeInTheDocument());
+            await waitFor(() => expect(screen.getByText(/changed in stock/)).toBeInTheDocument());
             // 470 - 320 + a 24px margin; the row is already below the header, so no vertical move.
             await waitFor(() => expect(panel.scrollLeft).toBe(174));
             expect(panel.scrollTop).toBe(0);
@@ -201,6 +201,47 @@ function stubProperty(name: string, get: (this: HTMLElement) => number, set?: (t
         if (original) Object.defineProperty(Element.prototype, name, original);
     };
 }
+
+describe("TablesPanel change marks", () => {
+    it("draws the gutter only once something changed, and shows old and new values", async () => {
+        const { container, rerender } = render(renderPanel(0));
+        await screen.findByText("149.0");
+        // No change yet: no mark column, and no row numbers next to the id column either.
+        expect(container.querySelectorAll(".grid-gutter")).toHaveLength(0);
+
+        live = {
+            ...live,
+            products: {
+                ...PRODUCTS,
+                rows: [
+                    ...PRODUCTS.rows.map(row => (row[0] === 2 ? [...row.slice(0, 4), 5] : row)),
+                    [4, 4, "New", "1.0", 1],
+                ],
+            },
+        };
+        rerender(renderPanel(1));
+        await waitFor(() => expect(screen.getByText("was 0, now 5")).toBeInTheDocument());
+        const changed = screen.getByText("was 0, now 5").closest("tr")!;
+        expect(changed).toHaveAttribute("data-mark", "changed");
+        // The sign carries the meaning, not only the colour.
+        expect(within(changed).getByText("~")).toBeInTheDocument();
+        expect(within(changed).getByText("changed")).toHaveClass("sr-only");
+        const added = screen.getByText("New").closest("tr")!;
+        expect(added).toHaveAttribute("data-mark", "added");
+        expect(within(added).getByText("+")).toBeInTheDocument();
+        expect(screen.getByText("1 changed in stock")).toBeInTheDocument();
+        expect(screen.getByText("1 added")).toBeInTheDocument();
+
+        // Every body cell has its own header: the gutter's header is named, not hidden, so the column
+        // headers do not slide one place against the cells (a screen reader would read "id" as "name").
+        const headers = within(container.querySelector("thead")!).getAllByRole("columnheader");
+        expect(headers[0]).toHaveAccessibleName("Change");
+        expect(headers[1]).toHaveAccessibleName(/^primary key\s*id/);
+        for (const row of container.querySelectorAll("tbody tr")) {
+            expect(within(row as HTMLElement).getAllByRole("cell")).toHaveLength(headers.length);
+        }
+    });
+});
 
 describe("TablesPanel helpers", () => {
     it("reads numeric columns from the declared type, by SQLite's affinity rules", () => {

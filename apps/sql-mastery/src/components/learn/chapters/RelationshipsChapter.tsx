@@ -24,7 +24,7 @@ import {
 } from "~/lib/learn/cardinality";
 import { GLYPH } from "~/lib/learn/erLayout";
 
-import { EndMark } from "../EndMark";
+import { EndMark } from "../../sheet/EndMark";
 import { LearnShell } from "../LearnShell";
 import { NotationToggle, useNotation } from "../NotationToggle";
 import { Figure, P, Section, TryHint } from "../primitives";

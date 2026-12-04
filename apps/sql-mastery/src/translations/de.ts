@@ -3,6 +3,7 @@ import { builderStrings } from "./builder";
 import { coursesDe } from "./courses";
 import type { TranslationKey } from "./en";
 import { learnStrings } from "./learn";
+import { sheetStrings } from "./sheet";
 
 /** Deutsche UI-Texte. Level-Texte stehen bei den Leveln (src/content). */
 export const de: Record<TranslationKey, string> = {
@@ -34,7 +35,6 @@ export const de: Record<TranslationKey, string> = {
     "home.start": "Jetzt lernen",
     "home.continue": "Weiter",
     "home.playground": "Spielwiese",
-    "home.demoLabel": "Eine Abfrage in SQL Mastery",
     "home.demoPath": "byte-shop.db",
     "home.stats.xp": "XP",
     "home.stats.completed": "Level geschafft",
@@ -172,4 +172,5 @@ export const de: Record<TranslationKey, string> = {
     ...accountTranslations.de,
     ...builderStrings.de,
     ...learnStrings.de,
+    ...sheetStrings.de,
 };

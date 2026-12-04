@@ -54,6 +54,14 @@ export function findLevel(id: string): LevelEntry | undefined {
     return byId.get(id);
 }
 
+/**
+ * A level's number in the form stage.level ("1.03", "4.02"), counted within its course. It names the
+ * level on tiles, in the level header and under "Up next", and is short enough for a mono chip.
+ */
+export function levelCode(entry: Pick<LevelEntry, "stageIndex" | "numberInStage">): string {
+    return `${entry.stageIndex + 1}.${String(entry.numberInStage).padStart(2, "0")}`;
+}
+
 export function findCourse(id: string | null | undefined): Course | undefined {
     return COURSES.find(course => course.id === id);
 }

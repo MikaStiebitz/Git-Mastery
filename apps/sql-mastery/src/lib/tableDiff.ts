@@ -21,6 +21,11 @@ export interface DiffRow {
     cells: string[];
     /** For changed rows: which columns differ. */
     changedColumns: ReadonlySet<number>;
+    /**
+     * For changed rows: what each column held when the level started, to show "old → new". A column
+     * that did not exist then (ALTER TABLE … ADD COLUMN) has no old value: undefined, not "".
+     */
+    before?: (string | undefined)[];
 }
 
 export interface TableDiff {
@@ -72,6 +77,7 @@ export function diffTable(before: ResultSet | undefined, after: ResultSet): Tabl
             state: changedColumns.size ? "changed" : "same",
             cells,
             changedColumns,
+            ...(changedColumns.size ? { before: now.columns.map(column => old.values.get(column)) } : {}),
             order: Number(row.rowid),
         };
     });
@@ -100,7 +106,13 @@ export function diffTable(before: ResultSet | undefined, after: ResultSet): Tabl
 
     return {
         columns: now.columns,
-        rows: rows.map(({ key, state, cells, changedColumns }) => ({ key, state, cells, changedColumns })),
+        rows: rows.map(({ key, state, cells, changedColumns, before }) => ({
+            key,
+            state,
+            cells,
+            changedColumns,
+            ...(before ? { before } : {}),
+        })),
         counts,
     };
 }

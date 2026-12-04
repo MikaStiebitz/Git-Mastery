@@ -2,6 +2,7 @@ import { accountTranslations } from "./account";
 import { builderStrings } from "./builder";
 import { coursesEn } from "./courses";
 import { learnStrings } from "./learn";
+import { sheetStrings } from "./sheet";
 
 /** English UI strings. Level texts live with the levels (src/content). */
 export const en = {
@@ -33,7 +34,6 @@ export const en = {
     "home.start": "Start learning",
     "home.continue": "Continue",
     "home.playground": "Playground",
-    "home.demoLabel": "A query running in SQL Mastery",
     "home.demoPath": "byte-shop.db",
     "home.stats.xp": "XP",
     "home.stats.completed": "Levels done",
@@ -169,6 +169,7 @@ export const en = {
     ...accountTranslations.en,
     ...builderStrings.en,
     ...learnStrings.en,
+    ...sheetStrings.en,
 } as const;
 
 export type TranslationKey = keyof typeof en;

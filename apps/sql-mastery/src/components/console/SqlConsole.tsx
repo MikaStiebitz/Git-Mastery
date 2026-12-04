@@ -100,7 +100,7 @@ function EntryView({ entry }: { entry: ConsoleEntry }) {
 
             {entry.feedback && (
                 <div
-                    className={`mt-2 flex items-start gap-2 rounded-[0.85rem] border-2 px-3 py-2 font-sans text-sm ${
+                    className={`mt-2 flex items-start gap-2 rounded-[8px] border-2 px-3 py-2 font-sans text-sm ${
                         // Success stays outlined: the filled lime banner below is the celebration.
                         entry.feedback.tone === "success"
                             ? "border-gm-lime-edge bg-gm-deep text-gm-lime"
@@ -122,8 +122,8 @@ function EntryView({ entry }: { entry: ConsoleEntry }) {
 }
 
 /**
- * The SQL console: the arcade terminal frame from Git Mastery, with a statement editor instead of a
- * one-line prompt. Enter runs a complete statement (one that ends with `;`), so a query can span
+ * The SQL console: a terminal in a sheet, with the database file as the sheet's tab and a statement
+ * editor instead of a one-line prompt. Enter runs a complete statement (one that ends with `;`), so a query can span
  * lines like in the sqlite3 shell; Ctrl/Cmd+Enter and the Run button run whatever is there.
  */
 export function SqlConsole({
@@ -250,10 +250,11 @@ export function SqlConsole({
     return (
         <section
             aria-label={t("console.label")}
-            className={`gm-panel flex w-full min-w-0 flex-col overflow-hidden shadow-[0_6px_0_var(--color-gm-line)] ${className}`}>
-            {/* Title bar: a live LED and the database you are in, like Git Mastery's terminal. */}
-            <div className="border-gm-line flex items-center justify-between gap-2 border-b-2 bg-[color-mix(in_oklab,var(--color-gm-line)_28%,var(--color-gm-night))] px-3 py-1.5">
-                <div className="flex min-w-0 items-center gap-2.5">
+            className={`sheet flex w-full min-w-0 flex-col overflow-hidden shadow-[0_6px_0_var(--color-gm-line)] ${className}`}>
+            {/* The header row: the database you are in as the sheet's tab, with a live LED like Git
+                Mastery's terminal, and the console's two actions as cells at the end. */}
+            <div className="sheet-head shrink-0">
+                <span className="sheet-tab min-w-0 overflow-hidden" title={path}>
                     <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
                         <span
                             className={`absolute inset-0 rounded-full opacity-35 ${
@@ -264,35 +265,30 @@ export function SqlConsole({
                         <span
                             className={`absolute inset-[3px] rounded-full ${sql.status === "failed" ? "bg-gm-coral" : "bg-gm-cyan"}`}></span>
                     </span>
-                    <span className="text-gm-ink truncate [font-family:var(--font-code)] text-xs" title={path}>
-                        {path}
-                    </span>
-                </div>
-                <div className="flex shrink-0 items-center gap-0.5">
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-9 w-9 disabled:border-transparent"
-                        // Straight to the console: what the learner is typing stays in the input.
-                        onClick={() => void sql.run(".help")}
-                        disabled={sql.status !== "ready"}
-                        title=".help"
-                        aria-label=".help">
-                        <HelpCircle className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                    {onReset && (
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-9 w-9 disabled:border-transparent"
-                            onClick={onReset}
-                            disabled={sql.status !== "ready" || sql.busy}
-                            title={resetLabel}
-                            aria-label={resetLabel}>
-                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                    )}
-                </div>
+                    <span className="truncate">{path}</span>
+                </span>
+                <span className="sheet-title" />
+                <button
+                    type="button"
+                    className="sheet-action"
+                    // Straight to the console: what the learner is typing stays in the input.
+                    onClick={() => void sql.run(".help")}
+                    disabled={sql.status !== "ready"}
+                    title=".help"
+                    aria-label=".help">
+                    <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                </button>
+                {onReset && (
+                    <button
+                        type="button"
+                        className="sheet-action"
+                        onClick={onReset}
+                        disabled={sql.status !== "ready" || sql.busy}
+                        title={resetLabel}
+                        aria-label={resetLabel}>
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                )}
             </div>
 
             <div
@@ -325,7 +321,10 @@ export function SqlConsole({
                 {footer}
             </div>
 
-            <div className="border-gm-line border-t-2" hidden={inputHidden}>
+            {/* The input sits in the gutter colour, a step darker than the output, like A's sheets. */}
+            <div
+                className="border-gm-line bg-gm-gutter has-[textarea:focus-visible]:border-gm-cyan border-t-2 transition-colors motion-reduce:transition-none"
+                hidden={inputHidden}>
                 {toolbar}
                 {completion && (
                     <div

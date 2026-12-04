@@ -8,9 +8,7 @@ import { useI18n } from "~/contexts/LanguageContext";
 import {
     BYTE_SHOP_ENTITIES,
     drawRelationships,
-    HEAD_HEIGHT,
     NARROW_LAYOUT,
-    ROW_HEIGHT,
     WIDE_LAYOUT,
     type EntityName,
     type ErLayout,
@@ -18,7 +16,8 @@ import {
 } from "~/lib/learn/erLayout";
 import type { Notation } from "~/lib/learn/progress";
 
-import { EndMark } from "./EndMark";
+import { EndMark } from "../sheet/EndMark";
+import { ErEntity } from "../sheet/ErEntity";
 import { NotationToggle, useNotation } from "./NotationToggle";
 import { Figure } from "./primitives";
 
@@ -29,107 +28,6 @@ const COLOR = {
     active: "var(--color-gm-cyan)",
     quiet: "color-mix(in oklab, var(--color-gm-grape-hi) 45%, var(--color-gm-void))",
 };
-
-function Entity({ layout, name, highlight }: { layout: ErLayout; name: EntityName; highlight: Set<string> }) {
-    const box = layout.boxes[name];
-    const entity = BYTE_SHOP_ENTITIES[name];
-    return (
-        <g>
-            <rect
-                x={box.x}
-                y={box.y}
-                width={box.width}
-                height={box.height}
-                rx={8}
-                style={{ fill: "var(--color-gm-night)", stroke: "var(--color-gm-line)" }}
-                strokeWidth={2}
-            />
-            <path
-                d={`M${box.x + 1},${box.y + HEAD_HEIGHT}V${box.y + 9}a8,8 0 0 1 8,-8H${box.x + box.width - 9}a8,8 0 0 1 8,8V${box.y + HEAD_HEIGHT}Z`}
-                style={{ fill: "var(--color-gm-deep)" }}
-            />
-            <line
-                x1={box.x}
-                x2={box.x + box.width}
-                y1={box.y + HEAD_HEIGHT}
-                y2={box.y + HEAD_HEIGHT}
-                style={{ stroke: "var(--color-gm-line)" }}
-                strokeWidth={2}
-            />
-            <text
-                x={box.x + 14}
-                y={box.y + 25}
-                style={{ fill: "var(--color-gm-cyan)", fontFamily: "var(--font-code)", fontWeight: 600, fontSize: 14 }}>
-                {entity.name}
-            </text>
-            {entity.columns.map((column, index) => {
-                const top = box.y + HEAD_HEIGHT + index * ROW_HEIGHT;
-                const lit = highlight.has(`${name}.${column.name}`);
-                return (
-                    <g key={column.name}>
-                        {lit && (
-                            <rect
-                                x={box.x + 1}
-                                y={top + 1}
-                                width={box.width - 2}
-                                height={ROW_HEIGHT - 1}
-                                style={{ fill: "color-mix(in oklab, var(--color-gm-cyan) 16%, transparent)" }}
-                            />
-                        )}
-                        {index > 0 && (
-                            <line
-                                x1={box.x + 2}
-                                x2={box.x + box.width - 2}
-                                y1={top}
-                                y2={top}
-                                style={{ stroke: "var(--color-gm-rule)" }}
-                            />
-                        )}
-                        <line
-                            x1={box.x + 30}
-                            x2={box.x + 30}
-                            y1={top}
-                            y2={top + ROW_HEIGHT}
-                            style={{ stroke: "var(--color-gm-rule)" }}
-                        />
-                        {column.key && (
-                            <text
-                                x={box.x + 15}
-                                y={top + 18}
-                                textAnchor="middle"
-                                style={{
-                                    fill: column.key === "pk" ? "var(--color-gm-cyan)" : "var(--color-gm-grape-hi)",
-                                    fontFamily: "var(--font-code)",
-                                    fontWeight: 700,
-                                    fontSize: 10,
-                                }}>
-                                {column.key.toUpperCase()}
-                            </text>
-                        )}
-                        <text
-                            x={box.x + 40}
-                            y={top + 18}
-                            style={{
-                                fill: lit ? "var(--color-gm-ink)" : "var(--color-gm-ink-soft)",
-                                fontFamily: "var(--font-code)",
-                                fontSize: 13,
-                                fontWeight: lit ? 600 : 400,
-                            }}>
-                            {column.name}
-                        </text>
-                        <text
-                            x={box.x + box.width - 12}
-                            y={top + 18}
-                            textAnchor="end"
-                            style={{ fill: "var(--color-gm-ink-dim)", fontFamily: "var(--font-code)", fontSize: 10.5 }}>
-                            {column.type}
-                        </text>
-                    </g>
-                );
-            })}
-        </g>
-    );
-}
 
 function Diagram({
     layout,
@@ -164,7 +62,12 @@ function Diagram({
                 aria-hidden="true"
                 focusable="false">
                 {(Object.keys(layout.boxes) as EntityName[]).map(name => (
-                    <Entity key={name} layout={layout} name={name} highlight={highlight} />
+                    <ErEntity
+                        key={name}
+                        box={layout.boxes[name]}
+                        entity={BYTE_SHOP_ENTITIES[name]}
+                        highlight={highlight}
+                    />
                 ))}
                 {drawn.map(({ relationship, one, many, path }) => {
                     const active = relationship.id === selected;

@@ -13,7 +13,7 @@ import { suggestionSql } from "~/lib/queryBuilder";
  * also sets a full width, and a slot is only as wide as what goes in it.
  */
 export const SLOT_FIELD =
-    "bg-gm-void border-gm-line text-gm-ink placeholder:text-gm-ink-dim hover:border-gm-grape-hi focus-visible:border-gm-cyan focus-visible:outline-gm-cyan min-h-11 max-w-full rounded-[0.85rem] border-2 px-3 py-1.5 [font-family:var(--font-code)] text-sm leading-tight transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none";
+    "bg-gm-void border-gm-line text-gm-ink placeholder:text-gm-ink-dim hover:border-gm-grape-hi focus-visible:border-gm-cyan focus-visible:outline-gm-cyan min-h-11 max-w-full rounded-[6px] border-2 px-3 py-1.5 [font-family:var(--font-code)] text-sm leading-tight transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none";
 
 /** A clause: its keyword on the left (above, on a phone), its slots on the right. */
 export function ClauseRow({ keyword, children }: { keyword: ReactNode; children: ReactNode }) {
@@ -31,7 +31,7 @@ export function ClauseRow({ keyword, children }: { keyword: ReactNode; children:
 export function Armable({ armed, children }: { armed: boolean; children: ReactNode }) {
     return (
         <span
-            className={`flex max-w-full min-w-0 items-center gap-1 rounded-[0.95rem] ${
+            className={`flex max-w-full min-w-0 items-center gap-1 rounded-[8px] ${
                 armed ? "outline-gm-cyan outline-2 outline-offset-2 outline-dashed" : ""
             }`}>
             {children}
@@ -69,7 +69,7 @@ export function AddButton({ label, onClick, disabled }: { label: string; onClick
             type="button"
             onClick={onClick}
             disabled={disabled}
-            className="border-gm-line text-gm-ink-soft hover:border-gm-grape-hi hover:text-gm-ink focus-visible:outline-gm-cyan flex min-h-11 w-fit cursor-pointer items-center gap-1.5 rounded-[0.85rem] border-2 border-dashed px-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none">
+            className="border-gm-line text-gm-ink-soft hover:border-gm-grape-hi hover:text-gm-ink focus-visible:outline-gm-cyan flex min-h-11 w-fit cursor-pointer items-center gap-1.5 rounded-[6px] border-2 border-dashed px-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none">
             <Plus className="h-4 w-4" aria-hidden="true" />
             {label}
         </button>
@@ -200,7 +200,7 @@ export function ValueSuggestions({
                     type="button"
                     onClick={() => onUse(value)}
                     aria-label={t("builder.useValue", { value })}
-                    className="bg-gm-deep text-gm-ink hover:bg-gm-line focus-visible:outline-gm-cyan flex min-h-11 max-w-[14rem] cursor-pointer items-center truncate rounded-[0.7rem] px-2.5 [font-family:var(--font-code)] text-xs transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-none">
+                    className="bg-gm-deep text-gm-ink hover:bg-gm-line focus-visible:outline-gm-cyan flex min-h-11 max-w-[14rem] cursor-pointer items-center truncate rounded-[6px] px-2.5 [font-family:var(--font-code)] text-xs transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-none">
                     <span className="truncate">{value}</span>
                 </button>
             ))}

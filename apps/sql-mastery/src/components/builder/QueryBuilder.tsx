@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@mastery/ui/button";
-import { CornerDownLeft, Loader2, RotateCcw, SquareTerminal, TriangleAlert } from "lucide-react";
+import { Blocks, CornerDownLeft, Loader2, RotateCcw, SquareTerminal, TriangleAlert } from "lucide-react";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
@@ -679,50 +679,67 @@ export function QueryBuilder({
     return (
         <section
             aria-label={t("builder.label")}
-            className={`gm-panel flex min-w-0 flex-col gap-4 p-3 shadow-[0_6px_0_var(--color-gm-line)] sm:p-4 ${className}`}>
-            <div
-                role="group"
-                aria-label={t("builder.kind.label")}
-                className="gm-inset flex w-fit max-w-full flex-wrap items-center gap-1 p-1">
-                {BUILDER_KINDS.map(kind => {
-                    const on = model.kind === kind;
-                    return (
-                        <button
-                            key={kind}
-                            type="button"
-                            aria-pressed={on}
-                            onClick={() => {
-                                onChange(switchKind(model, kind));
-                                setActive(undefined);
-                                onArm(undefined);
-                            }}
-                            className={`focus-visible:outline-gm-cyan flex min-h-11 cursor-pointer flex-col items-start justify-center rounded-[0.7rem] px-3 text-start leading-tight transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-none ${
-                                on ? "bg-gm-grape text-gm-ink" : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink"
-                            }`}>
-                            <span className="[font-family:var(--font-code)] text-[13px] font-bold">
-                                {KIND_KEYWORDS[kind]}
-                            </span>
-                            <span className="text-[11px]">{t(`builder.kind.${kind}`)}</span>
-                        </button>
-                    );
-                })}
+            className={`sheet flex min-w-0 flex-col shadow-[0_6px_0_var(--color-gm-line)] ${className}`}>
+            <div className="sheet-head">
+                <span className="sheet-tab">
+                    <Blocks className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t("builder.label")}
+                </span>
+                <span className="sheet-title" />
+            </div>
+            <div className="flex flex-col gap-4 p-3 sm:p-4">
+                <div
+                    role="group"
+                    aria-label={t("builder.kind.label")}
+                    className="border-gm-line bg-gm-gutter flex w-fit max-w-full flex-wrap overflow-hidden rounded-[8px] border-2">
+                    {BUILDER_KINDS.map(kind => {
+                        const on = model.kind === kind;
+                        return (
+                            <button
+                                key={kind}
+                                type="button"
+                                aria-pressed={on}
+                                onClick={() => {
+                                    onChange(switchKind(model, kind));
+                                    setActive(undefined);
+                                    onArm(undefined);
+                                }}
+                                className={`focus-visible:outline-gm-cyan border-gm-line flex min-h-11 cursor-pointer flex-col items-start justify-center px-3 py-1 text-start leading-tight transition-colors duration-150 ease-[var(--ease-out-expo)] not-first:border-s focus-visible:outline-3 focus-visible:-outline-offset-3 motion-reduce:transition-none ${
+                                    on
+                                        ? "bg-gm-grape text-gm-ink"
+                                        : "text-gm-ink-soft hover:bg-gm-deep hover:text-gm-ink"
+                                }`}>
+                                <span className="[font-family:var(--font-code)] text-[13px] font-bold">
+                                    {KIND_KEYWORDS[kind]}
+                                </span>
+                                <span className="text-[11px]">{t(`builder.kind.${kind}`)}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+
+                {armed && (
+                    <div className="border-gm-cyan bg-gm-deep flex flex-wrap items-center justify-between gap-2 rounded-[8px] border-2 border-dashed px-3 py-2 text-sm">
+                        <p className="text-gm-ink" role="status">
+                            {t("builder.picking")}
+                        </p>
+                        <Button type="button" variant="ghost" size="sm" onClick={() => onArm(undefined)}>
+                            {t("builder.pickCancel")}
+                        </Button>
+                    </div>
+                )}
+
+                {/* One clause per row, split by the sheet's quiet rules. */}
+                <div className="[&>*+*]:border-gm-rule flex flex-col gap-4 [&>*+*]:border-t [&>*+*]:pt-4">
+                    {clauses}
+                </div>
             </div>
 
-            {armed && (
-                <div className="border-gm-cyan bg-gm-deep flex flex-wrap items-center justify-between gap-2 rounded-[0.85rem] border-2 border-dashed px-3 py-2 text-sm">
-                    <p className="text-gm-ink" role="status">
-                        {t("builder.picking")}
-                    </p>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => onArm(undefined)}>
-                        {t("builder.pickCancel")}
-                    </Button>
-                </div>
-            )}
-
-            <div className="flex flex-col gap-4">{clauses}</div>
-
-            <div className="gm-inset p-3">
-                <p id={`${baseId}-preview`} className="text-gm-ink-dim mb-1 text-xs font-semibold">
+            {/* The statement so far, in the gutter colour like the console's input row. */}
+            <div className="border-gm-line bg-gm-gutter border-y-2 px-3 py-2.5 sm:px-4">
+                <p
+                    id={`${baseId}-preview`}
+                    className="text-gm-ink-dim mb-1 [font-family:var(--font-code)] text-xs font-semibold">
                     {t("builder.preview")}
                 </p>
                 <code
@@ -736,102 +753,104 @@ export function QueryBuilder({
                 </code>
             </div>
 
-            {confirm ? (
-                <div
-                    key="confirm"
-                    role="group"
-                    aria-labelledby={`${baseId}-confirm`}
-                    onKeyDown={event => {
-                        if (event.key === "Escape") closeConfirm();
-                    }}
-                    className="border-gm-coral-edge bg-gm-deep flex flex-col gap-3 rounded-[0.85rem] border-2 p-3">
-                    <div className="flex items-start gap-2">
-                        <TriangleAlert className="text-gm-coral mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                        <div className="min-w-0 text-sm">
-                            <p id={`${baseId}-confirm`} className="text-gm-ink font-semibold">
-                                {t("builder.confirm.title")}
-                            </p>
-                            <p className="text-gm-ink-soft">
-                                {confirm.insert
-                                    ? t("builder.confirm.insert")
-                                    : confirm.rows === undefined
-                                      ? t("builder.confirm.uncounted")
-                                      : confirm.rows === 0
-                                        ? t("builder.confirm.noRows")
-                                        : confirm.rows === 1
-                                          ? t("builder.confirm.oneRow")
-                                          : t("builder.confirm.rows", { count: confirm.rows })}{" "}
-                                {confirm.allRows && confirm.rows !== 0 && t("builder.confirm.allRows")}
-                            </p>
-                            <p className="text-gm-ink-dim mt-1 text-xs">{t("builder.confirm.undo")}</p>
+            <div className="p-3 sm:p-4">
+                {confirm ? (
+                    <div
+                        key="confirm"
+                        role="group"
+                        aria-labelledby={`${baseId}-confirm`}
+                        onKeyDown={event => {
+                            if (event.key === "Escape") closeConfirm();
+                        }}
+                        className="border-gm-coral-edge bg-gm-deep flex flex-col gap-3 rounded-[8px] border-2 p-3">
+                        <div className="flex items-start gap-2">
+                            <TriangleAlert className="text-gm-coral mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                            <div className="min-w-0 text-sm">
+                                <p id={`${baseId}-confirm`} className="text-gm-ink font-semibold">
+                                    {t("builder.confirm.title")}
+                                </p>
+                                <p className="text-gm-ink-soft">
+                                    {confirm.insert
+                                        ? t("builder.confirm.insert")
+                                        : confirm.rows === undefined
+                                          ? t("builder.confirm.uncounted")
+                                          : confirm.rows === 0
+                                            ? t("builder.confirm.noRows")
+                                            : confirm.rows === 1
+                                              ? t("builder.confirm.oneRow")
+                                              : t("builder.confirm.rows", { count: confirm.rows })}{" "}
+                                    {confirm.allRows && confirm.rows !== 0 && t("builder.confirm.allRows")}
+                                </p>
+                                <p className="text-gm-ink-dim mt-1 text-xs">{t("builder.confirm.undo")}</p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                ref={confirmRef}
+                                type="button"
+                                variant="destructive"
+                                disabled={!canRun}
+                                onClick={() => {
+                                    onRun(confirm.sql);
+                                    closeConfirm();
+                                }}>
+                                {t("builder.confirm.run")}
+                            </Button>
+                            <Button type="button" variant="outline" onClick={closeConfirm}>
+                                {t("builder.confirm.cancel")}
+                            </Button>
                         </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            ref={confirmRef}
-                            type="button"
-                            variant="destructive"
-                            disabled={!canRun}
-                            onClick={() => {
-                                onRun(confirm.sql);
-                                closeConfirm();
-                            }}>
-                            {t("builder.confirm.run")}
-                        </Button>
-                        <Button type="button" variant="outline" onClick={closeConfirm}>
-                            {t("builder.confirm.cancel")}
-                        </Button>
+                ) : (
+                    <div key="actions" className="flex flex-col gap-2">
+                        {problems.length > 0 && (
+                            <p id={problemId} className="text-gm-ink-dim text-xs">
+                                {t(`builder.problem.${problems[0]!}`)}
+                            </p>
+                        )}
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                ref={runRef}
+                                type="button"
+                                onClick={() => void run()}
+                                // Only marked while a statement runs: a disabled button drops the focus,
+                                // and a keyboard user would land at the top of the page after every run.
+                                disabled={problems.length > 0 || disabled}
+                                aria-disabled={busy || undefined}
+                                aria-describedby={problems.length > 0 ? problemId : undefined}>
+                                {busy ? (
+                                    <Loader2
+                                        className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <CornerDownLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
+                                )}
+                                {t("builder.run")}
+                            </Button>
+                            <Button type="button" variant="outline" onClick={() => onOpenInConsole(sql)}>
+                                <SquareTerminal className="h-4 w-4" aria-hidden="true" />
+                                {t("builder.openInConsole")}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={() => {
+                                    onStartOver();
+                                    setActive(undefined);
+                                }}>
+                                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                                {t("builder.startOver")}
+                            </Button>
+                        </div>
                     </div>
-                </div>
-            ) : (
-                <div key="actions" className="flex flex-col gap-2">
-                    {problems.length > 0 && (
-                        <p id={problemId} className="text-gm-ink-dim text-xs">
-                            {t(`builder.problem.${problems[0]!}`)}
-                        </p>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            ref={runRef}
-                            type="button"
-                            onClick={() => void run()}
-                            // Only marked while a statement runs: a disabled button drops the focus,
-                            // and a keyboard user would land at the top of the page after every run.
-                            disabled={problems.length > 0 || disabled}
-                            aria-disabled={busy || undefined}
-                            aria-describedby={problems.length > 0 ? problemId : undefined}>
-                            {busy ? (
-                                <Loader2
-                                    className="h-4 w-4 animate-spin motion-reduce:animate-none"
-                                    aria-hidden="true"
-                                />
-                            ) : (
-                                <CornerDownLeft className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
-                            )}
-                            {t("builder.run")}
-                        </Button>
-                        <Button type="button" variant="outline" onClick={() => onOpenInConsole(sql)}>
-                            <SquareTerminal className="h-4 w-4" aria-hidden="true" />
-                            {t("builder.openInConsole")}
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            onClick={() => {
-                                onStartOver();
-                                setActive(undefined);
-                            }}>
-                            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                            {t("builder.startOver")}
-                        </Button>
-                    </div>
-                </div>
-            )}
+                )}
+            </div>
         </section>
     );
 }
 
 const columnChip = (on: boolean) =>
-    `focus-visible:outline-gm-cyan flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.7rem] border-2 px-2.5 [font-family:var(--font-code)] text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-none ${
+    `focus-visible:outline-gm-cyan flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[6px] border-2 px-2.5 [font-family:var(--font-code)] text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-none ${
         on ? "border-gm-cyan bg-gm-cyan/10 text-gm-cyan" : "border-gm-line text-gm-ink-soft hover:border-gm-grape-hi"
     }`;

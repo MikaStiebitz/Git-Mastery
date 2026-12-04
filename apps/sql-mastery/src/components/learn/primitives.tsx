@@ -10,35 +10,8 @@ import { RichText } from "~/components/RichText";
  * chapter sections, prose, and SQL shown the way the console shows it.
  */
 
-interface SheetProps {
-    /** The table-name tab, in amber mono. */
-    tab: ReactNode;
-    title?: ReactNode;
-    /** Cells at the end of the header row. */
-    meta?: ReactNode[];
-    children: ReactNode;
-    className?: string;
-    bodyClassName?: string;
-    /** Labels the sheet as a region, for sheets that hold a control. */
-    label?: string;
-}
-
-export function Sheet({ tab, title, meta = [], children, className = "", bodyClassName = "", label }: SheetProps) {
-    return (
-        <div className={`sheet ${className}`} role={label ? "group" : undefined} aria-label={label}>
-            <div className="sheet-head">
-                <span className="sheet-tab">{tab}</span>
-                <span className="sheet-title">{title}</span>
-                {meta.map((cell, index) => (
-                    <span key={index} className="sheet-meta">
-                        {cell}
-                    </span>
-                ))}
-            </div>
-            <div className={bodyClassName}>{children}</div>
-        </div>
-    );
-}
+/** The sheet panel lives with the main app's sheet pieces; the Basics use the same one. */
+export { Sheet } from "../sheet/Sheet";
 
 /** A chapter section with its heading. */
 export function Section({ title, children }: { title: string; children: ReactNode }) {

@@ -41,7 +41,7 @@ export const coursesDe: Record<CoursesKey, string> = {
         "Du kennst die Grundlagen schon? Dann kannst du diesen Kurs gleich starten. Dein Fortschritt in {course} bleibt erhalten.",
     "courses.skipConfirm": "{course} jetzt starten",
     "courses.skipCancel": "Noch nicht",
-    "courses.stageMap": "Abschnitte von {course}",
+    "courses.stageMap": "Stufen von {course}",
 
     "level.course": "Kurs {course}",
     "level.previous": "Vorheriges Level",

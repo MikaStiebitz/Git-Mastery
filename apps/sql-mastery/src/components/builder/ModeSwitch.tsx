@@ -6,8 +6,8 @@ import { useI18n } from "~/contexts/LanguageContext";
 import type { WriteMode } from "~/lib/builderMode";
 
 /**
- * Console | Builder: how the learner writes SQL. Two pressable buttons in an inset, like Git
- * Mastery's terminal | cards switch, so both read as a choice and the current one is announced.
+ * Console | Builder: how the learner writes SQL. Two cells of one ruled strip, the sheet grammar's
+ * segmented switch; the current one is pressed in cobalt and announced.
  */
 export function ModeSwitch({
     mode,
@@ -28,7 +28,10 @@ export function ModeSwitch({
             <p id="sql-mode-label" className="text-gm-ink-dim text-sm">
                 {t("builder.mode.label")}
             </p>
-            <div role="group" aria-labelledby="sql-mode-label" className="gm-inset flex items-center gap-1 p-1">
+            <div
+                role="group"
+                aria-labelledby="sql-mode-label"
+                className="border-gm-line bg-gm-gutter flex items-stretch overflow-hidden rounded-[8px] border-2">
                 {options.map(({ value, icon: Icon, label }) => {
                     const active = mode === value;
                     return (
@@ -37,10 +40,10 @@ export function ModeSwitch({
                             type="button"
                             aria-pressed={active}
                             onClick={() => onChange(value)}
-                            className={`focus-visible:outline-gm-cyan flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-3 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 motion-reduce:transition-none ${
+                            className={`focus-visible:outline-gm-cyan border-gm-line flex min-h-11 cursor-pointer items-center gap-1.5 px-3.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] not-first:border-s focus-visible:outline-3 focus-visible:-outline-offset-3 motion-reduce:transition-none ${
                                 active
                                     ? "bg-gm-grape text-gm-ink"
-                                    : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
+                                    : "text-gm-ink-soft hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
                             }`}>
                             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                             <span>{label}</span>

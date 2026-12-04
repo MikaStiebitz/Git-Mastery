@@ -18,7 +18,8 @@ import {
     type Progress,
 } from "~/lib/progress";
 import { diffTable } from "~/lib/tableDiff";
-import { ALL_LEVELS, courseLevels, findCourse } from "~/content";
+import { columnTypes } from "~/components/console/ResultTable";
+import { ALL_LEVELS, courseLevels, findCourse, findLevel, levelCode } from "~/content";
 import { de } from "~/translations/de";
 import { en } from "~/translations/en";
 
@@ -28,6 +29,30 @@ const set = (columns: string[], display: string[][]): ResultSet => ({
     rows: display,
     types: display.map(row => row.map(() => "text" as const)),
     truncated: false,
+});
+
+describe("levelCode", () => {
+    it("names a level by stage and place in the stage", () => {
+        expect(levelCode({ stageIndex: 0, numberInStage: 3 })).toBe("1.03");
+        expect(levelCode({ stageIndex: 3, numberInStage: 12 })).toBe("4.12");
+        expect(levelCode(findLevel("update")!)).toBe("4.02");
+    });
+});
+
+describe("columnTypes", () => {
+    it("reads a result column's type from its values, skipping NULL", () => {
+        const result = {
+            columns: ["id", "name", "mixed", "empty"],
+            rows: [],
+            display: [],
+            types: [
+                ["integer", "text", "integer", "null"],
+                ["integer", "null", "real", "null"],
+            ],
+            truncated: false,
+        } as unknown as ResultSet;
+        expect(columnTypes(result)).toEqual(["integer", "text", undefined, undefined]);
+    });
 });
 
 describe("diffTable", () => {
@@ -58,8 +83,28 @@ describe("diffTable", () => {
             ["4", "added"],
         ]);
         expect([...diff.rows[0]!.changedColumns]).toEqual([1]);
+        // A changed row keeps what it held before, for "0 → 5" in the table view.
+        expect(diff.rows[0]!.before).toEqual(["1", "0"]);
+        expect(diff.rows[0]!.cells).toEqual(["1", "5"]);
+        expect(diff.rows[2]!.before).toBeUndefined();
         expect(diff.rows[1]!.cells).toEqual(["2", "4"]);
         expect(diff.counts).toEqual({ added: 1, changed: 1, removed: 1 });
+    });
+
+    it("has no old value for a column the learner added", () => {
+        // ALTER TABLE … ADD COLUMN note: the new column changed, but it held nothing before, so the
+        // table view must not show " → NULL" or read "was , now NULL".
+        const after = set(
+            ["__rowid", "id", "stock", "note"],
+            [
+                ["1", "1", "0", "NULL"],
+                ["2", "2", "4", "NULL"],
+                ["3", "3", "0", "NULL"],
+            ],
+        );
+        const diff = diffTable(before, after);
+        expect([...diff.rows[0]!.changedColumns]).toEqual([2]);
+        expect(diff.rows[0]!.before).toEqual(["1", "0", undefined]);
     });
 
     it("treats a table the learner created as plain data", () => {

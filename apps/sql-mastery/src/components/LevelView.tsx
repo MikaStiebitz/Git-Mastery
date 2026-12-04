@@ -2,15 +2,15 @@
 
 import { gradeAttempt, splitStatements, statementKind, type ExecOutcome } from "@mastery/sql-engine";
 import { Button } from "@mastery/ui/button";
-import { Card, CardContent, CardHeader } from "@mastery/ui/card";
-import { RequirementChecklist } from "@mastery/ui/RequirementChecklist";
 import {
     ArrowRight,
     BookOpen,
+    Check,
     ChevronLeft,
     ChevronRight,
     ClipboardList,
     HelpCircle,
+    ListChecks,
     Lock,
     Store,
     Table2,
@@ -26,6 +26,7 @@ import {
     findCourse,
     findLevel,
     hiddenSeed,
+    levelCode,
     levelPath,
     visibleSeed,
     type LevelEntry,
@@ -52,6 +53,9 @@ import { useQueryBuilder } from "./builder/useQueryBuilder";
 import { tablePicks, WriteColumn } from "./builder/WriteColumn";
 import { holeKey, useSqlConsole } from "./console/useSqlConsole";
 import { RichText } from "./RichText";
+import { RecordRow } from "./sheet/Record";
+import { Sheet } from "./sheet/Sheet";
+import { StageBar, type CellState } from "./sheet/StageBar";
 import { StarRow } from "./StarRow";
 import { TablesPanel } from "./TablesPanel";
 import { PageLayout } from "./layout/PageLayout";
@@ -59,11 +63,6 @@ import { Glossary } from "./toolbox/Glossary";
 import { ToolboxStrip } from "./toolbox/ToolboxStrip";
 
 type Panel = "task" | "tables";
-
-const tabClass = (active: boolean) =>
-    `focus-visible:outline-gm-cyan flex min-h-11 min-w-0 cursor-pointer items-center gap-1.5 rounded-[0.7rem] px-2.5 text-sm font-semibold transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
-        active ? "bg-gm-grape text-gm-ink" : "text-gm-ink-dim hover:bg-gm-deep hover:text-gm-ink active:bg-gm-deep"
-    }`;
 
 function LevelContent({ entry }: { entry: LevelEntry }) {
     const { t, pick } = useI18n();
@@ -181,24 +180,37 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     const solved = solvedStars !== undefined;
     const done = solved || Boolean(record);
     const objectives = level.objectives.map((objective, index) => ({
-        label: <RichText text={pick(objective)} />,
+        text: pick(objective),
         completed: done || (index === 0 && toolUsed),
     }));
+    const objectivesDone = objectives.filter(objective => objective.completed).length;
 
     const { href: nextHref, label: nextLabel } = useOnward(entry);
 
+    // The success row: a check cell, the verdict with its stars, and the way on.
     const banner = solved ? (
-        <div className="border-gm-lime-edge bg-gm-lime text-gm-void mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[0.85rem] border-2 px-3 py-2.5 font-sans">
-            <div className="flex items-center gap-3">
-                <span className="text-sm font-bold">{t("level.completed")}</span>
-                <StarRow stars={solvedStars} tone="onLime" label={t("level.completedStars", { stars: solvedStars })} />
+        <div className="border-gm-lime-edge bg-gm-lime text-gm-void mt-3 flex items-stretch overflow-hidden rounded-[8px] border-2 font-sans shadow-[0_4px_0_var(--color-gm-lime-edge)]">
+            <span
+                className="border-gm-lime-edge flex w-11 shrink-0 items-center justify-center border-e-2 bg-[color-mix(in_oklab,var(--color-gm-lime)_78%,var(--color-gm-lime-edge))]"
+                aria-hidden="true">
+                <Check className="h-5 w-5" strokeWidth={3} />
+            </span>
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+                <div className="min-w-0">
+                    <p className="text-sm font-bold">{t("level.completed")}</p>
+                    <StarRow
+                        stars={solvedStars}
+                        tone="onLime"
+                        label={t("level.completedStars", { stars: solvedStars })}
+                    />
+                </div>
+                <Link
+                    href={nextHref}
+                    className="bg-gm-void text-gm-lime focus-visible:outline-gm-void flex min-h-11 items-center gap-1.5 rounded-[6px] px-3 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2">
+                    {nextLabel}
+                    <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+                </Link>
             </div>
-            <Link
-                href={nextHref}
-                className="bg-gm-void text-gm-lime focus-visible:outline-gm-void flex min-h-9 items-center gap-1.5 rounded-[0.7rem] px-3 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2">
-                {nextLabel}
-                <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-            </Link>
         </div>
     ) : null;
 
@@ -226,16 +238,14 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
             className={`grid grid-cols-1 gap-3 sm:gap-4 ${
                 building ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : "lg:grid-cols-2"
             }`}>
-            <Card
-                className={`order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[640px] ${
+            <section
+                aria-label={pick(level.title)}
+                className={`sheet order-1 flex min-w-0 flex-col overflow-hidden lg:order-2 lg:h-[640px] ${
                     building ? "lg:sticky lg:top-4" : ""
                 }`}>
-                <CardHeader className="shrink-0 p-3 pb-3 sm:p-5 sm:pb-4">
-                    <div
-                        role="tablist"
-                        aria-label={t("level.tabs")}
-                        onKeyDown={onTabKey}
-                        className="gm-inset flex w-fit min-w-0 items-center gap-1 p-1">
+                {/* Task and Tables are the sheet's own tabs: the open one breaks the header's rule. */}
+                <div className="sheet-head shrink-0">
+                    <div role="tablist" aria-label={t("level.tabs")} onKeyDown={onTabKey} className="flex min-w-0">
                         <button
                             type="button"
                             role="tab"
@@ -244,7 +254,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                             aria-controls="level-panel-task"
                             tabIndex={panel === "task" ? 0 : -1}
                             onClick={() => setPanel("task")}
-                            className={tabClass(panel === "task")}>
+                            className="sheet-switch min-w-0">
                             <ClipboardList className="h-4 w-4 shrink-0" aria-hidden="true" />
                             <span className="truncate">{t("level.tab.task")}</span>
                         </button>
@@ -256,66 +266,83 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                             aria-controls="level-panel-tables"
                             tabIndex={panel === "tables" ? 0 : -1}
                             onClick={() => setPanel("tables")}
-                            className={tabClass(panel === "tables")}>
+                            className="sheet-switch min-w-0">
                             <Table2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                             <span className="truncate">{t("level.tab.tables")}</span>
+                            {sql.schema.length > 0 && (
+                                <span className="type-tag" aria-hidden="true">
+                                    {sql.schema.length}
+                                </span>
+                            )}
                         </button>
                     </div>
-                </CardHeader>
-                <CardContent
-                    className={`min-h-0 flex-grow p-3 pt-0 sm:p-5 sm:pt-0 ${
-                        panel === "tables" ? "flex flex-col" : "gm-scroll overflow-auto"
+                    <span className="sheet-title" />
+                </div>
+                <div
+                    className={`min-h-0 flex-grow ${
+                        panel === "tables" ? "flex flex-col p-3 sm:p-4" : "gm-scroll overflow-auto"
                     }`}>
                     {panel === "task" ? (
-                        <div
-                            role="tabpanel"
-                            id="level-panel-task"
-                            aria-labelledby="level-tab-task"
-                            className="space-y-6">
-                            <p className="text-gm-ink max-w-[60ch] text-base leading-relaxed [text-wrap:pretty]">
+                        <div role="tabpanel" id="level-panel-task" aria-labelledby="level-tab-task">
+                            {/* The goal is the one thing to read first: plain prose, off the grid. */}
+                            <p className="text-gm-ink max-w-[60ch] px-4 py-5 text-base leading-relaxed [text-wrap:pretty] sm:px-5 sm:text-[1.0625rem]">
                                 <RichText text={pick(level.goal)} />
                             </p>
 
-                            {level.story && (
-                                <figure className="flex items-start gap-3">
-                                    <span
-                                        className="border-gm-gold-edge bg-gm-night text-gm-gold flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2"
-                                        aria-hidden="true">
-                                        <Store className="h-4 w-4" />
-                                    </span>
-                                    <div className="min-w-0">
-                                        <blockquote className="text-gm-ink-soft text-sm leading-relaxed [text-wrap:pretty]">
-                                            {pick(level.story)}
-                                        </blockquote>
-                                        <figcaption className="text-gm-ink-dim mt-0.5 text-xs">
-                                            {t("level.story")}
-                                        </figcaption>
-                                    </div>
-                                </figure>
-                            )}
+                            {/* The rest is one record: a label column, and the values as plain text. */}
+                            <div className="border-gm-line border-t">
+                                {level.story && (
+                                    <RecordRow label={t("level.record.note")} icon={<Store aria-hidden="true" />}>
+                                        <figure>
+                                            <blockquote className="text-gm-ink-soft text-sm leading-relaxed [text-wrap:pretty]">
+                                                {pick(level.story)}
+                                            </blockquote>
+                                            <figcaption className="text-gm-ink-dim mt-1 text-xs">
+                                                {t("level.story")}
+                                            </figcaption>
+                                        </figure>
+                                    </RecordRow>
+                                )}
 
-                            <section className="gm-inset p-3 sm:p-4" aria-labelledby="level-lesson">
-                                <h2
-                                    id="level-lesson"
-                                    className="text-gm-ink mb-2 flex items-center gap-2 text-sm font-semibold">
-                                    <BookOpen className="text-gm-cyan h-4 w-4" aria-hidden="true" />
-                                    {t("level.lesson")}
-                                </h2>
-                                <p className="text-gm-ink-soft text-sm leading-relaxed [text-wrap:pretty]">
-                                    <RichText text={pick(level.lesson)} />
-                                </p>
-                            </section>
+                                <RecordRow label={t("level.lesson")} icon={<BookOpen aria-hidden="true" />}>
+                                    <p className="text-gm-ink-soft text-sm leading-relaxed [text-wrap:pretty]">
+                                        <RichText text={pick(level.lesson)} />
+                                    </p>
+                                </RecordRow>
 
-                            <section className="space-y-3" aria-labelledby="level-objectives">
-                                <h2 id="level-objectives" className="text-gm-ink text-sm font-semibold sm:text-base">
-                                    {t("level.objectives")}
-                                </h2>
-                                <RequirementChecklist items={objectives} />
-                            </section>
+                                <RecordRow label={t("level.objectives")} icon={<ListChecks aria-hidden="true" />}>
+                                    <ObjectiveGrid items={objectives} />
+                                    <p className="sheet-caption mt-1.5">
+                                        {t("level.objectives.count", {
+                                            done: objectivesDone,
+                                            total: objectives.length,
+                                        })}
+                                    </p>
+                                </RecordRow>
 
-                            <Glossary toolbox={toolbox} />
+                                <Glossary toolbox={toolbox} />
 
-                            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-3">
+                                {showHints && (
+                                    <RecordRow label={t("level.hints")} icon={<HelpCircle aria-hidden="true" />}>
+                                        <ol id="level-hints" className="text-gm-ink-soft space-y-2 text-sm">
+                                            {level.hints.map((hint, index) => (
+                                                <li key={index} className="flex items-baseline gap-2">
+                                                    <span
+                                                        className="text-gm-grape-hi shrink-0 [font-family:var(--font-code)] text-xs tabular-nums"
+                                                        aria-hidden="true">
+                                                        {index + 1}.
+                                                    </span>
+                                                    <span className="min-w-0 leading-relaxed">
+                                                        <RichText text={pick(hint)} />
+                                                    </span>
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    </RecordRow>
+                                )}
+                            </div>
+
+                            <div className="border-gm-line flex flex-col gap-2 border-t px-4 py-4 sm:flex-row sm:flex-wrap sm:gap-3 sm:px-5">
                                 <Button
                                     variant="outline"
                                     onClick={() => setShowHints(shown => !shown)}
@@ -336,29 +363,6 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                                     </Button>
                                 )}
                             </div>
-
-                            {showHints && (
-                                <div id="level-hints" className="gm-inset p-3">
-                                    <h3 className="text-gm-ink mb-2 flex items-center gap-2 text-sm font-semibold">
-                                        <HelpCircle className="text-gm-grape-hi h-4 w-4" aria-hidden="true" />
-                                        {t("level.hints")}
-                                    </h3>
-                                    <ol className="text-gm-ink-soft space-y-2 text-sm">
-                                        {level.hints.map((hint, index) => (
-                                            <li key={index} className="flex items-baseline gap-2">
-                                                <span
-                                                    className="text-gm-grape-hi shrink-0 tabular-nums"
-                                                    aria-hidden="true">
-                                                    {index + 1}.
-                                                </span>
-                                                <span className="min-w-0 leading-relaxed">
-                                                    <RichText text={pick(hint)} />
-                                                </span>
-                                            </li>
-                                        ))}
-                                    </ol>
-                                </div>
-                            )}
                         </div>
                     ) : (
                         <div
@@ -376,8 +380,8 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                             />
                         </div>
                     )}
-                </CardContent>
-            </Card>
+                </div>
+            </section>
 
             <WriteColumn
                 sql={sql}
@@ -399,6 +403,46 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                 className="order-2 lg:order-1"
             />
         </div>
+    );
+}
+
+/**
+ * The objectives as a small grid: a checkbox column, the objective, and the state in words. A done
+ * objective keeps its text as it was (no strikethrough), so it stays as easy to read as before.
+ */
+function ObjectiveGrid({ items }: { items: { text: string; completed: boolean }[] }) {
+    const { t } = useI18n();
+    return (
+        <ul className="border-gm-line overflow-hidden rounded-[8px] border-2">
+            {items.map((item, index) => (
+                <li
+                    key={index}
+                    className="border-gm-rule grid grid-cols-[2.5rem_minmax(0,1fr)_auto] border-t first:border-t-0">
+                    <span
+                        className="bg-gm-gutter border-gm-line flex justify-center border-e pt-2.5"
+                        aria-hidden="true">
+                        <span
+                            className={`flex h-5 w-5 items-center justify-center rounded-[5px] border-2 transition-colors duration-150 motion-reduce:transition-none ${
+                                item.completed
+                                    ? "border-gm-lime-edge bg-gm-lime text-gm-void"
+                                    : "border-gm-line bg-gm-void"
+                            }`}>
+                            {item.completed && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                        </span>
+                    </span>
+                    <span className="text-gm-ink px-3 py-2.5 text-sm leading-relaxed sm:text-[0.9375rem]">
+                        <RichText text={item.text} />
+                    </span>
+                    <span className="flex items-start px-3 py-3 [font-family:var(--font-code)] text-xs">
+                        {item.completed ? (
+                            <span className="text-gm-lime font-semibold">{t("level.objective.done")}</span>
+                        ) : (
+                            <span className="sr-only">{t("level.objective.open")}</span>
+                        )}
+                    </span>
+                </li>
+            ))}
+        </ul>
     );
 }
 
@@ -428,7 +472,15 @@ function LockedNotice({ entry }: { entry: LevelEntry }) {
     const open = nextOpenLevel(progress, entry.course);
     const required = findCourse(entry.course.requires);
     return (
-        <div className="gm-panel mx-auto flex max-w-xl flex-col items-center gap-4 p-8 text-center">
+        <Sheet
+            tab={
+                <>
+                    <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                    {levelCode(entry)}
+                </>
+            }
+            className="mx-auto max-w-xl overflow-hidden"
+            bodyClassName="flex flex-col items-center gap-4 p-8 text-center">
             <span className="border-gm-grape-edge bg-gm-grape text-gm-ink flex h-14 w-14 items-center justify-center rounded-full border-4">
                 <Lock className="h-6 w-6" aria-hidden="true" />
             </span>
@@ -451,14 +503,14 @@ function LockedNotice({ entry }: { entry: LevelEntry }) {
                     <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 </Link>
             )}
-        </div>
+        </Sheet>
     );
 }
 
 /** One step back or forward within the course; drawn faded and inert where the way is not open. */
 function StepLink({ href, label, title, icon }: { href?: string; label: string; title?: string; icon: ReactNode }) {
     const face =
-        "flex h-11 w-11 items-center justify-center rounded-full border-2 transition-colors duration-150 motion-reduce:transition-none";
+        "flex h-11 w-11 items-center justify-center rounded-[8px] border-2 transition-colors duration-150 motion-reduce:transition-none";
     if (!href) {
         return (
             <span className={`${face} border-gm-line text-gm-ink-dim opacity-40`} aria-hidden="true">
@@ -495,12 +547,16 @@ export function LevelView({ levelId }: { levelId: string }) {
     return (
         <PageLayout>
             <div className="container mx-auto p-3 sm:p-4">
-                <header className="mb-4 flex items-start justify-between gap-3 sm:mb-6">
+                <header className="mb-4 flex items-start justify-between gap-3 sm:mb-5">
                     <div className="min-w-0">
-                        <p className="text-gm-ink-dim [font-family:var(--font-code)] text-xs sm:text-sm">
-                            {pick(entry.course.title)} · {t("level.level")} {entry.number} · {pick(entry.stage.title)}
+                        <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <span className="level-code">{levelCode(entry)}</span>
+                            <span className="text-gm-ink-dim [font-family:var(--font-code)] text-xs sm:text-sm">
+                                {pick(entry.course.title)} · {t("level.level")} {entry.number} ·{" "}
+                                {pick(entry.stage.title)}
+                            </span>
                         </p>
-                        <h1 className="font-display text-gm-ink mt-1 text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
+                        <h1 className="font-display text-gm-ink mt-2 text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
                             {pick(entry.level.title)}
                         </h1>
                     </div>
@@ -515,11 +571,19 @@ export function LevelView({ levelId }: { levelId: string }) {
 
                 <div className="mb-4 sm:mb-6">
                     {/* The steps sit with the progress, so the title keeps the header's full width. */}
-                    <div className="text-gm-ink-dim mb-1.5 flex items-center justify-between gap-3 text-xs font-semibold">
-                        <span>{hydrated ? t("level.progress", { done: completed, total }) : " "}</span>
+                    <div className="text-gm-ink-dim mb-2 flex items-center justify-between gap-3 text-xs font-semibold">
+                        <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                            <span>{hydrated ? t("level.progress", { done: completed, total }) : " "}</span>
+                            <span className="[font-family:var(--font-code)] font-normal">
+                                {t("level.stageOf", {
+                                    stage: entry.stageIndex + 1,
+                                    total: entry.course.stages.length,
+                                })}
+                            </span>
+                        </p>
                         <nav
                             aria-label={t("level.course", { course: pick(entry.course.title) })}
-                            className="flex gap-1">
+                            className="flex shrink-0 gap-1">
                             <StepLink
                                 href={previous && previousOpen ? levelPath(previous.id) : undefined}
                                 label={t("level.previous")}
@@ -534,24 +598,27 @@ export function LevelView({ levelId }: { levelId: string }) {
                             />
                         </nav>
                     </div>
-                    <div
-                        className="bg-gm-deep h-2.5 w-full overflow-hidden rounded-full"
-                        role="progressbar"
-                        aria-valuemin={0}
-                        aria-valuemax={total}
-                        aria-valuenow={hydrated ? completed : 0}
-                        aria-label={t("level.progress", { done: hydrated ? completed : 0, total })}>
-                        <div
-                            className="bg-gm-lime h-full rounded-full transition-[width] duration-700 ease-[var(--ease-out-expo)]"
-                            style={{ width: `${hydrated ? (completed / total) * 100 : 0}%` }}
-                        />
-                    </div>
+                    {/* One cell per level, grouped by stage: where this level sits in the course. */}
+                    <StageBar
+                        stages={entry.course.stages.map(stage =>
+                            stage.levels.map(
+                                (level): CellState =>
+                                    level.id === entry.level.id
+                                        ? "current"
+                                        : hydrated && progress.levels[level.id]
+                                          ? "done"
+                                          : "todo",
+                            ),
+                        )}
+                        done={hydrated ? completed : 0}
+                        label={t("level.progress", { done: hydrated ? completed : 0, total })}
+                    />
                 </div>
 
                 {!hydrated ? (
                     <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2" aria-hidden="true">
-                        <div className="gm-panel order-2 h-[480px] sm:h-[540px] lg:order-1 lg:h-[640px]" />
-                        <div className="gm-panel order-1 h-[320px] lg:order-2 lg:h-[640px]" />
+                        <div className="sheet order-2 h-[480px] sm:h-[540px] lg:order-1 lg:h-[640px]" />
+                        <div className="sheet order-1 h-[320px] lg:order-2 lg:h-[640px]" />
                     </div>
                 ) : unlocked ? (
                     <LevelContent key={entry.level.id} entry={entry} />
