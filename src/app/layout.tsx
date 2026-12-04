@@ -8,6 +8,7 @@ import { GameProvider } from "~/contexts/GameContext";
 import { LanguageProvider } from "~/contexts/LanguageContext";
 import { TerminalThemeWrapper } from "~/components/TerminalThemeWrapper";
 import { SponsorProvider } from "~/components/SponsorDialog";
+import { SupportNudge } from "~/components/support/SupportNudge";
 import { ShopProvider } from "~/components/Shop";
 import { AuthProvider } from "~/contexts/AuthContext";
 import { AccountProvider } from "~/components/account/AccountDialog";
@@ -123,6 +124,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
                                         <AccountProvider>{children}</AccountProvider>
                                     </AuthProvider>
                                 </ShopProvider>
+                                <SupportNudge />
                             </SponsorProvider>
                             <ReflogDialog />
                             <PwaRoot />

@@ -60,6 +60,7 @@ import { LlCommand } from "./filesystem/LlCommand";
 import { HelpCommand } from "./helpers/HelpCommand";
 import { ClearCommand } from "./helpers/ClearCommand";
 import { NextCommand } from "./helpers/NextCommand";
+import { CoffeeCommand } from "./helpers/CoffeeCommand";
 
 // Create a central registry for all commands
 const registry = new CommandRegistry();
@@ -129,6 +130,7 @@ registry.register(new LlCommand());
 registry.register(new HelpCommand());
 registry.register(new ClearCommand());
 registry.register(new NextCommand());
+registry.register(new CoffeeCommand()); // Perk for supporters ☕
 
 // Export the registry for use in other modules
 export default registry;

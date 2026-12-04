@@ -12,7 +12,9 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "supporter:init": "node scripts/supporter-code.mjs init",
+    "supporter:issue": "node scripts/supporter-code.mjs issue"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

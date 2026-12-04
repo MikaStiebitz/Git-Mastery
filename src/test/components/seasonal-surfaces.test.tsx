@@ -20,6 +20,11 @@ vi.mock("~/contexts/GameContext", () => ({
     useGameContext: () => ({ progressManager }),
 }));
 
+// The switcher's locked supporter theme opens the sponsor dialog; nothing here exercises that.
+vi.mock("~/components/SponsorDialog", () => ({
+    useSponsor: () => ({ openSponsor: () => undefined }),
+}));
+
 vi.mock("~/contexts/LanguageContext", () => ({
     useLanguage: () => ({
         language: "en",

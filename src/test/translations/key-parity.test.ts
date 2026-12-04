@@ -21,6 +21,7 @@ import graphTextEn from "~/translations/en/graphText";
 import reflogRescueEn from "~/translations/en/reflogRescue";
 import seasonalEn from "~/translations/en/seasonal";
 import shareEn from "~/translations/en/share";
+import supportEn from "~/translations/en/support";
 
 import commonDe from "~/translations/de/common";
 import levelsDe from "~/translations/de/levels";
@@ -43,6 +44,7 @@ import graphTextDe from "~/translations/de/graphText";
 import reflogRescueDe from "~/translations/de/reflogRescue";
 import seasonalDe from "~/translations/de/seasonal";
 import shareDe from "~/translations/de/share";
+import supportDe from "~/translations/de/support";
 
 import commonEs from "~/translations/es/common";
 import levelsEs from "~/translations/es/levels";
@@ -65,6 +67,7 @@ import graphTextEs from "~/translations/es/graphText";
 import reflogRescueEs from "~/translations/es/reflogRescue";
 import seasonalEs from "~/translations/es/seasonal";
 import shareEs from "~/translations/es/share";
+import supportEs from "~/translations/es/support";
 
 import commonFa from "~/translations/fa/common";
 import levelsFa from "~/translations/fa/levels";
@@ -87,6 +90,7 @@ import graphTextFa from "~/translations/fa/graphText";
 import reflogRescueFa from "~/translations/fa/reflogRescue";
 import seasonalFa from "~/translations/fa/seasonal";
 import shareFa from "~/translations/fa/share";
+import supportFa from "~/translations/fa/support";
 
 import commonHi from "~/translations/hi/common";
 import levelsHi from "~/translations/hi/levels";
@@ -109,6 +113,7 @@ import graphTextHi from "~/translations/hi/graphText";
 import reflogRescueHi from "~/translations/hi/reflogRescue";
 import seasonalHi from "~/translations/hi/seasonal";
 import shareHi from "~/translations/hi/share";
+import supportHi from "~/translations/hi/support";
 
 import commonPtBR from "~/translations/pt-BR/common";
 import levelsPtBR from "~/translations/pt-BR/levels";
@@ -151,8 +156,10 @@ import reflogRescueTr from "~/translations/tr/reflogRescue";
 import reflogRescuePtBR from "~/translations/pt-BR/reflogRescue";
 import seasonalTr from "~/translations/tr/seasonal";
 import shareTr from "~/translations/tr/share";
+import supportTr from "~/translations/tr/support";
 import seasonalPtBR from "~/translations/pt-BR/seasonal";
 import sharePtBR from "~/translations/pt-BR/share";
+import supportPtBR from "~/translations/pt-BR/support";
 
 type TranslationMap = Record<string, string>;
 
@@ -297,6 +304,15 @@ const files: Record<string, Record<string, TranslationMap>> = {
         hi: shareHi,
         "pt-BR": sharePtBR,
         tr: shareTr,
+    },
+    support: {
+        en: supportEn,
+        de: supportDe,
+        es: supportEs,
+        fa: supportFa,
+        hi: supportHi,
+        "pt-BR": supportPtBR,
+        tr: supportTr,
     },
 };
 
