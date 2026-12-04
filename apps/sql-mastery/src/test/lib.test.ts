@@ -86,6 +86,19 @@ describe("complete", () => {
         expect(ambiguous.candidates).toEqual(["products", "product_id"]);
     });
 
+    it("knows the keywords and functions of the advanced course", () => {
+        const one = (word: string) => complete(word, word.length, context)?.replacement;
+        expect(one("COAL")).toBe("COALESCE");
+        expect(one("hav")).toBe("having");
+        expect(one("LEFT OU")).toBe("OUTER");
+        expect(one("SELECT strf")).toBe("strftime");
+        expect(one("SELECT INST")).toBe("INSTR");
+        expect(one("UNI")).toBe("UNION");
+        expect(complete("CASE WHEN x TH", 14, context)?.replacement).toBe("THEN");
+        // JULIANDAY and JOIN share only "J".
+        expect(complete("J", 1, context)?.candidates).toEqual(expect.arrayContaining(["JOIN", "JULIANDAY"]));
+    });
+
     it("completes dot commands only at the start", () => {
         expect(complete(".ta", 3, context)?.replacement).toBe(".tables");
         expect(complete("SELECT .ta", 10, context)).toBeUndefined();
