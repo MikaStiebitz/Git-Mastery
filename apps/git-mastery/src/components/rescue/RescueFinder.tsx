@@ -41,7 +41,7 @@ const CATEGORY_ICON: Record<RescueCategory, LucideIcon> = {
     history: SearchCode,
 };
 
-const SUGGEST_URL = "https://github.com/MikaStiebitz/Git-Mastery/issues/new";
+const SUGGEST_URL = "https://github.com/MikaStiebitz/Dev-Mastery/issues/new";
 
 /**
  * Types the example phrases into the empty field one after another, the way the hero terminal

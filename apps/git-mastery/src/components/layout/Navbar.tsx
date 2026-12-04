@@ -194,7 +194,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
             // failed request as a console error. The chip simply shows no count then.
             if (!navigator.onLine) return;
             try {
-                const response = await fetch("https://api.github.com/repos/MikaStiebitz/Git-Mastery", {
+                const response = await fetch("https://api.github.com/repos/MikaStiebitz/Dev-Mastery", {
                     signal: controller.signal,
                     headers: {
                         Accept: "application/vnd.github+json",
@@ -281,7 +281,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
 
     const starChip = (className = "") => (
         <a
-            href="https://github.com/MikaStiebitz/Git-Mastery"
+            href="https://github.com/MikaStiebitz/Dev-Mastery"
             target="_blank"
             rel="noopener noreferrer"
             className={cn(

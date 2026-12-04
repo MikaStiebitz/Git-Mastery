@@ -14,7 +14,7 @@ const terminal: Record<string, string> = {
     "terminal.allLevelsCompleted": "Parabéns! Você concluiu todos os níveis disponíveis!",
     "terminal.difficultyCompleted": "🎉 Parabéns! Você concluiu todos os níveis desta dificuldade!",
     "terminal.githubStar": "Se você gostou deste projeto, deixe uma estrela no GitHub:",
-    "terminal.githubLink": "https://github.com/MikaStiebitz/Git-Mastery",
+    "terminal.githubLink": "https://github.com/MikaStiebitz/Dev-Mastery",
     "terminal.redirectingHome": "Redirecionando para a página inicial...",
     "editor.fileContent": "Conteúdo do arquivo",
     "editor.unsaved": "Não salvo",

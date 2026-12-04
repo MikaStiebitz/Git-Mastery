@@ -83,7 +83,7 @@ export function Footer({ className = "", hideProTips = false }: FooterProps) {
                     {/* Project */}
                     <div className="flex flex-col gap-1">
                         <a
-                            href="https://github.com/MikaStiebitz/Git-Mastery"
+                            href="https://github.com/MikaStiebitz/Dev-Mastery"
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-gm-ink-soft hover:text-gm-lime focus-visible:outline-gm-cyan -ms-2 inline-flex min-h-9 items-center gap-2.5 rounded-[0.7rem] px-2 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:-outline-offset-2">
