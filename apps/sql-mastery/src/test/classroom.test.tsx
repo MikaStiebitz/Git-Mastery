@@ -627,5 +627,9 @@ describe("the navigation in a build with accounts", () => {
         expect(classLink).toHaveAttribute("aria-current", "page");
         // The logo still leads home on a phone; from sm up, the Home link is back.
         expect(within(nav).getByRole("link", { name: "Start" }).closest("li")).toHaveClass("hidden", "sm:block");
+        // ...and so it must keep its name there: visually hidden, never display:none.
+        const logoName = within(nav).getByRole("link", { name: "SQL Mastery" }).querySelector("span:last-child");
+        expect(logoName).toHaveClass("sr-only", "sm:not-sr-only");
+        expect(logoName).not.toHaveClass("hidden");
     });
 });

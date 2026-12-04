@@ -75,14 +75,18 @@ export function Navbar() {
                 aria-label={t("nav.main")}>
                 <Brand className="sm:me-3" compact />
 
-                <ul className="flex min-w-0 items-center gap-0 sm:gap-1">
+                {/* With the Class link a phone needs every pixel, so the links lose their padding
+                    there; a build without accounts keeps the roomier links it always had. */}
+                <ul className={`flex min-w-0 items-center ${accountsOn ? "gap-0 sm:gap-1" : "gap-1"}`}>
                     {links.map(({ href, label, icon: Icon, current, phoneHidden }) => (
                         <li key={href} className={phoneHidden ? "hidden sm:block" : undefined}>
                             <Link
                                 href={href}
                                 aria-current={current ? "page" : undefined}
                                 title={label}
-                                className={`focus-visible:outline-gm-cyan flex h-10 min-w-9 items-center justify-center gap-2 rounded-full px-0 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 sm:px-3 ${
+                                className={`focus-visible:outline-gm-cyan flex h-10 items-center gap-2 rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 ${
+                                    accountsOn ? "min-w-9 justify-center px-0 sm:px-3" : "px-3"
+                                } ${
                                     current
                                         ? "bg-gm-deep text-gm-ink"
                                         : "text-gm-ink-dim hover:bg-gm-night hover:text-gm-ink"
