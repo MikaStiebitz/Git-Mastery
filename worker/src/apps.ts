@@ -11,6 +11,7 @@
  */
 
 import { SQL_LEVEL_IDS } from "./catalogs/sql";
+import { isKnownLevelRef } from "./classroom";
 import type { AppStars } from "./types";
 import { isPlainRecord, parseTimestamp } from "./validate";
 
@@ -19,6 +20,8 @@ export interface AppDefinition {
     readonly id: string;
     /** Every level id a sync may store. Anything else is answered in `rejected`. */
     readonly levelIds: ReadonlySet<string>;
+    /** The same ids in the order the app teaches them, which is the order a class shows them in. */
+    readonly levels: readonly string[];
 }
 
 /**
@@ -29,11 +32,58 @@ export interface AppDefinition {
  * prices levels, runs the economy and feeds the leaderboard; a Git level written here would be a
  * second, unpriced copy that nothing reads.
  */
-const APPS: ReadonlyMap<string, AppDefinition> = new Map([["sql", { id: "sql", levelIds: new Set(SQL_LEVEL_IDS) }]]);
+const APPS: ReadonlyMap<string, AppDefinition> = new Map([
+    ["sql", { id: "sql", levelIds: new Set(SQL_LEVEL_IDS), levels: SQL_LEVEL_IDS }],
+]);
 
 /** The app with this id, or null for Git and for anything unknown. A Map, so `__proto__` is just unknown. */
 export function findApp(id: string): AppDefinition | null {
     return APPS.get(id) ?? null;
+}
+
+// ── Classes ──────────────────────────────────────────────────────────────────
+
+/**
+ * What a class needs to know about the app it teaches.
+ *
+ * Every class belongs to exactly one app (`classes.app`, migration 0006): Git's classes are what
+ * they always were, and a class created from SQL Mastery is an SQL class. The class routes take the
+ * app from `?app=`, absent meaning Git, so the deployed Git client keeps its exact contract.
+ */
+export interface ClassAppDefinition {
+    readonly id: string;
+    /** Whether a level ref may be put in this app's classes: "intro/3" for Git, "select-all" for SQL. */
+    isKnownLevel(ref: string): boolean;
+    /**
+     * The levels a class of this app follows when its teacher picked none, in teaching order; empty
+     * when such a class simply has no levels. Git's teachers always pick, so Git's is empty. An SQL
+     * class follows the whole SQL catalog unless told otherwise, and so grows with it.
+     */
+    readonly defaultLevels: readonly string[];
+}
+
+export const GIT_CLASSES: ClassAppDefinition = Object.freeze({
+    id: "git",
+    isKnownLevel: isKnownLevelRef,
+    defaultLevels: [],
+});
+
+/**
+ * The app a class route was asked about, from its `?app=` value. Absent (or "git") is Git, which is
+ * every request the Git client has ever sent; anything outside the registry is null, and the route
+ * answers 404 `unknown_app` like `/v1/apps/:app` does.
+ */
+export function findClassApp(id: string | null): ClassAppDefinition | null {
+    if (id === null || id === "git") return GIT_CLASSES;
+    const app = findApp(id);
+    if (!app) return null;
+    return { id: app.id, isKnownLevel: ref => app.levelIds.has(ref), defaultLevels: app.levels };
+}
+
+/** The levels a class actually follows: its own list, or the app's default when it has none. */
+export function classLevels(app: string, stored: readonly string[]): readonly string[] {
+    if (stored.length > 0) return stored;
+    return findClassApp(app)?.defaultLevels ?? [];
 }
 
 /** More than any app has levels, so a full first sync of local progress fits in one request. */
