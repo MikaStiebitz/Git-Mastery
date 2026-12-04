@@ -1,5 +1,6 @@
 import { accountTranslations } from "./account";
 import { builderStrings } from "./builder";
+import { classroomStrings } from "./classroom";
 import { coursesDe } from "./courses";
 import type { TranslationKey } from "./en";
 import { learnStrings } from "./learn";
@@ -173,4 +174,5 @@ export const de: Record<TranslationKey, string> = {
     ...builderStrings.de,
     ...learnStrings.de,
     ...sheetStrings.de,
+    ...classroomStrings.de,
 };

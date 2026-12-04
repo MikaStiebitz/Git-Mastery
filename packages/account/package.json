@@ -6,6 +6,7 @@
     "description": "The optional account shared by every Mastery app: the API client, the session, the offline outbox, and the sign-in and account dialogs.",
     "exports": {
         ".": "./src/index.ts",
+        "./classes": "./src/classes.ts",
         "./client": "./src/client.ts",
         "./session": "./src/session.ts",
         "./outbox": "./src/outbox.ts",

@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { ClassBanner } from "~/components/classroom/ClassBanner";
 import { useI18n } from "~/contexts/LanguageContext";
 import {
     ALL_LEVELS,
@@ -547,6 +548,7 @@ export function LevelView({ levelId }: { levelId: string }) {
     return (
         <PageLayout>
             <div className="container mx-auto p-3 sm:p-4">
+                <ClassBanner levelId={entry.level.id} className="mb-3 sm:mb-4" />
                 <header className="mb-4 flex items-start justify-between gap-3 sm:mb-5">
                     <div className="min-w-0">
                         <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1">

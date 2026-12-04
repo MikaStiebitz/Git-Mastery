@@ -3,6 +3,7 @@
  * sync engine. The React provider and the dialogs are separate entry points
  * (`@mastery/account/AuthProvider`, `@mastery/account/AccountDialog`).
  */
+export * from "./classes";
 export * from "./client";
 export * from "./engine";
 export * from "./levels";

@@ -1,6 +1,7 @@
 "use client";
 
-import { BookOpen, FlaskConical, GitBranch, GraduationCap, Home } from "lucide-react";
+import { useOptionalAccount } from "@mastery/account/AuthProvider";
+import { BookOpen, FlaskConical, GitBranch, GraduationCap, Home, School } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -29,9 +30,18 @@ export function Navbar() {
     // On a level page, "Courses" leads back to that level's course; elsewhere to the current one.
     const levelId = /^\/levels\/([^/]+)/.exec(pathname)?.[1];
     const levelCourse = levelId ? findLevel(levelId)?.course : undefined;
+    const accountsOn = useOptionalAccount()?.enabled === true;
 
     const links = [
-        { href: "/", label: t("nav.home"), icon: Home, current: pathname === "/" },
+        {
+            href: "/",
+            label: t("nav.home"),
+            icon: Home,
+            current: pathname === "/",
+            // With the Class link and the account button, a phone has no room for five links. The
+            // logo leads home as well, so Home is the one that steps aside there.
+            phoneHidden: accountsOn,
+        },
         {
             href: levelCourse ? coursePath(levelCourse.id) : "/#course",
             label: t("courses.nav"),
@@ -45,6 +55,17 @@ export function Navbar() {
             icon: FlaskConical,
             current: pathname.startsWith("/playground"),
         },
+        // Classes need an account, so the link exists only in builds that have one.
+        ...(accountsOn
+            ? [
+                  {
+                      href: "/classroom/",
+                      label: t("classroom.nav"),
+                      icon: School,
+                      current: pathname.startsWith("/classroom"),
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -54,14 +75,18 @@ export function Navbar() {
                 aria-label={t("nav.main")}>
                 <Brand className="sm:me-3" compact />
 
-                <ul className="flex min-w-0 items-center gap-1">
-                    {links.map(({ href, label, icon: Icon, current }) => (
-                        <li key={href}>
+                {/* With the Class link a phone needs every pixel, so the links lose their padding
+                    there; a build without accounts keeps the roomier links it always had. */}
+                <ul className={`flex min-w-0 items-center ${accountsOn ? "gap-0 sm:gap-1" : "gap-1"}`}>
+                    {links.map(({ href, label, icon: Icon, current, phoneHidden }) => (
+                        <li key={href} className={phoneHidden ? "hidden sm:block" : undefined}>
                             <Link
                                 href={href}
                                 aria-current={current ? "page" : undefined}
                                 title={label}
-                                className={`focus-visible:outline-gm-cyan flex h-10 items-center gap-2 rounded-full px-3 text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 ${
+                                className={`focus-visible:outline-gm-cyan flex h-10 items-center gap-2 rounded-full text-sm font-semibold transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2 ${
+                                    accountsOn ? "min-w-9 justify-center px-0 sm:px-3" : "px-3"
+                                } ${
                                     current
                                         ? "bg-gm-deep text-gm-ink"
                                         : "text-gm-ink-dim hover:bg-gm-night hover:text-gm-ink"

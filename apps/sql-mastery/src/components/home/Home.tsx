@@ -8,6 +8,7 @@ import { useI18n } from "~/contexts/LanguageContext";
 import { courseLevels, levelCode, levelPath } from "~/content";
 import { currentCourse, EMPTY_PROGRESS, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
 
+import { ClassBanner } from "../classroom/ClassBanner";
 import { LearnTeaser } from "../learn/LearnTeaser";
 import { PageLayout } from "../layout/PageLayout";
 import { CourseMap, CourseMapFromUrl } from "./CourseMap";
@@ -67,6 +68,7 @@ export function Home() {
 
     return (
         <PageLayout>
+            <ClassBanner className="container mx-auto px-4 pt-4" />
             <div className="overflow-x-clip">
                 {/* ── Title screen ─────────────────────────────────────────── */}
                 <section className="relative isolate overflow-hidden">

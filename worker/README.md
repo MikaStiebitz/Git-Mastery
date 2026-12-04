@@ -474,7 +474,19 @@ headers as every route, and spend the same per-account `RL_SYNC_USER` budget as 
   is deliberately no `CHECK` on `app`: SQLite can only change a CHECK by rebuilding the table, and a
   rebuild of a table other tables reference cascades its deletes in D1. Which apps exist is the
   registry's decision, and a new app needs no migration. The migration also adds `classes.app`
-  (default `'git'`) for classrooms in other apps; nothing reads it yet.
+  (default `'git'`), which says which app a class teaches (see the next point).
+- **Classes.** Every class belongs to one app. The `/v1/classes` routes take it from `?app=`
+  (`?app=sql`); no `app`, or `app=git`, is Git, which is every request the Git client sends, so Git's
+  routes and answers are byte for byte what they were. An app outside the registry is
+  `404 unknown_app`. A class of another app does not exist for these routes: it is never listed,
+  opened, changed or left through them (`404 class_not_found`). Only the two routes that start from a
+  code say where the code belongs: `GET /v1/classes/preview` and `POST /v1/classes/join` answer
+  `409 { error: "wrong_app", app }`, checked before membership, and nothing is joined. Every class of
+  another app carries `app` in its answers, and the list carries it too, which is how the client
+  tells this Worker from an older one that ignores `?app=` (it then shows "server outdated" rather
+  than Git's classes). An SQL class with no level list follows the whole SQL catalog, in catalog
+  order, and its dashboard reads `app_progress` and `app_cursor` for that app only. The caps
+  (classes per teacher, classes per student) and the role are shared by all apps.
 - **Resetting.** `POST /v1/apps/:app/reset` deletes that app's rows for the account and nothing
   else. `POST /v1/account/reset` stays Git only and never touches another app's progress.
 - **Deleting the account deletes every app's progress.** `DELETE /v1/account` cascades to

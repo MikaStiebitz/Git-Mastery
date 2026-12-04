@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { EARLIEST_COMPLETION_MS, MAX_APP_LEVELS_PER_SYNC, findApp, validateAppSync } from "../src/apps";
+import {
+    EARLIEST_COMPLETION_MS,
+    GIT_CLASSES,
+    MAX_APP_LEVELS_PER_SYNC,
+    classLevels,
+    findApp,
+    findClassApp,
+    validateAppSync,
+} from "../src/apps";
 import { SQL_LEVEL_IDS } from "../src/catalogs/sql";
 import { STAGE_LEVELS } from "../src/catalog";
 
@@ -185,5 +193,37 @@ describe("validating an app sync", () => {
         expect(valid({ levels: [{ id: "limit", stars: 2, at: AT, hints: 3 }], version: 2 }).levels).toEqual([
             { id: "limit", stars: 2, completedAt: AT_S },
         ]);
+    });
+});
+
+describe("findClassApp", () => {
+    it("reads no app, and 'git', as Git, whose classes follow only the levels their teacher picked", () => {
+        expect(findClassApp(null)).toBe(GIT_CLASSES);
+        expect(findClassApp("git")).toBe(GIT_CLASSES);
+        expect(GIT_CLASSES.defaultLevels).toEqual([]);
+        expect(GIT_CLASSES.isKnownLevel("intro/1")).toBe(true);
+        expect(GIT_CLASSES.isKnownLevel("select-all")).toBe(false);
+    });
+
+    it("gives an SQL class the SQL catalog, in teaching order, and SQL's level ids", () => {
+        const sql = findClassApp("sql");
+        expect(sql?.id).toBe("sql");
+        expect(sql?.defaultLevels).toEqual(SQL_LEVEL_IDS);
+        expect(sql?.isKnownLevel("select-all")).toBe(true);
+        expect(sql?.isKnownLevel("intro/1")).toBe(false);
+    });
+
+    it("knows no other app, including names that only look like one", () => {
+        for (const id of ["chess", "", "SQL", "__proto__", "constructor"]) expect(findClassApp(id)).toBeNull();
+    });
+});
+
+describe("classLevels", () => {
+    it("keeps a class's own list, and fills an empty one with the app's default", () => {
+        expect(classLevels("sql", ["where"])).toEqual(["where"]);
+        expect(classLevels("sql", [])).toEqual(SQL_LEVEL_IDS);
+        expect(classLevels("git", [])).toEqual([]);
+        expect(classLevels("git", ["intro/1"])).toEqual(["intro/1"]);
+        expect(classLevels("chess", [])).toEqual([]);
     });
 });

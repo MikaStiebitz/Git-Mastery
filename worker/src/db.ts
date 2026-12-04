@@ -35,6 +35,7 @@ import {
 } from "./leaderboard";
 import { deriveState } from "./ledger";
 import { CLASS_LIMITS, CODE_ATTEMPTS, generateCode, type ClassPatch } from "./classroom";
+import { classLevels } from "./apps";
 
 export interface UserRow {
     id: number;
@@ -888,6 +889,8 @@ export async function setRole(
 interface ClassRecord {
     id: number;
     owner_id: number;
+    /** "git" for every class made before classes had an app, and for every class the Git client makes. */
+    app: string;
     name: string;
     code: string;
     note: string;
@@ -903,7 +906,7 @@ interface ClassRecord {
 }
 
 const CLASS_COLUMNS =
-    "id, owner_id, name, code, note, levels, sequential, join_open, due_at, graph_visible, graph_interactive, visual_mode, created_at, updated_at";
+    "id, owner_id, app, name, code, note, levels, sequential, join_open, due_at, graph_visible, graph_interactive, visual_mode, created_at, updated_at";
 
 function isoSeconds(seconds: number): string {
     return new Date(seconds * 1000).toISOString();
@@ -927,27 +930,44 @@ function parseLevels(json: string): string[] {
     }
 }
 
+/**
+ * A class of another app says which app it is; a Git class is answered exactly as it was before
+ * classes had an app, without the field, so the deployed Git client sees the bytes it always saw.
+ */
+function tagApp<T extends object>(value: T, app: string): T & { app?: string } {
+    return app === "git" ? value : { ...value, app };
+}
+
+/** The class's levels as its members follow them: its own list, or its app's default (see `classLevels`). */
+function followedLevels(row: { app: string; levels: string }): string[] {
+    return [...classLevels(row.app, parseLevels(row.levels))];
+}
+
 function toTeacherDetail(row: ClassRecord, members: MemberProgress[]): TeacherClassDetail {
-    return {
-        id: row.id,
-        name: row.name,
-        code: row.code,
-        note: row.note,
-        levels: parseLevels(row.levels),
-        sequential: row.sequential === 1,
-        joinOpen: row.join_open === 1,
-        dueAt: dueIso(row.due_at),
-        graphVisible: row.graph_visible === 1,
-        graphInteractive: row.graph_interactive === 1,
-        visualMode: row.visual_mode === 1,
-        createdAt: isoSeconds(row.created_at),
-        updatedAt: isoSeconds(row.updated_at),
-        members,
-    };
+    return tagApp(
+        {
+            id: row.id,
+            name: row.name,
+            code: row.code,
+            note: row.note,
+            levels: followedLevels(row),
+            sequential: row.sequential === 1,
+            joinOpen: row.join_open === 1,
+            dueAt: dueIso(row.due_at),
+            graphVisible: row.graph_visible === 1,
+            graphInteractive: row.graph_interactive === 1,
+            visualMode: row.visual_mode === 1,
+            createdAt: isoSeconds(row.created_at),
+            updatedAt: isoSeconds(row.updated_at),
+            members,
+        },
+        row.app,
+    );
 }
 
 interface StudentClassRecord {
     id: number;
+    app: string;
     name: string;
     teacher: string;
     note: string;
@@ -962,19 +982,22 @@ interface StudentClassRecord {
 
 /** What a member sees: the class and its teacher's name, never the code or anyone else in it. */
 function toStudentSummary(row: StudentClassRecord): StudentClassSummary {
-    return {
-        id: row.id,
-        name: row.name,
-        teacher: row.teacher,
-        note: row.note,
-        levels: parseLevels(row.levels),
-        sequential: row.sequential === 1,
-        dueAt: dueIso(row.due_at),
-        graphVisible: row.graph_visible === 1,
-        graphInteractive: row.graph_interactive === 1,
-        visualMode: row.visual_mode === 1,
-        joinedAt: isoSeconds(row.joined_at),
-    };
+    return tagApp(
+        {
+            id: row.id,
+            name: row.name,
+            teacher: row.teacher,
+            note: row.note,
+            levels: followedLevels(row),
+            sequential: row.sequential === 1,
+            dueAt: dueIso(row.due_at),
+            graphVisible: row.graph_visible === 1,
+            graphInteractive: row.graph_interactive === 1,
+            visualMode: row.visual_mode === 1,
+            joinedAt: isoSeconds(row.joined_at),
+        },
+        row.app,
+    );
 }
 
 /**
@@ -1006,54 +1029,72 @@ export const CLASS_COMPLETIONS_SQL = `SELECT e.user_id, e.subject, e.occurred_at
       WHERE m.class_id = ?1`;
 
 /**
- * Every member of a class and their progress on its levels: one batch of two statements, whatever
- * the number of members or levels.
+ * The same two reads for a class of another app: where each member is in that app (`app_cursor`)
+ * and which of the class's levels they completed there (`app_progress`). Both tables lead their
+ * primary key with the user, so each member is probed once per class level, by key, exactly like
+ * Git's ledger above; nothing of another app, Git included, is read.
  */
-async function loadMembers(db: D1Database, classId: number, levels: readonly string[]): Promise<MemberProgress[]> {
-    const [members, completions] = await db.batch<Record<string, unknown>>([
-        db.prepare(CLASS_MEMBERS_SQL).bind(classId),
-        db.prepare(CLASS_COMPLETIONS_SQL).bind(classId, JSON.stringify(levels)),
-    ]);
+export const APP_CLASS_MEMBERS_SQL = `SELECT m.user_id, u.username, m.joined_at, ac.level_id
+       FROM class_members m
+       JOIN users u ON u.id = m.user_id
+       LEFT JOIN app_cursor ac ON ac.user_id = m.user_id AND ac.app = ?2
+      WHERE m.class_id = ?1
+      ORDER BY lower(u.username), u.id`;
 
-    // Where a student is counts only on this class's levels: the join page promises the teacher sees
-    // their progress on those and nothing else, and the cursor is the student's bookmark across the
-    // whole game (a late evening in another stage included). Last activity is the latest class
-    // level cleared and never the cursor's time: that is the time of the last sync, which an arcade
-    // game, a purchase, a sign-in or a reset sets just as well, and so would say when the student
-    // was online at all.
-    const classLevels = new Set(levels);
+export const APP_CLASS_COMPLETIONS_SQL = `SELECT p.user_id, p.level_id, p.completed_at, p.stars
+       FROM class_members m
+       JOIN app_progress p
+         ON p.user_id = m.user_id
+        AND p.app = ?2
+        AND p.level_id IN (SELECT value FROM json_each(?3))
+      WHERE m.class_id = ?1`;
+
+interface MemberRow {
+    user_id: number;
+    username: string;
+    joined_at: number;
+    /** Where the member is, as a level ref of the class's app; null when the app has no bookmark. */
+    at: string | null;
+}
+
+interface CompletionRow {
+    user_id: number;
+    ref: string;
+    occurred_at: number;
+    stars: number;
+}
+
+/**
+ * Members and completions into the dashboard's shape, the same for every app.
+ *
+ * Where a student is counts only on this class's levels: the join page promises the teacher sees
+ * their progress on those and nothing else, and the cursor is the student's bookmark across the
+ * whole game (a late evening in another stage included). Last activity is the latest class level
+ * cleared and never the cursor's time: that is the time of the last sync, which an arcade game, a
+ * purchase, a sign-in or a reset sets just as well, and so would say when the student was online
+ * at all.
+ */
+function toMembers(members: MemberRow[], completions: CompletionRow[], levels: readonly string[]): MemberProgress[] {
+    const classLevelSet = new Set(levels);
     const byUser = new Map<number, MemberProgress>();
     const lastActive = new Map<number, number>();
     const ordered: MemberProgress[] = [];
-    for (const row of (members?.results ?? []) as {
-        user_id: number;
-        username: string;
-        joined_at: number;
-        stage: string | null;
-        level: number | null;
-    }[]) {
-        const ref = row.stage === null || row.level === null ? null : `${row.stage.toLowerCase()}/${row.level}`;
-        const inClass = ref !== null && classLevels.has(ref);
+    for (const row of members) {
         const member: MemberProgress = {
             username: row.username,
             joinedAt: isoSeconds(row.joined_at),
             lastActiveAt: null,
-            current: inClass ? ref : null,
+            current: row.at !== null && classLevelSet.has(row.at) ? row.at : null,
             completed: {},
         };
         byUser.set(row.user_id, member);
         ordered.push(member);
     }
 
-    for (const row of (completions?.results ?? []) as {
-        user_id: number;
-        subject: string;
-        occurred_at: number;
-        stars: number;
-    }[]) {
+    for (const row of completions) {
         const member = byUser.get(row.user_id);
         if (!member) continue;
-        member.completed[row.subject] = { at: isoSeconds(row.occurred_at), stars: row.stars };
+        member.completed[row.ref] = { at: isoSeconds(row.occurred_at), stars: row.stars };
         lastActive.set(row.user_id, Math.max(lastActive.get(row.user_id) ?? 0, row.occurred_at));
     }
 
@@ -1063,6 +1104,79 @@ async function loadMembers(db: D1Database, classId: number, levels: readonly str
     }
 
     return ordered;
+}
+
+/**
+ * Every member of a class and their progress on its levels: one batch of two statements, whatever
+ * the number of members or levels. Git's progress is its ledger; every other app's is `app_progress`.
+ */
+async function loadMembers(
+    db: D1Database,
+    classId: number,
+    app: string,
+    levels: readonly string[],
+): Promise<MemberProgress[]> {
+    if (app !== "git") {
+        const [members, completions] = await db.batch<Record<string, unknown>>([
+            db.prepare(APP_CLASS_MEMBERS_SQL).bind(classId, app),
+            db.prepare(APP_CLASS_COMPLETIONS_SQL).bind(classId, app, JSON.stringify(levels)),
+        ]);
+        return toMembers(
+            (
+                (members?.results ?? []) as {
+                    user_id: number;
+                    username: string;
+                    joined_at: number;
+                    level_id: string | null;
+                }[]
+            ).map(row => ({
+                user_id: row.user_id,
+                username: row.username,
+                joined_at: row.joined_at,
+                at: row.level_id,
+            })),
+            (
+                (completions?.results ?? []) as {
+                    user_id: number;
+                    level_id: string;
+                    completed_at: number;
+                    stars: number;
+                }[]
+            ).map(row => ({
+                user_id: row.user_id,
+                ref: row.level_id,
+                occurred_at: row.completed_at,
+                // The column's CHECK keeps stars in range; clamped anyway, as in `toAppState`.
+                stars: Math.min(3, Math.max(1, row.stars)),
+            })),
+            levels,
+        );
+    }
+
+    const [members, completions] = await db.batch<Record<string, unknown>>([
+        db.prepare(CLASS_MEMBERS_SQL).bind(classId),
+        db.prepare(CLASS_COMPLETIONS_SQL).bind(classId, JSON.stringify(levels)),
+    ]);
+    return toMembers(
+        (
+            (members?.results ?? []) as {
+                user_id: number;
+                username: string;
+                joined_at: number;
+                stage: string | null;
+                level: number | null;
+            }[]
+        ).map(row => ({
+            user_id: row.user_id,
+            username: row.username,
+            joined_at: row.joined_at,
+            at: row.stage === null || row.level === null ? null : `${row.stage.toLowerCase()}/${row.level}`,
+        })),
+        (
+            (completions?.results ?? []) as { user_id: number; subject: string; occurred_at: number; stars: number }[]
+        ).map(row => ({ user_id: row.user_id, ref: row.subject, occurred_at: row.occurred_at, stars: row.stars })),
+        levels,
+    );
 }
 
 export type CreateClassResult =
@@ -1080,19 +1194,23 @@ export type CreateClassResult =
  * A refused insert does not say which rule refused it, so one read follows that does. When it is
  * neither the role nor the cap, the code was taken, and another is drawn. With 31^8 codes that is
  * vanishingly rare; `nextCode` is a parameter so the tests can make it happen on purpose.
+ *
+ * `app` is the app the class teaches. Codes are unique across apps, so a code always names one
+ * class, and the cap counts a teacher's classes in every app together.
  */
 export async function createClass(
     db: D1Database,
     ownerId: number,
     settings: ClassPatch & { name: string },
     nextCode: () => string = generateCode,
+    app = "git",
 ): Promise<CreateClassResult> {
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
         const row = await db
             .prepare(
                 `INSERT INTO classes (owner_id, name, code, note, levels, sequential, join_open, due_at,
-                                      graph_visible, graph_interactive, visual_mode)
-                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
+                                      graph_visible, graph_interactive, visual_mode, app)
+                 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?13
                   WHERE (SELECT role FROM users WHERE id = ?1) = 'teacher'
                     AND (SELECT COUNT(*) FROM classes WHERE owner_id = ?1) < ?12
                  ON CONFLICT(code) DO NOTHING
@@ -1111,6 +1229,7 @@ export async function createClass(
                 settings.graphInteractive === false ? 0 : 1,
                 settings.visualMode === false ? 0 : 1,
                 CLASS_LIMITS.classesPerTeacher,
+                app,
             )
             .first<ClassRecord>();
         if (row) return { ok: true, detail: toTeacherDetail(row, []) };
@@ -1136,39 +1255,44 @@ export async function createClass(
  * one of them empty for every account (only teachers create, only students join, and `setRole`
  * refuses a switch that would strand either list), but the empty one costs a single index probe,
  * and answering both keeps the client from depending on that.
+ *
+ * Only classes of `app` are listed: Git's list never shows an SQL class, nor the other way round.
  */
 export async function listClasses(
     db: D1Database,
     userId: number,
+    app: string,
 ): Promise<{ teaching: TeacherClassSummary[]; joined: StudentClassSummary[] }> {
     const [teaching, joined] = await db.batch<Record<string, unknown>>([
         db
             .prepare(
-                `SELECT c.id, c.name, c.code, json_array_length(c.levels) AS level_count, c.join_open, c.due_at,
-                        c.created_at, (SELECT COUNT(*) FROM class_members m WHERE m.class_id = c.id) AS member_count
+                `SELECT c.id, c.app, c.name, c.code, json_array_length(c.levels) AS level_count, c.join_open,
+                        c.due_at, c.created_at,
+                        (SELECT COUNT(*) FROM class_members m WHERE m.class_id = c.id) AS member_count
                    FROM classes c
-                  WHERE c.owner_id = ?1
+                  WHERE c.owner_id = ?1 AND c.app = ?2
                   ORDER BY c.created_at DESC, c.id DESC`,
             )
-            .bind(userId),
+            .bind(userId, app),
         // rowid breaks ties within one second in the order the rows were inserted, i.e. joined.
         db
             .prepare(
-                `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
+                `SELECT c.id, c.app, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
                         c.graph_visible, c.graph_interactive, c.visual_mode, m.joined_at
                    FROM class_members m
                    JOIN classes c ON c.id = m.class_id
                    JOIN users u ON u.id = c.owner_id
-                  WHERE m.user_id = ?1
+                  WHERE m.user_id = ?1 AND c.app = ?2
                   ORDER BY m.joined_at DESC, m.rowid DESC`,
             )
-            .bind(userId),
+            .bind(userId, app),
     ]);
 
     return {
         teaching: (
             (teaching?.results ?? []) as {
                 id: number;
+                app: string;
                 name: string;
                 code: string;
                 level_count: number;
@@ -1177,16 +1301,21 @@ export async function listClasses(
                 created_at: number;
                 member_count: number;
             }[]
-        ).map(row => ({
-            id: row.id,
-            name: row.name,
-            code: row.code,
-            levelCount: row.level_count,
-            memberCount: row.member_count,
-            joinOpen: row.join_open === 1,
-            dueAt: dueIso(row.due_at),
-            createdAt: isoSeconds(row.created_at),
-        })),
+        ).map(row =>
+            tagApp(
+                {
+                    id: row.id,
+                    name: row.name,
+                    code: row.code,
+                    levelCount: row.level_count > 0 ? row.level_count : classLevels(row.app, []).length,
+                    memberCount: row.member_count,
+                    joinOpen: row.join_open === 1,
+                    dueAt: dueIso(row.due_at),
+                    createdAt: isoSeconds(row.created_at),
+                },
+                row.app,
+            ),
+        ),
         joined: ((joined?.results ?? []) as unknown as StudentClassRecord[]).map(toStudentSummary),
     };
 }
@@ -1198,25 +1327,33 @@ export type ClassView =
 /**
  * A class as the caller may see it: the whole dashboard for its owner, the student summary for a
  * member, and nothing at all for anyone else, which the route reports exactly like a class that
- * does not exist.
+ * does not exist. A class of another app than `app` is not there either.
  */
-export async function loadClassView(db: D1Database, classId: number, userId: number): Promise<ClassView | null> {
+export async function loadClassView(
+    db: D1Database,
+    classId: number,
+    userId: number,
+    app: string,
+): Promise<ClassView | null> {
     const row = await db
         .prepare(
-            `SELECT c.id, c.owner_id, c.name, c.code, c.note, c.levels, c.sequential, c.join_open, c.due_at,
+            `SELECT c.id, c.owner_id, c.app, c.name, c.code, c.note, c.levels, c.sequential, c.join_open, c.due_at,
                     c.graph_visible, c.graph_interactive, c.visual_mode, c.created_at, c.updated_at,
                     u.username AS teacher, m.joined_at
                FROM classes c
                JOIN users u ON u.id = c.owner_id
                LEFT JOIN class_members m ON m.class_id = c.id AND m.user_id = ?2
-              WHERE c.id = ?1`,
+              WHERE c.id = ?1 AND c.app = ?3`,
         )
-        .bind(classId, userId)
+        .bind(classId, userId, app)
         .first<ClassRecord & { teacher: string; joined_at: number | null }>();
     if (!row) return null;
 
     if (row.owner_id === userId) {
-        return { view: "teacher", class: toTeacherDetail(row, await loadMembers(db, row.id, parseLevels(row.levels))) };
+        return {
+            view: "teacher",
+            class: toTeacherDetail(row, await loadMembers(db, row.id, row.app, followedLevels(row))),
+        };
     }
     if (row.joined_at !== null) {
         return { view: "student", class: toStudentSummary({ ...row, joined_at: row.joined_at }) };
@@ -1236,12 +1373,13 @@ export async function updateClass(
     classId: number,
     ownerId: number,
     patch: ClassPatch,
+    app: string,
 ): Promise<TeacherClassDetail | null> {
     let row: ClassRecord | null;
     if (Object.keys(patch).length === 0) {
         row = await db
-            .prepare(`SELECT ${CLASS_COLUMNS} FROM classes WHERE id = ?1 AND owner_id = ?2`)
-            .bind(classId, ownerId)
+            .prepare(`SELECT ${CLASS_COLUMNS} FROM classes WHERE id = ?1 AND owner_id = ?2 AND app = ?3`)
+            .bind(classId, ownerId, app)
             .first<ClassRecord>();
     } else {
         const flag = (value: boolean | undefined) => (value === undefined ? null : value ? 1 : 0);
@@ -1258,7 +1396,7 @@ export async function updateClass(
                         graph_interactive = COALESCE(?10, graph_interactive),
                         visual_mode       = COALESCE(?11, visual_mode),
                         updated_at = unixepoch()
-                  WHERE id = ?1 AND owner_id = ?2
+                  WHERE id = ?1 AND owner_id = ?2 AND app = ?12
                  RETURNING ${CLASS_COLUMNS}`,
             )
             .bind(
@@ -1273,11 +1411,12 @@ export async function updateClass(
                 flag(patch.graphVisible),
                 flag(patch.graphInteractive),
                 flag(patch.visualMode),
+                app,
             )
             .first<ClassRecord>();
     }
     if (!row) return null;
-    return toTeacherDetail(row, await loadMembers(db, row.id, parseLevels(row.levels)));
+    return toTeacherDetail(row, await loadMembers(db, row.id, row.app, followedLevels(row)));
 }
 
 /**
@@ -1292,22 +1431,23 @@ export async function regenerateCode(
     classId: number,
     ownerId: number,
     nextCode: () => string = generateCode,
+    app = "git",
 ): Promise<string | null> {
     for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt++) {
         const row = await db
             .prepare(
                 `UPDATE classes SET code = ?3, updated_at = unixepoch()
-                  WHERE id = ?1 AND owner_id = ?2
+                  WHERE id = ?1 AND owner_id = ?2 AND app = ?4
                     AND NOT EXISTS (SELECT 1 FROM classes WHERE code = ?3)
                  RETURNING code`,
             )
-            .bind(classId, ownerId, nextCode())
+            .bind(classId, ownerId, nextCode(), app)
             .first<{ code: string }>();
         if (row) return row.code;
 
         const owned = await db
-            .prepare("SELECT 1 AS owned FROM classes WHERE id = ?1 AND owner_id = ?2")
-            .bind(classId, ownerId)
+            .prepare("SELECT 1 AS owned FROM classes WHERE id = ?1 AND owner_id = ?2 AND app = ?3")
+            .bind(classId, ownerId, app)
             .first<{ owned: number }>();
         if (!owned) return null;
     }
@@ -1315,31 +1455,44 @@ export async function regenerateCode(
 }
 
 /** Delete a class the caller owns. Its memberships go with it (ON DELETE CASCADE). */
-export async function deleteClass(db: D1Database, classId: number, ownerId: number): Promise<boolean> {
+export async function deleteClass(db: D1Database, classId: number, ownerId: number, app: string): Promise<boolean> {
     const row = await db
-        .prepare("DELETE FROM classes WHERE id = ?1 AND owner_id = ?2 RETURNING id")
-        .bind(classId, ownerId)
+        .prepare("DELETE FROM classes WHERE id = ?1 AND owner_id = ?2 AND app = ?3 RETURNING id")
+        .bind(classId, ownerId, app)
         .first<{ id: number }>();
     return row !== null;
 }
 
-/** What a code leads to, for the invite page. The name, the teacher, how many levels, and no more. */
+/**
+ * What a code leads to, for the invite page: the name, the teacher, how many levels, and no more.
+ * Found whatever its app, which the route compares with the app that asked.
+ */
 export async function findClassPreview(db: D1Database, code: string): Promise<ClassPreview | null> {
     const row = await db
         .prepare(
-            `SELECT c.name, u.username AS teacher, json_array_length(c.levels) AS level_count, c.join_open
+            `SELECT c.app, c.name, u.username AS teacher, json_array_length(c.levels) AS level_count, c.join_open
                FROM classes c JOIN users u ON u.id = c.owner_id
               WHERE c.code = ?1`,
         )
         .bind(code)
-        .first<{ name: string; teacher: string; level_count: number; join_open: number }>();
+        .first<{ app: string; name: string; teacher: string; level_count: number; join_open: number }>();
     if (!row) return null;
-    return { name: row.name, teacher: row.teacher, levelCount: row.level_count, joinOpen: row.join_open === 1 };
+    return tagApp(
+        {
+            name: row.name,
+            teacher: row.teacher,
+            levelCount: row.level_count > 0 ? row.level_count : classLevels(row.app, []).length,
+            joinOpen: row.join_open === 1,
+        },
+        row.app,
+    );
 }
 
 export type JoinResult =
     | { ok: true; classId: number }
-    | { ok: false; error: "class_not_found" | "not_student" | "class_closed" | "class_full" | "too_many_classes" };
+    | { ok: false; error: "class_not_found" | "not_student" | "class_closed" | "class_full" | "too_many_classes" }
+    /** The code is another app's class. `app` names it, so the client can send the student there. */
+    | { ok: false; error: "wrong_app"; app: string };
 
 /**
  * Join the class behind a code.
@@ -1350,8 +1503,14 @@ export type JoinResult =
  *
  * Joining a class one is already in is a success that writes nothing (`DO NOTHING`), so a double
  * tap or a reopened invite link is harmless, even after the teacher has closed joining.
+ *
+ * Only a class of `app` can be joined from `app`. A code for another app's class is refused with
+ * that app's name rather than joined: the membership would show in neither app's screens where the
+ * student is looking (lists are per app), and the teacher's dashboard would show progress from an
+ * app the class does not teach. With one account for every app, joining in the right app is a
+ * sign-in away.
  */
-export async function joinClass(db: D1Database, userId: number, code: string): Promise<JoinResult> {
+export async function joinClass(db: D1Database, userId: number, code: string, app = "git"): Promise<JoinResult> {
     // A refused insert is followed by a read that names the reason. If no reason holds any more,
     // something changed in between (a member left), and the join is tried once more.
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -1360,6 +1519,7 @@ export async function joinClass(db: D1Database, userId: number, code: string): P
                 `INSERT INTO class_members (class_id, user_id)
                  SELECT c.id, ?2 FROM classes c
                   WHERE c.code = ?1
+                    AND c.app = ?5
                     AND c.join_open = 1
                     AND (SELECT role FROM users WHERE id = ?2) = 'student'
                     AND (SELECT COUNT(*) FROM class_members WHERE class_id = c.id) < ?3
@@ -1367,13 +1527,13 @@ export async function joinClass(db: D1Database, userId: number, code: string): P
                  ON CONFLICT(class_id, user_id) DO NOTHING
                  RETURNING class_id`,
             )
-            .bind(code, userId, CLASS_LIMITS.membersPerClass, CLASS_LIMITS.classesPerStudent)
+            .bind(code, userId, CLASS_LIMITS.membersPerClass, CLASS_LIMITS.classesPerStudent, app)
             .first<{ class_id: number }>();
         if (joined) return { ok: true, classId: joined.class_id };
 
         const state = await db
             .prepare(
-                `SELECT c.id, c.join_open,
+                `SELECT c.id, c.app, c.join_open,
                         EXISTS (SELECT 1 FROM class_members WHERE class_id = c.id AND user_id = ?2) AS is_member,
                         (SELECT role FROM users WHERE id = ?2) AS role,
                         (SELECT COUNT(*) FROM class_members WHERE class_id = c.id) AS members,
@@ -1384,6 +1544,7 @@ export async function joinClass(db: D1Database, userId: number, code: string): P
             .bind(code, userId)
             .first<{
                 id: number;
+                app: string;
                 join_open: number;
                 is_member: number;
                 role: Role | null;
@@ -1391,6 +1552,7 @@ export async function joinClass(db: D1Database, userId: number, code: string): P
                 joined: number;
             }>();
         if (!state) return { ok: false, error: "class_not_found" };
+        if (state.app !== app) return { ok: false, error: "wrong_app", app: state.app };
         if (state.is_member === 1) return { ok: true, classId: state.id };
         if (state.role !== "student") return { ok: false, error: "not_student" };
         if (state.join_open !== 1) return { ok: false, error: "class_closed" };
@@ -1408,7 +1570,7 @@ export async function loadJoinedClass(
 ): Promise<StudentClassSummary | null> {
     const row = await db
         .prepare(
-            `SELECT c.id, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
+            `SELECT c.id, c.app, c.name, u.username AS teacher, c.note, c.levels, c.sequential, c.due_at,
                     c.graph_visible, c.graph_interactive, c.visual_mode, m.joined_at
                FROM class_members m
                JOIN classes c ON c.id = m.class_id
@@ -1420,11 +1582,15 @@ export async function loadJoinedClass(
     return row ? toStudentSummary(row) : null;
 }
 
-/** Leave a class. `false` when the caller was not in it. */
-export async function leaveClass(db: D1Database, classId: number, userId: number): Promise<boolean> {
+/** Leave a class of `app`. `false` when the caller was not in it. */
+export async function leaveClass(db: D1Database, classId: number, userId: number, app: string): Promise<boolean> {
     const row = await db
-        .prepare("DELETE FROM class_members WHERE class_id = ?1 AND user_id = ?2 RETURNING class_id")
-        .bind(classId, userId)
+        .prepare(
+            `DELETE FROM class_members
+              WHERE class_id = (SELECT id FROM classes WHERE id = ?1 AND app = ?3) AND user_id = ?2
+             RETURNING class_id`,
+        )
+        .bind(classId, userId, app)
         .first<{ class_id: number }>();
     return row !== null;
 }
@@ -1439,21 +1605,22 @@ export async function removeMember(
     classId: number,
     ownerId: number,
     usernameKey: string,
+    app: string,
 ): Promise<"ok" | "class_not_found" | "member_not_found"> {
     const removed = await db
         .prepare(
             `DELETE FROM class_members
-              WHERE class_id = (SELECT id FROM classes WHERE id = ?1 AND owner_id = ?2)
+              WHERE class_id = (SELECT id FROM classes WHERE id = ?1 AND owner_id = ?2 AND app = ?4)
                 AND user_id = (SELECT id FROM users WHERE username_key = ?3)
              RETURNING user_id`,
         )
-        .bind(classId, ownerId, usernameKey)
+        .bind(classId, ownerId, usernameKey, app)
         .first<{ user_id: number }>();
     if (removed) return "ok";
 
     const owned = await db
-        .prepare("SELECT 1 AS owned FROM classes WHERE id = ?1 AND owner_id = ?2")
-        .bind(classId, ownerId)
+        .prepare("SELECT 1 AS owned FROM classes WHERE id = ?1 AND owner_id = ?2 AND app = ?3")
+        .bind(classId, ownerId, app)
         .first<{ owned: number }>();
     return owned ? "member_not_found" : "class_not_found";
 }

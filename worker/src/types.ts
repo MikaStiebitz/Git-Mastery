@@ -146,7 +146,17 @@ export interface PublicUser {
 // ── Classrooms ───────────────────────────────────────────────────────────────
 //
 // The response shapes of the /v1/classes routes. `apps/git-mastery/src/lib/classroomApi.ts` holds
-// the client's copy; change both together.
+// the client's copy; change both together. `packages/account/src/classes.ts` holds the copy for the
+// other apps, whose classes carry `app`.
+//
+// Every class belongs to one app. A Git class is answered exactly as before classes had an app, so
+// `app` is absent on it; every other app's class carries its id (`app: "sql"`).
+
+/** Present on every class that is not a Git class. */
+interface ClassApp {
+    /** The app the class teaches, e.g. "sql". Absent means Git. */
+    app?: string;
+}
 
 /** What an account is for. Stated at registration, switchable later in the account settings. */
 export type Role = "student" | "teacher";
@@ -169,7 +179,7 @@ export interface ClassSettings {
     visualMode: boolean;
 }
 
-export interface TeacherClassSummary {
+export interface TeacherClassSummary extends ClassApp {
     id: number;
     name: string;
     code: string;
@@ -180,7 +190,7 @@ export interface TeacherClassSummary {
     createdAt: string;
 }
 
-export interface StudentClassSummary {
+export interface StudentClassSummary extends ClassApp {
     id: number;
     name: string;
     /** The teacher's current username. */
@@ -210,7 +220,7 @@ export interface MemberProgress {
     completed: Record<string, { at: string; stars: number }>;
 }
 
-export interface TeacherClassDetail extends ClassSettings {
+export interface TeacherClassDetail extends ClassSettings, ClassApp {
     id: number;
     code: string;
     createdAt: string;
@@ -219,7 +229,7 @@ export interface TeacherClassDetail extends ClassSettings {
     members: MemberProgress[];
 }
 
-export interface ClassPreview {
+export interface ClassPreview extends ClassApp {
     name: string;
     teacher: string;
     levelCount: number;
