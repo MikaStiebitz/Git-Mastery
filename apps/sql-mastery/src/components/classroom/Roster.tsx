@@ -100,7 +100,7 @@ export function Roster({
                 <p className="text-gm-ink-soft p-5 leading-relaxed">{t("classroom.roster.empty")}</p>
             ) : (
                 <>
-                    <div className="scroll-frame gm-scroll" tabIndex={0} aria-labelledby="roster-title">
+                    <div className="scroll-frame gm-scroll relative" tabIndex={0} aria-labelledby="roster-title">
                         <table className="sql-grid w-full min-w-max">
                             <caption className="sr-only">
                                 {t("classroom.roster.title")}: {pick(group.course.title)}
