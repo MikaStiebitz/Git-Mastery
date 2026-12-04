@@ -15,7 +15,7 @@ const terminal = {
     "terminal.allLevelsCompleted": "Tebrikler! Mevcut tüm seviyeleri tamamladın!",
     "terminal.difficultyCompleted": "🎉 Tebrikler! Bu zorluktaki tüm seviyeleri tamamladın!",
     "terminal.githubStar": "Bu projeyi beğendiysen GitHub'da bir yıldız bırak:",
-    "terminal.githubLink": "https://github.com/MikaStiebitz/Git-Mastery",
+    "terminal.githubLink": "https://github.com/MikaStiebitz/Dev-Mastery",
     "terminal.redirectingHome": "Ana sayfaya yönlendiriliyorsun...",
 
     // File Editor
