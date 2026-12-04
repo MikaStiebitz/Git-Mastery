@@ -28,10 +28,11 @@ import {
     LifeBuoy,
     School,
     MessagesSquare,
+    Database,
 } from "lucide-react";
 import { useGameContext } from "~/contexts/GameContext";
 import { useLanguage } from "~/contexts/LanguageContext";
-import { LANGUAGES, type Language } from "~/lib/languages";
+import { LANGUAGES, textDirection, type Language } from "~/lib/languages";
 import { ClientOnly } from "~/components/ClientOnly";
 import { BadgeDisplay } from "~/components/BadgeDisplay";
 import { DebugModal } from "~/components/DebugModal";
@@ -48,6 +49,7 @@ import { eventName } from "~/components/seasonal/seasonMeta";
 import { SEASONAL_COIN_MULTIPLIER } from "~/lib/seasonalEvents";
 import { env } from "~/env";
 import { OfflineNotice } from "~/components/pwa/OfflineNotice";
+import { SQL_MASTERY_NAME, SQL_MASTERY_URL } from "~/lib/site";
 
 interface NavbarProps {
     showLevelInfo?: boolean;
@@ -301,6 +303,29 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
     );
 
     /**
+     * The way over to SQL Mastery, the sister game, which links back here from its own bar.
+     *
+     * On a desktop it is a round icon chip at the end of the utility icons, next to the GitHub chip:
+     * an account build has no room for a label (measured signed in, in Spanish and Turkish: before
+     * the chip 59px were spare at xl and 21px at 2xl; "SQL Mastery" with its icon needs about 120).
+     * The border and the lime glyph set it apart from the borderless page icons, the title names it
+     * on hover, and the drawer and the footer carry the full name. Same tab, like SQL Mastery's link
+     * to Git Mastery, so both directions behave alike.
+     */
+    const sqlChip = (className = "") => (
+        <a
+            href={SQL_MASTERY_URL}
+            title={`${SQL_MASTERY_NAME} · ${t("nav.sqlMasteryHint")}`}
+            className={cn(
+                "border-gm-line bg-gm-night hover:border-gm-grape-hi hover:bg-gm-deep focus-visible:outline-gm-cyan inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2",
+                className,
+            )}>
+            <Database className="text-gm-lime h-4 w-4" aria-hidden="true" />
+            <span className="sr-only">{SQL_MASTERY_NAME}</span>
+        </a>
+    );
+
+    /**
      * The cabinet readout, and the way into the shop.
      *
      * Coins are the spendable currency and carry the gold; points are the running total and stay
@@ -434,9 +459,14 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
 
                 {/* Account builds carry three more controls (board, classroom, account); they only fit
                     up to 2xl with the tighter lg spacing and padding, measured at 1280 to 1440px with
-                    a signed-in user in Spanish and Turkish, the longest languages. */}
-                <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-3" : "xl:gap-3")}>
-                    <div className="hidden 2xl:block">
+                    a signed-in user in Spanish and Turkish, the longest languages. At 2xl the gaps are
+                    10px, not 12: the SQL Mastery chip costs the row 10px, and with two badges (500 XP
+                    and ten levels, a common state) that tipped a signed-in bar at 1536px into sideways
+                    scrolling even in English and German. */}
+                <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-2.5" : "xl:gap-3")}>
+                    {/* Empty until the first badge is earned, and an empty box would still take a gap
+                        of the row: 10px that the SQL Mastery chip needs at 2xl in Spanish and Turkish. */}
+                    <div className="hidden 2xl:block 2xl:empty:hidden">
                         <BadgeDisplay />
                     </div>
 
@@ -465,7 +495,9 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
 
                     {/* Reference pages and settings. Deliberately quieter than the destinations
                         above — same icons, smaller and without labels — so the row reads as two
-                        groups rather than one undifferentiated strip of glyphs. */}
+                        groups rather than one undifferentiated strip of glyphs. The buttons are 32px
+                        wide, not 36: the 28px that saves in an account build is what lets the SQL
+                        Mastery chip fit at xl with a four- or five-digit coin balance in es/tr. */}
                     <div className="hidden items-center gap-0.5 lg:flex">
                         <span className="bg-gm-line me-1.5 h-6 w-px shrink-0" aria-hidden="true" />
 
@@ -474,7 +506,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                                 key={href}
                                 variant={current ? "secondary" : "ghost"}
                                 size="icon"
-                                className="h-9 w-9"
+                                className="h-9 w-8"
                                 asChild>
                                 <Link href={href} aria-current={current ? "page" : undefined} title={label}>
                                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -486,7 +518,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="h-9 w-9"
+                            className="h-9 w-8"
                             onClick={() => setLanguageDialogOpen(true)}
                             title={t("nav.language")}
                             aria-label={t("nav.language")}>
@@ -496,7 +528,7 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                         <Button
                             variant="ghost"
                             size="icon"
-                            className="h-9 w-9"
+                            className="h-9 w-8"
                             onClick={openSponsor}
                             title={sponsorLabel}
                             aria-label={sponsorLabel}>
@@ -505,6 +537,8 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                                 aria-hidden="true"
                             />
                         </Button>
+
+                        {sqlChip()}
 
                         {starChip("hidden 2xl:inline-flex")}
                     </div>
@@ -612,6 +646,23 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
                                 <Terminal className="h-4 w-4" aria-hidden="true" />
                                 {t("nav.terminal")}
                             </Link>
+                        </Button>
+
+                        {/* The sister game, set apart from this app's own pages by its border and the
+                            line that says what it is. */}
+                        <Button variant="outline" className="h-auto min-h-11 w-full justify-start py-2" asChild>
+                            <a href={SQL_MASTERY_URL}>
+                                <Database className="text-gm-lime h-4 w-4" aria-hidden="true" />
+                                <span className="flex min-w-0 flex-col items-start leading-tight">
+                                    <span>{SQL_MASTERY_NAME}</span>
+                                    {/* Its own direction, so "SQL" ends a Persian line instead of opening it. */}
+                                    <span
+                                        dir={textDirection(language)}
+                                        className="text-gm-ink-dim text-xs font-medium whitespace-normal">
+                                        {t("nav.sqlMasteryHint")}
+                                    </span>
+                                </span>
+                            </a>
                         </Button>
 
                         <Button

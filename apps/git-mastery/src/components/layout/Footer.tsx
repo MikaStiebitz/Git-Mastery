@@ -3,6 +3,7 @@ import {
     GitBranch,
     Github,
     BookCopy,
+    Database,
     Gamepad2,
     Download,
     HelpCircle,
@@ -18,6 +19,8 @@ import { useLanguage } from "~/contexts/LanguageContext";
 import { ProTipDisplay } from "../ProTipDisplay";
 import { InstallAppButton } from "../pwa/InstallAppButton";
 import { accountsEnabled } from "~/lib/accountApi";
+import { textDirection } from "~/lib/languages";
+import { SQL_MASTERY_NAME, SQL_MASTERY_URL } from "~/lib/site";
 
 interface FooterProps {
     className?: string;
@@ -30,7 +33,7 @@ interface FooterProps {
  * that the top bar collapses on a phone is reachable here, next to the repository link.
  */
 export function Footer({ className = "", hideProTips = false }: FooterProps) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const { openSponsor } = useSponsor();
 
     const links = [
@@ -62,6 +65,28 @@ export function Footer({ className = "", hideProTips = false }: FooterProps) {
                             </span>
                             <span className="font-display text-gm-ink text-lg">GitMastery</span>
                         </Link>
+
+                        {/* The sister game: one small card under the mark, the way SQL Mastery's footer
+                            points back here. Same tab in both directions. The card takes the reading
+                            direction itself: the Persian line starts with "SQL", which would otherwise
+                            set the paragraph left to right and put the full stop on the wrong side. */}
+                        <a
+                            href={SQL_MASTERY_URL}
+                            dir={textDirection(language)}
+                            className="group border-gm-line bg-gm-night hover:border-gm-grape-hi focus-visible:outline-gm-cyan mt-5 flex items-start gap-3 rounded-[0.85rem] border-2 p-3 transition-colors duration-150 focus-visible:outline-3 focus-visible:outline-offset-2">
+                            <span className="border-gm-line bg-gm-deep flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.7rem] border-2">
+                                <Database className="text-gm-lime h-4 w-4" aria-hidden="true" />
+                            </span>
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                                <span className="text-gm-ink-dim text-xs font-semibold">{t("footer.alsoFromUs")}</span>
+                                <span className="text-gm-ink group-hover:text-gm-lime text-sm font-bold transition-colors duration-150">
+                                    {SQL_MASTERY_NAME}
+                                </span>
+                                <span className="text-gm-ink-soft text-xs leading-relaxed">
+                                    {t("footer.sqlMasteryTeaser")}
+                                </span>
+                            </span>
+                        </a>
                     </div>
 
                     {/* Destinations */}
