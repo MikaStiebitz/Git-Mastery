@@ -459,10 +459,13 @@ export function Navbar({ showLevelInfo = false }: NavbarProps) {
 
                 {/* Account builds carry three more controls (board, classroom, account); they only fit
                     up to 2xl with the tighter lg spacing and padding, measured at 1280 to 1440px with
-                    a signed-in user in Spanish and Turkish, the longest languages. */}
-                <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-3" : "xl:gap-3")}>
+                    a signed-in user in Spanish and Turkish, the longest languages. At 2xl the gaps are
+                    10px, not 12: the SQL Mastery chip costs the row 10px, and with two badges (500 XP
+                    and ten levels, a common state) that tipped a signed-in bar at 1536px into sideways
+                    scrolling even in English and German. */}
+                <div className={cn("ms-auto flex items-center gap-2", auth.enabled ? "2xl:gap-2.5" : "xl:gap-3")}>
                     {/* Empty until the first badge is earned, and an empty box would still take a gap
-                        of the row: 12px that the SQL Mastery chip needs at 2xl in Spanish and Turkish. */}
+                        of the row: 10px that the SQL Mastery chip needs at 2xl in Spanish and Turkish. */}
                     <div className="hidden 2xl:block 2xl:empty:hidden">
                         <BadgeDisplay />
                     </div>
