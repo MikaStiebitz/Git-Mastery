@@ -119,7 +119,7 @@ export function WriteColumn({
                         onArm={arm}
                     />
                 ) : (
-                    <p className="gm-inset text-gm-ink-soft flex items-start gap-2 p-3 text-sm leading-relaxed">
+                    <p className="border-gm-line bg-gm-gutter text-gm-ink-soft flex items-start gap-2 rounded-[8px] border-2 p-3 text-sm leading-relaxed">
                         <Info className="text-gm-cyan mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                         {t("builder.unsupported")}
                     </p>

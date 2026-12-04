@@ -243,7 +243,7 @@ export function TablesPanel({
                     id={panelId}
                     aria-labelledby={active ? tabId(active) : undefined}
                     tabIndex={0}
-                    className="bg-gm-night gm-scroll focus-visible:outline-gm-cyan min-h-0 flex-1 overflow-auto focus-visible:outline-3 focus-visible:-outline-offset-3">
+                    className="bg-gm-night gm-scroll focus-visible:outline-gm-cyan relative min-h-0 flex-1 overflow-auto focus-visible:outline-3 focus-visible:-outline-offset-3">
                     {diff && (
                         <table className="data-grid">
                             <thead className="sticky top-0 z-10">

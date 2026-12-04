@@ -40,7 +40,7 @@ function Chip({
             aria-label={label}
             title={tool.kind === "keyword" ? t(keywordKey(tool.id)) : undefined}
             data-state={state}
-            className={`focus-visible:outline-gm-cyan bg-gm-void flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[0.7rem] border-2 px-2.5 [font-family:var(--font-code)] text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0 ${
+            className={`focus-visible:outline-gm-cyan bg-gm-void flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-[6px] border-2 px-2.5 [font-family:var(--font-code)] text-[13px] font-semibold whitespace-nowrap transition-colors duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 active:translate-y-px motion-reduce:transition-none motion-reduce:active:translate-y-0 ${
                 STATE_CLASSES[state]
             } ${dim && state === "open" ? "text-gm-ink-dim" : ""}`}>
             {state === "used" && <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
@@ -82,9 +82,7 @@ export function ToolboxStrip({
             <ScrollRow className="flex items-center gap-1.5 px-3 py-1.5">
                 {groups.map((group, index) => (
                     <div key={group.id} role="group" aria-label={group.label} className="flex items-center gap-1.5">
-                        {index > 0 && (
-                            <span className="bg-gm-line mx-1 h-6 w-0.5 shrink-0 rounded-full" aria-hidden="true" />
-                        )}
+                        {index > 0 && <span className="bg-gm-line mx-1 h-6 w-px shrink-0" aria-hidden="true" />}
                         {group.tools.map(tool => (
                             <Chip
                                 key={stateKey(tool)}

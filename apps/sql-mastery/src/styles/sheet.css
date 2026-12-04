@@ -301,6 +301,8 @@
    so a cell's own utilities (alignment, colour) still win. */
 @layer components {
     .data-frame {
+        /* Positioned, so screen-reader-only text in a cell stays inside the scrolling frame. */
+        position: relative;
         max-width: 100%;
         overflow: auto;
         border: 2px solid var(--color-gm-line);
