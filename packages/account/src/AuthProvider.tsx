@@ -117,6 +117,8 @@ export function AuthProvider({
             deleteAccount: engine.deleteAccount,
             resetProgress: engine.resetProgress,
             authed: engine.authed,
+            setRole: engine.setRole,
+            adoptRole: engine.adoptRole,
         }),
         [snapshot, enabled, appName, t, engine],
     );

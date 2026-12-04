@@ -13,7 +13,7 @@ import { sanitizeLevels, type LevelEntry, type LevelMap } from "./levels";
  * throws; each call returns a result object, and a network failure is an ordinary outcome.
  */
 
-/** What an account is for. Chosen at registration; teachers run classes in Git Mastery. */
+/** What an account is for. One role for every app: a teacher runs classes in each of them. */
 export type Role = "student" | "teacher";
 
 export interface AuthSuccess {
@@ -57,6 +57,8 @@ export interface ApiFailure {
     retryable: boolean;
     /** Extra detail some endpoints attach, e.g. which username rule was broken. */
     reason?: string;
+    /** On `wrong_app`: the app a class code belongs to, e.g. "git". */
+    app?: string;
 }
 
 export type ApiResult<T> = ({ ok: true } & T) | ApiFailure;
@@ -102,6 +104,12 @@ export interface AccountClient {
     changeUsername(token: string, newUsername: string): Promise<ApiResult<{ username: string }>>;
     /** Deletes the account and the progress of every app saved to it. */
     deleteAccount(token: string, password: string): Promise<ApiResult<Empty>>;
+    /**
+     * Switch between student and teacher. One role for every app. The Worker refuses to make a
+     * teacher who still owns classes a student (`owns_classes`) and a student who is still in a
+     * class a teacher (`member_of_classes`), in any app.
+     */
+    setRole(token: string, role: Role): Promise<ApiResult<{ role: Role }>>;
 
     fetchAppState(token: string): Promise<ApiResult<AppState>>;
     syncApp(token: string, payload: AppSyncPayload): Promise<ApiResult<AppSyncResult>>;
@@ -188,6 +196,7 @@ export function createAccountClient(options: AccountClientOptions): AccountClien
                     // one forever would wedge the queue behind something that can never be accepted.
                     retryable: response.status >= 500 || response.status === 429,
                     reason: typeof payload.reason === "string" ? payload.reason : undefined,
+                    ...(typeof payload.app === "string" ? { app: payload.app } : {}),
                 };
             }
 
@@ -235,6 +244,16 @@ export function createAccountClient(options: AccountClientOptions): AccountClien
             return typeof result.username === "string" ? { ok: true, username: result.username } : BAD_RESPONSE;
         },
         deleteAccount: (token, password) => call<Empty>("/v1/account", { method: "DELETE", token, body: { password } }),
+        async setRole(token, role) {
+            const result = await call<{ role?: unknown }>("/v1/account/role", {
+                method: "POST",
+                token,
+                body: { role },
+            });
+            if (!result.ok) return result;
+            const next = asRole(result.role);
+            return next ? { ok: true, role: next } : BAD_RESPONSE;
+        },
 
         fetchAppState: token => appState(`${appPath}/state`, { token }),
         async syncApp(token, payload) {

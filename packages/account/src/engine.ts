@@ -86,6 +86,13 @@ export interface AccountEngine {
     resetProgress(): Promise<ApiResult<Empty>>;
     /** Runs any authenticated call with this session's token, ending the session on a dead token. */
     authed<T>(call: (token: string) => Promise<ApiResult<T>>): Promise<ApiResult<T>>;
+    /** Switch between student and teacher, for every app at once. Remembered on this device on success. */
+    setRole(role: Role): Promise<ApiResult<{ role: Role }>>;
+    /**
+     * Record a role the Worker reported in passing (with the class list, say) without a request. The
+     * role may have been switched in another app or on another device since this one stored it.
+     */
+    adoptRole(role: Role): void;
 }
 
 export const FLUSH_DEBOUNCE_MS = 1_500;
@@ -309,6 +316,12 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
         void sync();
     };
 
+    const adoptRole = (role: Role) => {
+        if (!token || snapshot.role === role) return;
+        session.update({ role });
+        set({ role });
+    };
+
     const authed = async <T>(call: (token: string) => Promise<ApiResult<T>>): Promise<ApiResult<T>> => {
         const current = token;
         if (!current) return UNAUTHORIZED;
@@ -483,5 +496,11 @@ export function createAccountEngine(options: AccountEngineOptions): AccountEngin
             return { ok: true };
         },
         authed,
+        async setRole(role) {
+            const result = await authed(current => client.setRole(current, role));
+            if (result.ok) adoptRole(result.role);
+            return result;
+        },
+        adoptRole,
     };
 }
