@@ -41,7 +41,7 @@ const de: Record<keyof typeof en, string> = {
     "level.stageOf": "Stufe {stage} von {total}",
     "level.record.note": "Notiz",
     "level.record.commands": "Befehle",
-    "level.objective.done": "erfüllt",
+    "level.objective.done": "erledigt",
     "level.objective.open": "noch offen",
     "level.objectives.count": "{done} von {total} erledigt",
 
