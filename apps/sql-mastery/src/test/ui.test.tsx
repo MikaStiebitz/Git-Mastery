@@ -231,6 +231,15 @@ describe("TablesPanel change marks", () => {
         expect(within(added).getByText("+")).toBeInTheDocument();
         expect(screen.getByText("1 changed in stock")).toBeInTheDocument();
         expect(screen.getByText("1 added")).toBeInTheDocument();
+
+        // Every body cell has its own header: the gutter's header is named, not hidden, so the column
+        // headers do not slide one place against the cells (a screen reader would read "id" as "name").
+        const headers = within(container.querySelector("thead")!).getAllByRole("columnheader");
+        expect(headers[0]).toHaveAccessibleName("Change");
+        expect(headers[1]).toHaveAccessibleName(/^primary key\s*id/);
+        for (const row of container.querySelectorAll("tbody tr")) {
+            expect(within(row as HTMLElement).getAllByRole("cell")).toHaveLength(headers.length);
+        }
     });
 });
 

@@ -17,6 +17,7 @@ const en = {
     "tables.addedCount": "{count} added",
     "tables.removedCount": "{count} deleted",
     "tables.was": "was {before}, now {after}",
+    "tables.markColumn": "Change",
 
     "home.schema.label": "The Byte Shop database: customers, products and orders, linked by their keys",
     "home.schema.tables": "{count} tables",
@@ -48,6 +49,7 @@ const de: Record<keyof typeof en, string> = {
     "tables.addedCount": "{count} neu",
     "tables.removedCount": "{count} gelöscht",
     "tables.was": "vorher {before}, jetzt {after}",
+    "tables.markColumn": "Änderung",
 
     "home.schema.label":
         "Die Datenbank des Byte Shops: Kunden, Produkte und Bestellungen, über ihre Schlüssel verbunden",

@@ -248,8 +248,15 @@ export function TablesPanel({
                         <table className="data-grid">
                             <thead className="sticky top-0 z-10">
                                 <tr>
-                                    {/* The gutter only exists while a row has a mark to show. */}
-                                    {changed && <th scope="col" className="grid-gutter" aria-hidden="true" />}
+                                    {/* The gutter only exists while a row has a mark to show. Its header is named,
+                                        not hidden: a hidden header cell would shift every column header one
+                                        place against the body cells, and a screen reader would read "1" as a
+                                        name. */}
+                                    {changed && (
+                                        <th scope="col" className="grid-gutter">
+                                            <span className="sr-only">{t("tables.markColumn")}</span>
+                                        </th>
+                                    )}
                                     {diff.columns.map((column, index) => {
                                         const meta = info?.columns.find(entry => entry.name === column);
                                         const heading = (
