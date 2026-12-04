@@ -64,7 +64,6 @@ jobs:
               uses: cloudflare/wrangler-action@v4
               with:
                   apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-                  accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
                   workingDirectory: apps/sql-mastery
                   wranglerVersion: "4.136.3"
                   command: deploy

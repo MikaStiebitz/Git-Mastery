@@ -4,6 +4,9 @@
 {
     "$schema": "../../worker/node_modules/wrangler/config-schema.json",
     "name": "sql-mastery",
+    // The Cloudflare account ("Mikkon Studios") that holds the sqlmastery.app zone and the account
+    // Worker. Not a secret; with it here, CI needs only the API token.
+    "account_id": "9e5ad6843121e1ce6d9ea2bb8371be3c",
     "compatibility_date": "2026-12-01",
 
     "assets": {

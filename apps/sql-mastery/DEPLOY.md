@@ -16,14 +16,14 @@ upload with a notice instead of failing.
    Worker (a domain bought through Cloudflare Registrar already is).
 2. **API token.** Cloudflare dashboard → Manage account → Account API tokens → Create token →
    template "Edit Cloudflare Workers". Scope it to this account and the zone `sqlmastery.app`.
-3. **GitHub secrets.** Repository → Settings → Secrets and variables → Actions → New repository
-   secret: `CLOUDFLARE_API_TOKEN` (the token) and `CLOUDFLARE_ACCOUNT_ID` (Workers & Pages → the
-   account ID in the sidebar). The variable `ACCOUNT_API_URL` that Git Mastery's deploy uses is
+3. **GitHub secret.** Repository → Settings → Secrets and variables → Actions → New repository
+   secret `CLOUDFLARE_API_TOKEN` with the token. The account ID is not secret and sits in
+   `wrangler.jsonc`. The variable `ACCOUNT_API_URL` that Git Mastery's deploy uses is
    reused, so sign-in works on both sites.
 4. **First deploy.** Run the workflow by hand or push to `main`. The first `wrangler deploy` creates
    the Worker `sql-mastery`, the DNS record for `sqlmastery.app` and its certificate.
-5. **www.** Optional: DNS → add a proxied `AAAA` record `www` → `100::`, then Rules → Redirect Rules →
-   template "Redirect from WWW to root" for `sqlmastery.app`.
+5. **www.** Done on 2026-12-04: a proxied `A` record `www` → `192.0.2.0` and the Redirect Rule
+   "Redirect from WWW to root" (query string kept) on `sqlmastery.app`.
 6. **Sign-in from the new site.** The account Worker's `ALLOWED_ORIGINS` (`worker/wrangler.jsonc`)
    lists `https://sqlmastery.app`. Deploy the account Worker once after this change, and apply its
    pending D1 migrations first (`worker/README.md`):
