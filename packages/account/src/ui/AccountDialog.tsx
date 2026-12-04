@@ -13,7 +13,19 @@ import {
     type KeyboardEvent,
     type ReactNode,
 } from "react";
-import { AlertTriangle, Check, CloudOff, Loader2, LogOut, RefreshCw, RotateCcw, Trash2, UserRound } from "lucide-react";
+import {
+    AlertTriangle,
+    Check,
+    CloudOff,
+    GraduationCap,
+    Loader2,
+    LogOut,
+    Presentation,
+    RefreshCw,
+    RotateCcw,
+    Trash2,
+    UserRound,
+} from "lucide-react";
 
 import { Button } from "@mastery/ui/button";
 import { cn } from "@mastery/ui/cn";
@@ -22,7 +34,7 @@ import { Input } from "@mastery/ui/input";
 import { Label } from "@mastery/ui/label";
 
 import { useAccount } from "../AuthProvider";
-import type { ApiResult } from "../client";
+import type { ApiResult, Role } from "../client";
 import { passwordProblem, usernameProblem, USERNAME_MAX_LENGTH } from "../rules";
 import { describeAccountError, type AccountTranslate } from "../strings";
 import { PasswordInput } from "./PasswordInput";
@@ -117,6 +129,93 @@ function useUsernameAvailability(username: string, active: boolean): Availabilit
     return availability;
 }
 
+const ROLE_OPTIONS = [
+    { role: "student", icon: GraduationCap, name: "roleStudent", hint: "roleStudentHint" },
+    { role: "teacher", icon: Presentation, name: "roleTeacher", hint: "roleTeacherHint" },
+] as const;
+
+/**
+ * The one question registration asks besides a name and a password: learning or teaching, as in
+ * Git Mastery. A native radio group, so arrow keys, the group's name and the checked state come
+ * from the platform. Nothing is chosen until the person chooses: a default would quietly turn every
+ * teacher who skims the form into a learner. (It can be switched later, on the Classes page.)
+ */
+function RolePicker({
+    value,
+    onChange,
+    invalid,
+    errorId,
+}: {
+    value: Role | null;
+    onChange: (role: Role) => void;
+    invalid: boolean;
+    errorId: string;
+}) {
+    const { t } = useAccount();
+    return (
+        <fieldset aria-describedby={invalid ? errorId : undefined} className="space-y-2.5">
+            <legend className="text-gm-ink-soft mb-2.5 text-sm leading-none font-semibold">{t("roleLabel")}</legend>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+                {ROLE_OPTIONS.map(({ role, icon: Icon, name, hint }) => {
+                    const checked = value === role;
+                    return (
+                        <label
+                            key={role}
+                            className={cn(
+                                "bg-gm-void has-[:focus-visible]:outline-gm-cyan relative block cursor-pointer rounded-[0.75rem] border-2 p-3 transition-colors duration-150 has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-2",
+                                checked
+                                    ? "border-gm-lime-edge"
+                                    : invalid
+                                      ? "border-gm-coral-edge"
+                                      : "border-gm-line hover:border-gm-grape-hi",
+                            )}>
+                            <input
+                                type="radio"
+                                name="account-role"
+                                value={role}
+                                checked={checked}
+                                onChange={() => onChange(role)}
+                                className="sr-only"
+                            />
+                            <span className="flex items-center gap-2.5 pe-7">
+                                <span
+                                    className={cn(
+                                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-[0.5rem] border-2",
+                                        checked
+                                            ? "border-gm-lime-edge bg-gm-lime text-gm-void"
+                                            : "border-gm-grape-edge bg-gm-grape text-gm-ink",
+                                    )}
+                                    aria-hidden="true">
+                                    <Icon className="h-4 w-4" />
+                                </span>
+                                <span className="text-gm-ink min-w-0 text-base leading-snug font-semibold">
+                                    {t(name)}
+                                </span>
+                            </span>
+                            <span className="text-gm-ink-dim mt-2 block text-xs leading-relaxed text-pretty">
+                                {t(hint)}
+                            </span>
+                            {checked && (
+                                <span
+                                    className="border-gm-lime-edge bg-gm-lime text-gm-void absolute end-3 top-3.5 flex h-6 w-6 items-center justify-center rounded-full border-2"
+                                    aria-hidden="true">
+                                    <Check className="h-3.5 w-3.5" strokeWidth={4} />
+                                </span>
+                            )}
+                        </label>
+                    );
+                })}
+            </div>
+            {invalid && (
+                <p id={errorId} role="alert" className="text-gm-coral flex items-center gap-1.5 text-sm">
+                    <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    {t("roleRequired")}
+                </p>
+            )}
+        </fieldset>
+    );
+}
+
 function AuthForm({
     mode,
     onDone,
@@ -138,6 +237,8 @@ function AuthForm({
     const [submitted, setSubmitted] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [role, setRole] = useState<Role | null>(null);
+    const [roleMissing, setRoleMissing] = useState(false);
     const usernameRef = useRef<HTMLInputElement>(null);
     const passwordRef = useRef<HTMLInputElement>(null);
 
@@ -167,8 +268,13 @@ function AuthForm({
             passwordRef.current?.focus();
             return;
         }
+        if (registering && role === null) {
+            setRoleMissing(true);
+            return;
+        }
         setBusy(true);
-        const result = registering ? await register(username, password) : await signIn(username, password);
+        const result =
+            registering && role !== null ? await register(username, password, role) : await signIn(username, password);
         setBusy(false);
         if (result.ok) onDone();
         else setError(describeAccountError(t, result.code, result.reason));
@@ -270,6 +376,18 @@ function AuthForm({
                     )}
                 </div>
             </div>
+
+            {registering && (
+                <RolePicker
+                    value={role}
+                    onChange={next => {
+                        setRole(next);
+                        setRoleMissing(false);
+                    }}
+                    invalid={roleMissing}
+                    errorId={`${ids}-role-error`}
+                />
+            )}
 
             {registering && (
                 // Said plainly and up front, because there is no email and therefore no way back.

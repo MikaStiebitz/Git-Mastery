@@ -20,6 +20,9 @@ upload with a notice instead of failing.
    secret `CLOUDFLARE_API_TOKEN` with the token. The account ID is not secret and sits in
    `wrangler.jsonc`. The variable `ACCOUNT_API_URL` that Git Mastery's deploy uses is
    reused, so sign-in works on both sites.
+   Web Analytics: the site `sqlmastery.app` exists in the Cloudflare dashboard (Analytics & Logs → Web
+   Analytics, set to "Enable with JS Snippet installation"), and its public token is the default in
+   `deploy-sql.yml`. Set the repository variable `SQL_CLOUDFLARE_ANALYTICS_TOKEN` to use another one.
 4. **First deploy.** Run the workflow by hand or push to `main`. The first `wrangler deploy` creates
    the Worker `sql-mastery`, the DNS record for `sqlmastery.app` and its certificate.
 5. **www.** Done on 2026-12-04: a proxied `A` record `www` → `192.0.2.0` and the Redirect Rule

@@ -331,7 +331,7 @@ describe("Home", () => {
 });
 
 describe("Navbar", () => {
-    it("keeps the XP readout on a phone", () => {
+    it("keeps the XP and coin readout on a phone, as one link to the shop", () => {
         localStorage.setItem(
             "sql-mastery-progress",
             JSON.stringify({ version: 1, levels: { "select-all": { stars: 3, at: "2026-01-01T00:00:00Z" } } }),
@@ -341,10 +341,15 @@ describe("Navbar", () => {
                 <Navbar />
             </LanguageProvider>,
         );
-        const readout = screen.getByText("10 XP").closest("[aria-live]")!;
+        const readout = screen.getByText("10 XP").closest("a")!;
+        expect(readout).toHaveAttribute("href", "/shop");
         expect(readout.className).not.toMatch(/(^|\s)hidden(\s|$)/);
-        // The phone version shows the number on its own, stacked over "XP".
-        expect(within(readout as HTMLElement).getByText("10")).toBeInTheDocument();
+        // The phone version shows the numbers on their own, stacked over "XP" and a coin: 10 XP, 15 coins.
+        const phone = readout.querySelector("span.sm\\:hidden") as HTMLElement;
+        expect(within(phone).getByText("10")).toBeInTheDocument();
+        expect(within(phone).getByText("15")).toBeInTheDocument();
+        // Screen readers get one sentence.
+        expect(within(readout).getByText("10 XP, 15 coins. Open the shop.")).toBeInTheDocument();
         localStorage.clear();
     });
 });

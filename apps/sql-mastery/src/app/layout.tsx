@@ -4,9 +4,13 @@ import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
 import { Bungee } from "next/font/google";
+import Script from "next/script";
 
 import { AccountRoot } from "~/components/account/AccountRoot";
+import { ShopEffects } from "~/components/shop/ShopEffects";
 import { DocumentLanguage, LanguageProvider } from "~/contexts/LanguageContext";
+import { CLOUDFLARE_ANALYTICS_TOKEN } from "~/env";
+import { SHOP_BOOT_SCRIPT } from "~/lib/shop";
 import { SITE_URL } from "~/lib/site";
 import { en } from "~/translations/en";
 
@@ -34,10 +38,26 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
     return (
-        <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable} ${bungee.variable}`}>
+        // suppressHydrationWarning: the boot script below may put the shop's attributes on <html> before React hydrates.
+        <html
+            lang="en"
+            className={`${GeistSans.variable} ${GeistMono.variable} ${bungee.variable}`}
+            suppressHydrationWarning>
             <body className="dark bg-gm-void overflow-x-hidden">
+                {/* First in <body>: the learner's theme is on <html> before anything is painted. */}
+                <script dangerouslySetInnerHTML={{ __html: SHOP_BOOT_SCRIPT }} />
+                {CLOUDFLARE_ANALYTICS_TOKEN ? (
+                    // Cloudflare Web Analytics: cookie-free page views, no personal data. Only in a
+                    // build that was given the site token (deploy-sql.yml), never in development.
+                    <Script
+                        defer
+                        src="https://static.cloudflareinsights.com/beacon.min.js"
+                        data-cf-beacon={JSON.stringify({ token: CLOUDFLARE_ANALYTICS_TOKEN })}
+                    />
+                ) : null}
                 <LanguageProvider>
                     <DocumentLanguage />
+                    <ShopEffects />
                     <AccountRoot>{children}</AccountRoot>
                 </LanguageProvider>
             </body>
