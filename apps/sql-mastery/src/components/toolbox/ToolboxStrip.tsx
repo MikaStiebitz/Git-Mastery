@@ -57,8 +57,8 @@ function Chip({
 }
 
 /**
- * The toolbox as a row of chips above the console's input: the level's keywords, the ones learned
- * earlier, then the level's tables and columns. A tap writes the keyword's template at the caret.
+ * The toolbox as a row of chips above the SQL editor: the level's keywords, the ones learned
+ * earlier, then the level's tables and columns. A tap writes the keyword's template at the cursor.
  */
 export function ToolboxStrip({
     toolbox,

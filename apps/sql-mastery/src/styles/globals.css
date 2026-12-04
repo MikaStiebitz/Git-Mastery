@@ -40,13 +40,6 @@
     }
 }
 
-/* The console's input grows with the statement but never past a few lines. */
-@utility sql-input {
-    field-sizing: content;
-    min-height: 1.6em;
-    max-height: 9.6em;
-}
-
 /* Geist Mono draws `<=`, `>=` and `<>` as single ligature glyphs (≤ ≥ ◇). In a course that
    teaches people what to type, every character has to look like the key that makes it. */
 @layer base {

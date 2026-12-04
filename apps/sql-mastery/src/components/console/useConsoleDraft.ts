@@ -1,60 +1,74 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 /**
- * What is typed in the console's input but not run yet, with the caret. It lives outside the input
- * so that other parts of the page can write into it: a toolbox chip inserts a keyword at the caret,
- * the builder hands over a finished statement.
+ * What the editor needs to offer the draft: its selection, and a way to write into it. The editor
+ * (CodeMirror, loaded lazily) registers one while it is mounted, so the draft itself stays free of
+ * editor code.
+ */
+export interface EditorHandle {
+    /** The main selection as [from, to]; a caret when they are equal. */
+    getSelection: () => [number, number];
+    /** Makes the document `text` with [start, end) selected, as one undoable change. */
+    replace: (text: string, start: number, end: number) => void;
+    focus: () => void;
+}
+
+/**
+ * What is written in the SQL editor. It lives outside the editor so that other parts of the page
+ * can write into it: a toolbox chip inserts a keyword at the cursor, the builder hands over a
+ * finished statement, the history brings back an earlier one. With a `storageKey`, the text is kept
+ * on this device, so a level's query is still there after a reload.
  */
 export interface ConsoleDraft {
     text: string;
-    /** The console's input; the draft reads the caret from it and puts the selection back. */
-    inputRef: RefObject<HTMLTextAreaElement | null>;
-    /** The learner typed: the browser has already placed the caret. */
+    /** The editor while it is mounted. */
+    editorRef: RefObject<EditorHandle | null>;
+    /** The learner typed: the editor already shows it. */
     type: (value: string) => void;
     /** Replaces the text and selects [start, end); a caret when they are equal. Defaults to the end. */
     setDraft: (value: string, start?: number, end?: number) => void;
     /**
-     * Writes `snippet` in place of the selection, or at the end when the input is not there, and
-     * selects what `place` says (from the text before the selection). Focuses the input.
+     * Writes what `place` returns in place of the selection, or at the end when the editor is not
+     * there, and selects what `place` says. Focuses the editor.
      */
     insertAtCaret: (
         place: (text: string, start: number, end: number) => { text: string; selection: [number, number] },
     ) => void;
+    focus: () => void;
 }
 
-export function useConsoleDraft(): ConsoleDraft {
-    const [text, setText] = useState("");
-    const inputRef = useRef<HTMLTextAreaElement>(null);
+function readStored(key: string | undefined): string {
+    if (!key) return "";
+    try {
+        return localStorage.getItem(key) ?? "";
+    } catch {
+        return "";
+    }
+}
+
+export function useConsoleDraft(storageKey?: string): ConsoleDraft {
+    const [text, setText] = useState(() => readStored(storageKey));
+    const editorRef = useRef<EditorHandle | null>(null);
     /** The latest text, for callbacks that run before React has re-rendered. */
     const textRef = useRef(text);
     textRef.current = text;
-    /** Where the selection goes once React has written a programmatic change into the input. */
-    const pending = useRef<[number, number] | null>(null);
 
-    useLayoutEffect(() => {
-        const input = inputRef.current;
-        if (input && pending.current) {
-            [input.selectionStart, input.selectionEnd] = pending.current;
-            pending.current = null;
+    useEffect(() => {
+        if (!storageKey) return;
+        try {
+            if (text.trim()) localStorage.setItem(storageKey, text);
+            else localStorage.removeItem(storageKey);
+        } catch {
+            // Storage blocked or full: the draft lasts for this page only.
         }
-    }, [text]);
+    }, [storageKey, text]);
 
-    /**
-     * When the text does not change, React skips the render, so the selection is placed right away
-     * instead of waiting for one: a selection left pending would jump back on the next keystroke and
-     * scramble what the learner types.
-     */
     const setDraft = useCallback((value: string, start = value.length, end = start) => {
-        const input = inputRef.current;
-        if (value === textRef.current) {
-            if (input) [input.selectionStart, input.selectionEnd] = [start, end];
-            return;
-        }
         textRef.current = value;
         setText(value);
-        pending.current = [start, end];
+        editorRef.current?.replace(value, start, end);
     }, []);
 
     const type = useCallback((value: string) => {
@@ -62,19 +76,21 @@ export function useConsoleDraft(): ConsoleDraft {
         setText(value);
     }, []);
 
+    const focus = useCallback(() => editorRef.current?.focus(), []);
+
     const insertAtCaret = useCallback<ConsoleDraft["insertAtCaret"]>(
         place => {
-            const input = inputRef.current;
             const current = textRef.current;
-            // A textarea keeps its selection after it loses focus, so a tap on a chip still knows it.
-            const start = input ? input.selectionStart : current.length;
-            const end = input ? input.selectionEnd : current.length;
+            const [start, end] = editorRef.current?.getSelection() ?? [current.length, current.length];
             const result = place(current, start, end);
-            input?.focus({ preventScroll: true });
             setDraft(result.text, ...result.selection);
+            editorRef.current?.focus();
         },
         [setDraft],
     );
 
-    return useMemo(() => ({ text, inputRef, type, setDraft, insertAtCaret }), [text, type, setDraft, insertAtCaret]);
+    return useMemo(
+        () => ({ text, editorRef, type, setDraft, insertAtCaret, focus }),
+        [text, type, setDraft, insertAtCaret, focus],
+    );
 }
