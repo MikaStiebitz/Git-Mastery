@@ -13,6 +13,8 @@ import { Palette, Lock, Check } from "lucide-react";
 import { useTerminalTheme } from "~/contexts/TerminalThemeContext";
 import { useLanguage } from "~/contexts/LanguageContext";
 import { useSeasonalEvent } from "~/hooks/useSeasonalEvent";
+import { useSponsor } from "~/components/SponsorDialog";
+import { supporterCodesConfigured } from "~/lib/supporter/code";
 import { eventForTheme, formatEventDate, lastDayOf, seasonalOffer } from "~/lib/seasonalEvents";
 import { SEASON_ICONS, themeName } from "~/components/seasonal/seasonMeta";
 
@@ -25,17 +27,26 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
     const { currentTheme, availableThemes, setTheme, isThemeUnlocked } = useTerminalTheme();
     const { t, language } = useLanguage();
     const { live, now } = useSeasonalEvent();
+    const { openSponsor } = useSponsor();
 
     // A limited theme appears here once it is owned, for good, or while its event is selling it —
     // the same rule the shop uses (`seasonalOffer`). The rest of the year an unowned one would be a
     // locked tile with no way to unlock it; the shop is where it is teased, with the date it comes
     // back.
     const themes = availableThemes.filter(theme => {
+        // The supporters' theme is only on offer once supporter codes can be redeemed at all.
+        if (theme.supporter) return isThemeUnlocked(theme.id) || supporterCodesConfigured();
         const event = eventForTheme(theme.id);
         return !event || seasonalOffer(event, isThemeUnlocked(theme.id), now) !== "teaser";
     });
 
     const handleThemeSelect = (themeId: string) => {
+        // A locked supporter theme is a door to the sponsor dialog, which says how to get it.
+        if (!isThemeUnlocked(themeId) && availableThemes.find(theme => theme.id === themeId)?.supporter) {
+            onClose();
+            openSponsor();
+            return;
+        }
         if (isThemeUnlocked(themeId)) {
             setTheme(themeId);
             onClose();
@@ -78,7 +89,7 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                                 aria-pressed={isActive}
                                 // aria-disabled rather than disabled, so a locked tile stays in the tab
                                 // order and its hint is read out; the click handler ignores it.
-                                aria-disabled={!isUnlocked || undefined}
+                                aria-disabled={(!isUnlocked && !theme.supporter) || undefined}
                                 aria-describedby={isUnlocked ? undefined : hintId}
                                 onClick={() => handleThemeSelect(theme.id)}
                                 className={`gm-inset focus-visible:outline-gm-cyan cursor-pointer p-4 text-start transition-[transform,box-shadow,border-color] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-2 aria-disabled:cursor-not-allowed motion-reduce:transition-[border-color] ${
@@ -154,12 +165,14 @@ export function TerminalThemeSwitcher({ isOpen, onClose }: TerminalThemeSwitcher
                                         className={`text-gm-ink-dim mt-2 text-xs ${
                                             wide ? "sm:col-start-1 sm:row-start-2 sm:self-start" : ""
                                         }`}>
-                                        {event && live?.event.id === event.id
-                                            ? t("season.switcherHint").replace(
-                                                  "{date}",
-                                                  formatEventDate(lastDayOf(live.window), language),
-                                              )
-                                            : t("themes.unlockHint")}
+                                        {theme.supporter
+                                            ? t("support.theme.hint")
+                                            : event && live?.event.id === event.id
+                                              ? t("season.switcherHint").replace(
+                                                    "{date}",
+                                                    formatEventDate(lastDayOf(live.window), language),
+                                                )
+                                              : t("themes.unlockHint")}
                                     </p>
                                 )}
                             </button>

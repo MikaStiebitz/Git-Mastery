@@ -50,6 +50,7 @@ import { useLevelTelemetry } from "~/hooks/useLevelTelemetry";
 import { ClassBanner } from "~/components/classroom/ClassBanner";
 import { useClassGraphPolicy } from "~/hooks/useClassGraphPolicy";
 import { ShareLevelButton } from "~/components/share/ShareButtons";
+import { SupportCard } from "~/components/support/SupportCard";
 
 // Dynamically import Terminal component with SSR disabled
 const Terminal = dynamic(() => import("~/components/Terminal").then(mod => ({ default: mod.Terminal })), {
@@ -584,6 +585,9 @@ function LevelPageContent() {
 
                         {isLevelCompleted && <ShareLevelButton className="sm:min-w-[10rem] sm:flex-1" />}
                     </div>
+
+                    {/* The ask for support, small, right after a solved level (it keeps its own schedule). */}
+                    <SupportCard enabled={isLevelCompleted} />
 
                     {/* Hints Section */}
                     {showHints && (

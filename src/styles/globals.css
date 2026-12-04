@@ -580,6 +580,38 @@
         0 0 22px -8px rgb(255 155 61 / 0.5);
 }
 
+/* ── Barista · the supporters' thank-you ────────────────────────────────────
+   A dark roast: a bezel that runs crema to espresso, with one pale glint of
+   steamed milk lapping it. Not sold, not earned by playing — it is the
+   thank-you for supporting the project (src/lib/supporter), so it sits apart
+   from the three coin-priced themes. Same contract as the rest: the light
+   lives in the bezel, nothing glows behind the output. */
+.gm-term-barista {
+    --gm-term-ring-width: 3px;
+    --gm-term-spin: 12s;
+    --gm-term-ring: linear-gradient(
+        158deg,
+        #f3dcc0 0%,
+        #c98f5a 16%,
+        #5a3a27 40%,
+        #2b1a12 64%,
+        #a86f3f 84%,
+        #ecd0ae 100%
+    );
+    --gm-term-sweep: conic-gradient(
+        from 0turn at 50% 50%,
+        transparent 0deg,
+        rgb(255 244 228 / 0.95) 7deg,
+        rgb(224 169 109 / 0.35) 24deg,
+        transparent 58deg,
+        transparent 360deg
+    );
+    box-shadow:
+        0 6px 0 #24160f,
+        0 0 0 1px rgb(224 169 109 / 0.16),
+        0 0 20px -8px rgb(224 169 109 / 0.42);
+}
+
 /* Reduced motion: the snow is weather, so it goes. The glints park with the
    gold one below. */
 @media (prefers-reduced-motion: reduce) {

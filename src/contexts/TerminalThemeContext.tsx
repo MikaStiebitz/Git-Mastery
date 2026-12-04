@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react";
+import { useSupporter } from "~/lib/supporter/store";
 
 export interface TerminalTheme {
     id: string;
@@ -22,6 +23,8 @@ export interface TerminalTheme {
         warning: string;
     };
     locked?: boolean;
+    /** Unlocked by being a supporter (src/lib/supporter), not by buying it. */
+    supporter?: boolean;
 }
 
 const TERMINAL_THEMES: TerminalTheme[] = [
@@ -164,6 +167,27 @@ const TERMINAL_THEMES: TerminalTheme[] = [
         },
         locked: true,
     },
+    // The supporters' theme. Not in the shop and not for coins: a thank-you, so a visitor who has
+    // not redeemed a supporter code sees it locked, with a way to the sponsor dialog. Same rule as
+    // every theme above: the identity is the bezel and the accents, body text stays readable.
+    {
+        id: "barista-terminal",
+        name: "Barista",
+        frameClass: "gm-term-barista",
+        colors: {
+            // Latte-cream text on a dark roast; caramel for the prompt, steamed-milk mint for success.
+            background: "#17100c",
+            text: "#f1e4d4",
+            accent: "#e8b27a",
+            border: "#4a3426",
+            prompt: "#f0a45d",
+            success: "#9fe0b4",
+            error: "#ff8a7a",
+            warning: "#f2c46b",
+        },
+        locked: true,
+        supporter: true,
+    },
 ];
 
 /** A theme by id, for previews of a theme the player may not own yet (the shop, the event banner). */
@@ -187,6 +211,7 @@ interface TerminalThemeProviderProps {
 
 export function TerminalThemeProvider({ children, purchasedItems }: TerminalThemeProviderProps) {
     const [currentThemeId, setCurrentThemeId] = useState<string>("default");
+    const isSupporter = useSupporter() !== null;
 
     // Load saved theme from localStorage
     useEffect(() => {
@@ -207,6 +232,7 @@ export function TerminalThemeProvider({ children, purchasedItems }: TerminalThem
 
     const isThemeUnlocked = (themeId: string): boolean => {
         if (themeId === "default") return true;
+        if (TERMINAL_THEMES.find(theme => theme.id === themeId)?.supporter) return isSupporter;
         return purchasedItems.includes(themeId);
     };
 
@@ -216,7 +242,9 @@ export function TerminalThemeProvider({ children, purchasedItems }: TerminalThem
         }
     };
 
-    const currentTheme = TERMINAL_THEMES.find(theme => theme.id === currentThemeId) ?? TERMINAL_THEMES[0]!;
+    // A supporter theme saved in this browser does not outlive the supporter record.
+    const savedTheme = TERMINAL_THEMES.find(theme => theme.id === currentThemeId);
+    const currentTheme = savedTheme && (!savedTheme.supporter || isSupporter) ? savedTheme : TERMINAL_THEMES[0]!;
 
     const value = {
         currentTheme,
