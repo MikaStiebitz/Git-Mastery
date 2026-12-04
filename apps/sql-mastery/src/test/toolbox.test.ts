@@ -108,6 +108,21 @@ describe("getToolbox", () => {
         expect(ids(names)).toEqual(["customers", "orders"]);
     });
 
+    it("inserts a name that needs quotes with its quotes", () => {
+        const level: ToolboxLevel = {
+            task: { solution: 'SELECT "unit price" FROM "order";' },
+            goal: { en: "", de: "" },
+            lesson: { en: "", de: "" },
+            focusTable: "order",
+        };
+        const schema = [{ name: "order", columns: [{ name: "unit price" }, { name: "id" }] }];
+        expect(getToolbox(level, [], schema).names.map(tool => [tool.id, tool.template])).toEqual([
+            ["order", '"order"'],
+            ["unit price", '"unit price"'],
+            ["id", "id"],
+        ]);
+    });
+
     it("uses a level's own list when it has one", () => {
         const level = { ...findLevel("where")!.level, toolbox: ["where", "and", "unknown"] };
         expect(levelKeywords(level)).toEqual(["WHERE", "AND"]);

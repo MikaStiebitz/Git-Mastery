@@ -146,12 +146,59 @@ describe("QueryBuilder", () => {
         expect(yes).toHaveFocus();
         expect(onRun).not.toHaveBeenCalled();
 
-        fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+        // A click moves the focus onto Cancel, as in a browser; it comes back to Run, not to the
+        // button that happens to take Cancel's place.
+        const cancel = screen.getByRole("button", { name: "Cancel" });
+        cancel.focus();
+        fireEvent.click(cancel);
         expect(screen.getByRole("button", { name: "Run" })).toHaveFocus();
 
         fireEvent.click(screen.getByRole("button", { name: "Run" }));
         fireEvent.click(await screen.findByRole("button", { name: "Yes, run it" }));
         expect(onRun).toHaveBeenCalledWith("DELETE FROM products;");
+        expect(screen.getByRole("button", { name: "Run" })).toHaveFocus();
+    });
+
+    it("does not call an UPDATE or DELETE an INSERT when the rows cannot be counted, and Escape cancels", async () => {
+        const { onRun } = renderBuilder(emptyModel("delete", "products"));
+        fakeEngine.exec.mockRejectedValueOnce(new Error("worker restarted"));
+        fireEvent.click(screen.getByRole("button", { name: "Run" }));
+        const yes = await screen.findByRole("button", { name: "Yes, run it" });
+        expect(screen.getByText(/Every row that matches will be affected/)).toBeInTheDocument();
+        expect(screen.queryByText(/new row/)).not.toBeInTheDocument();
+
+        fireEvent.keyDown(yes, { key: "Escape" });
+        expect(screen.queryByRole("button", { name: "Yes, run it" })).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Run" })).toHaveFocus();
+        expect(onRun).not.toHaveBeenCalled();
+    });
+
+    it("keeps Run focusable while a statement runs, and does not run twice", () => {
+        const onRun = vi.fn();
+        render(
+            <LanguageProvider>
+                <QueryBuilder
+                    model={emptyModel("select", "products")}
+                    onChange={() => {}}
+                    schema={SCHEMA}
+                    dbId={1}
+                    dataVersion={0}
+                    disabled={false}
+                    busy
+                    onRun={onRun}
+                    onOpenInConsole={() => {}}
+                    onStartOver={() => {}}
+                    armed={undefined}
+                    onArm={() => {}}
+                />
+            </LanguageProvider>,
+        );
+        const run = screen.getByRole("button", { name: "Run" });
+        // A disabled button would drop the focus to the page each time Run is pressed.
+        expect(run).toBeEnabled();
+        expect(run).toHaveAttribute("aria-disabled", "true");
+        fireEvent.click(run);
+        expect(onRun).not.toHaveBeenCalled();
     });
 
     it("switches the kind of statement and keeps the table", () => {

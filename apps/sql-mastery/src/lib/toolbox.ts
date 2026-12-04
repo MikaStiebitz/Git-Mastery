@@ -2,6 +2,8 @@ import { lex, significant, type SqlTask } from "@mastery/sql-engine";
 
 import type { Localized } from "~/content/types";
 
+import { sqlName } from "./sqlText";
+
 /**
  * The toolbox ("Werkzeugkasten"): the SQL a level needs, as chips that write a template into the
  * console, plus what earlier levels taught. SQL Mastery's counterpart of Git Mastery's level hand
@@ -231,11 +233,24 @@ export function getToolbox(
     const names: Tool[] = [];
     const seen = new Set<string>();
     for (const table of tables) {
-        names.push({ id: table.name, kind: "table", template: table.name, required: false, inSolution: false });
+        // A name that needs quotes (`"order"`, `"unit price"`) is inserted with them.
+        names.push({
+            id: table.name,
+            kind: "table",
+            template: sqlName(table.name),
+            required: false,
+            inSolution: false,
+        });
         for (const column of table.columns) {
             if (seen.has(column.name)) continue;
             seen.add(column.name);
-            names.push({ id: column.name, kind: "column", template: column.name, required: false, inSolution: false });
+            names.push({
+                id: column.name,
+                kind: "column",
+                template: sqlName(column.name),
+                required: false,
+                inSolution: false,
+            });
         }
     }
 

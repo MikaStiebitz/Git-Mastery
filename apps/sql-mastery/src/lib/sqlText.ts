@@ -56,5 +56,11 @@ export const isTextType = (declared: string | undefined) => /CHAR|CLOB|TEXT/.tes
  */
 export function sqlLiteral(value: string, declared?: string): string {
     if (looksNumeric(value) && !isTextType(declared)) return value.trim();
+    // A decimal comma (`24,99`) in a number column: what a German keyboard, and the decimal keypad
+    // of a phone set to German, writes. SQL only knows the dot, and the text '24,99' would never
+    // equal or sort like the number. Three digits after the comma read as a thousands separator
+    // (`1,000`) as easily, so those are left alone.
+    const comma = /^\s*([+-]?\d+),(\d{1,2}|\d{4,})\s*$/.exec(value);
+    if (comma && isNumericType(declared)) return `${comma[1]}.${comma[2]}`;
     return sqlString(value);
 }

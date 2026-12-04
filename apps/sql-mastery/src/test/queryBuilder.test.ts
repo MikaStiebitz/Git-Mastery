@@ -62,6 +62,16 @@ describe("sqlText", () => {
         expect(sqlLiteral("0x10", "INTEGER")).toBe("'0x10'");
     });
 
+    it("reads a decimal comma in a number column as the decimal point", () => {
+        // The decimal keypad of a phone set to German only has a comma.
+        expect(sqlLiteral("24,99", "REAL")).toBe("24.99");
+        expect(sqlLiteral(" -1,5 ", "NUMERIC")).toBe("-1.5");
+        // Text stays text, and `1,000` could as well be a thousand.
+        expect(sqlLiteral("24,99", "TEXT")).toBe("'24,99'");
+        expect(sqlLiteral("24,99", undefined)).toBe("'24,99'");
+        expect(sqlLiteral("1,000", "INTEGER")).toBe("'1,000'");
+    });
+
     it("reads numeric affinity like SQLite", () => {
         expect(isNumericType("INTEGER")).toBe(true);
         expect(isNumericType("DECIMAL(10,2)")).toBe(true);

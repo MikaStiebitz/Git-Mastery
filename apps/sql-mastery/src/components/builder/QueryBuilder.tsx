@@ -67,7 +67,8 @@ interface ActiveValue {
 
 interface ConfirmState {
     sql: string;
-    /** Rows an UPDATE or DELETE would hit; absent for an INSERT. */
+    insert: boolean;
+    /** Rows an UPDATE or DELETE would hit; absent for an INSERT, or when they could not be counted. */
     rows?: number;
     allRows: boolean;
 }
@@ -78,8 +79,9 @@ export interface QueryBuilderProps {
     schema: TableInfo[];
     dbId: number | undefined;
     dataVersion: number;
-    /** The database is not ready, or a statement is running. */
+    /** The database is not ready. */
     disabled: boolean;
+    /** A statement is running. */
     busy: boolean;
     /** Runs the statement in the console, exactly like a typed one. */
     onRun: (sql: string) => void;
@@ -148,6 +150,8 @@ export function QueryBuilder({
     const [confirm, setConfirm] = useState<ConfirmState>();
     const confirmRef = useRef<HTMLButtonElement>(null);
     const runRef = useRef<HTMLButtonElement>(null);
+    /** The confirmation closed: Run comes back in its place and takes the focus. */
+    const returnFocus = useRef(false);
 
     const tables = schema.map(table => table.name);
     const info = schema.find(table => table.name === model.table);
@@ -163,6 +167,8 @@ export function QueryBuilder({
     useEffect(() => setConfirm(undefined), [sql]);
     useEffect(() => {
         if (confirm) confirmRef.current?.focus();
+        else if (returnFocus.current) runRef.current?.focus();
+        returnFocus.current = false;
     }, [confirm]);
 
     const isArmed = (slot: PickSlot) =>
@@ -642,7 +648,7 @@ export function QueryBuilder({
             return;
         }
         if (model.kind === "insert") {
-            setConfirm({ sql, allRows: false });
+            setConfirm({ sql, insert: true, allRows: false });
             return;
         }
         let rows: number | undefined;
@@ -653,12 +659,14 @@ export function QueryBuilder({
             const value = outcome?.ok ? outcome.results[0]?.rows[0]?.[0] : undefined;
             if (value !== undefined) rows = Number(value);
         }
-        setConfirm({ sql, rows, allRows: model.where.length === 0 });
+        setConfirm({ sql, insert: false, rows, allRows: model.where.length === 0 });
     };
 
+    // Run is not rendered while the confirmation is open, so it can only take the focus back once
+    // the confirmation is gone.
     const closeConfirm = () => {
+        returnFocus.current = true;
         setConfirm(undefined);
-        runRef.current?.focus();
     };
 
     return (
@@ -723,8 +731,12 @@ export function QueryBuilder({
 
             {confirm ? (
                 <div
+                    key="confirm"
                     role="group"
                     aria-labelledby={`${baseId}-confirm`}
+                    onKeyDown={event => {
+                        if (event.key === "Escape") closeConfirm();
+                    }}
                     className="border-gm-coral-edge bg-gm-deep flex flex-col gap-3 rounded-[0.85rem] border-2 p-3">
                     <div className="flex items-start gap-2">
                         <TriangleAlert className="text-gm-coral mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -733,13 +745,15 @@ export function QueryBuilder({
                                 {t("builder.confirm.title")}
                             </p>
                             <p className="text-gm-ink-soft">
-                                {confirm.rows === undefined
+                                {confirm.insert
                                     ? t("builder.confirm.insert")
-                                    : confirm.rows === 0
-                                      ? t("builder.confirm.noRows")
-                                      : confirm.rows === 1
-                                        ? t("builder.confirm.oneRow")
-                                        : t("builder.confirm.rows", { count: confirm.rows })}{" "}
+                                    : confirm.rows === undefined
+                                      ? t("builder.confirm.uncounted")
+                                      : confirm.rows === 0
+                                        ? t("builder.confirm.noRows")
+                                        : confirm.rows === 1
+                                          ? t("builder.confirm.oneRow")
+                                          : t("builder.confirm.rows", { count: confirm.rows })}{" "}
                                 {confirm.allRows && confirm.rows !== 0 && t("builder.confirm.allRows")}
                             </p>
                             <p className="text-gm-ink-dim mt-1 text-xs">{t("builder.confirm.undo")}</p>
@@ -763,7 +777,7 @@ export function QueryBuilder({
                     </div>
                 </div>
             ) : (
-                <div className="flex flex-col gap-2">
+                <div key="actions" className="flex flex-col gap-2">
                     {problems.length > 0 && (
                         <p id={problemId} className="text-gm-ink-dim text-xs">
                             {t(`builder.problem.${problems[0]!}`)}
@@ -774,7 +788,10 @@ export function QueryBuilder({
                             ref={runRef}
                             type="button"
                             onClick={() => void run()}
-                            disabled={!canRun}
+                            // Only marked while a statement runs: a disabled button drops the focus,
+                            // and a keyboard user would land at the top of the page after every run.
+                            disabled={problems.length > 0 || disabled}
+                            aria-disabled={busy || undefined}
                             aria-describedby={problems.length > 0 ? problemId : undefined}>
                             {busy ? (
                                 <Loader2
