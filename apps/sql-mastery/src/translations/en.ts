@@ -34,7 +34,6 @@ export const en = {
     "home.start": "Start learning",
     "home.continue": "Continue",
     "home.playground": "Playground",
-    "home.demoLabel": "A query running in SQL Mastery",
     "home.demoPath": "byte-shop.db",
     "home.stats.xp": "XP",
     "home.stats.completed": "Levels done",

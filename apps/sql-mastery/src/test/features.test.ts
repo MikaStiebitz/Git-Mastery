@@ -4,7 +4,9 @@ import { createNodeSandboxFactory } from "@mastery/sql-engine/node";
 import { describe, expect, it } from "vitest";
 
 import { FEATURE_DEMO } from "~/components/home/Features";
+import { HERO_DEMOS } from "~/components/home/SchemaHero";
 import { findCourse, hiddenSeed, visibleSeed } from "~/content";
+import { BYTE_SHOP_ENTITIES, type EntityName } from "~/lib/learn/erLayout";
 
 /**
  * The home page shows three console moments. They are only worth showing if they are true, so each
@@ -54,5 +56,25 @@ describe("home page examples", () => {
         expect(await names(hiddenSeed(course), query)).toEqual(hidden);
         const reallySoldOut = await names(hiddenSeed(course), soldOut);
         expect(hidden.filter(name => !reallySoldOut.includes(name))).toEqual(wrong);
+    });
+});
+
+describe("title screen schema", () => {
+    it("runs every attract-mode query with the row count it shows", async () => {
+        for (const demo of HERO_DEMOS) {
+            const outcome = await run(visibleSeed(course), demo.query);
+            if (!outcome.ok) throw new Error(outcome.error);
+            expect(outcome.results[0]!.rows.length, demo.query).toBe(demo.rows);
+        }
+    });
+
+    it("only lights up columns the diagram draws, and that the query names", () => {
+        for (const demo of HERO_DEMOS) {
+            for (const name of demo.columns) {
+                const [table, column] = name.split(".") as [EntityName, string];
+                expect(BYTE_SHOP_ENTITIES[table].columns.map(entry => entry.name)).toContain(column);
+                expect(demo.query).toContain(column);
+            }
+        }
     });
 });

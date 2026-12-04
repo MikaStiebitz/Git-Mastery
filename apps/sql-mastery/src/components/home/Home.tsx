@@ -5,14 +5,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
-import { courseLevels, levelPath } from "~/content";
+import { courseLevels, levelCode, levelPath } from "~/content";
 import { currentCourse, EMPTY_PROGRESS, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
 
 import { LearnTeaser } from "../learn/LearnTeaser";
 import { PageLayout } from "../layout/PageLayout";
 import { CourseMap, CourseMapFromUrl } from "./CourseMap";
 import { Features } from "./Features";
-import { HeroDemo } from "./HeroDemo";
+import { SchemaHero } from "./SchemaHero";
 
 const TICKER = [
     "SELECT",
@@ -63,6 +63,7 @@ export function Home() {
     const first = courseLevels(course)[0]!;
 
     const continueHref = levelPath((next ?? first).level.id);
+    const nextEntry = next ?? first;
 
     return (
         <PageLayout>
@@ -108,8 +109,8 @@ export function Home() {
                             </div>
                         </div>
 
-                        <div className="mx-auto w-full max-w-[30rem] lg:ms-auto lg:me-0">
-                            <HeroDemo />
+                        <div className="mx-auto w-full max-w-[32rem] lg:ms-auto lg:me-0">
+                            <SchemaHero />
                         </div>
                     </div>
                 </section>
@@ -122,63 +123,73 @@ export function Home() {
                 </div>
 
                 {/* ── Player HUD ───────────────────────────────────────────── */}
+                {/* One result row on a wide screen (labels as the header row); on a phone a list of
+                    label and value lines, like sqlite's `.mode line`. */}
                 <section className="container mx-auto px-4 pt-20 pb-24 sm:pt-24">
-                    <div className="border-gm-line bg-gm-night flex flex-col overflow-hidden rounded-[1.4rem] border-2 shadow-[0_6px_0_var(--color-gm-line)] xl:flex-row xl:items-stretch">
-                        <dl className="grid flex-1 grid-cols-2 lg:grid-cols-4">
+                    <div className="sheet overflow-hidden shadow-[0_6px_0_var(--color-gm-line)] lg:flex lg:items-stretch">
+                        <dl className="lg:grid lg:flex-1 lg:grid-cols-[repeat(3,minmax(0,0.75fr))_minmax(0,1.5fr)]">
                             {[
                                 {
                                     label: t("home.stats.xp"),
                                     value: hydrated ? String(stats.xp) : "0",
-                                    icon: <Trophy className="h-5 w-5" />,
-                                    tone: "text-gm-gold bg-gm-gold/12",
+                                    icon: <Trophy className="text-gm-gold h-3.5 w-3.5" />,
                                 },
                                 {
                                     label: t("home.stats.completed"),
-                                    value: `${hydrated ? stats.completed : 0}/${stats.total}`,
-                                    icon: <Check className="h-5 w-5" strokeWidth={3} />,
-                                    tone: "text-gm-lime bg-gm-lime/12",
+                                    value: String(hydrated ? stats.completed : 0),
+                                    of: stats.total,
+                                    icon: <Check className="text-gm-lime h-3.5 w-3.5" strokeWidth={3} />,
                                 },
                                 {
                                     label: t("home.stats.stars"),
-                                    value: `${hydrated ? stats.stars : 0}/${stats.total * 3}`,
-                                    icon: <Star className="h-5 w-5 fill-current" />,
-                                    tone: "text-gm-gold bg-gm-gold/12",
+                                    value: String(hydrated ? stats.stars : 0),
+                                    of: stats.total * 3,
+                                    icon: <Star className="text-gm-gold h-3.5 w-3.5 fill-current" />,
                                 },
                                 {
                                     label: t("home.stats.next"),
                                     value:
                                         hydrated && !next ? t("home.stats.allDone") : pick((next ?? first).level.title),
-                                    icon: <Database className="h-5 w-5" />,
-                                    tone: "text-gm-cyan bg-gm-cyan/12",
+                                    meta:
+                                        hydrated && !next
+                                            ? undefined
+                                            : t("home.stats.nextMeta", {
+                                                  code: levelCode(nextEntry),
+                                                  stage: pick(nextEntry.stage.title),
+                                              }),
+                                    icon: <Database className="text-gm-cyan h-3.5 w-3.5" />,
                                     small: true,
                                 },
-                            ].map((stat, index) => (
+                            ].map(stat => (
                                 <div
                                     key={stat.label}
-                                    className={`border-gm-line flex min-w-0 items-center gap-3 px-5 py-5 ${index % 2 === 1 ? "border-s-2" : ""} ${index > 1 ? "border-t-2 lg:border-t-0" : ""} ${index === 2 ? "lg:border-s-2" : ""}`}>
-                                    {/* On a phone the badge would leave the value too little room. */}
-                                    <span
-                                        className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-xl sm:flex ${stat.tone}`}
-                                        aria-hidden="true">
-                                        {stat.icon}
-                                    </span>
-                                    <div className="min-w-0">
-                                        <dt className="text-gm-ink-dim text-sm">{stat.label}</dt>
-                                        {/* A level name wraps instead of being cut, so the next level is always readable. */}
-                                        <dd
-                                            lang={stat.small ? language : undefined}
-                                            className={`text-gm-ink tabular-nums ${stat.small ? "line-clamp-3 text-base leading-snug font-semibold break-words hyphens-auto" : "font-display truncate text-2xl"}`}
-                                            title={stat.small ? stat.value : undefined}>
-                                            {stat.value}
+                                    className="border-gm-rule lg:border-gm-line grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 border-t px-4 py-3 first:border-t-0 lg:flex lg:flex-col lg:border-s lg:border-t-0 lg:p-0 lg:first:border-s-0">
+                                    <dt className="text-gm-ink-dim lg:border-gm-line lg:bg-gm-deep flex items-center gap-1.5 text-sm font-semibold lg:border-b-2 lg:px-4 lg:py-2.5">
+                                        <span aria-hidden="true">{stat.icon}</span>
+                                        {stat.label}
+                                    </dt>
+                                    {/* A level name wraps instead of being cut, so the next level is always readable. */}
+                                    <dd
+                                        lang={stat.small ? language : undefined}
+                                        className={`text-gm-ink text-end tabular-nums lg:px-4 lg:pt-3.5 lg:text-start ${stat.small ? "line-clamp-3 text-base leading-snug font-semibold break-words hyphens-auto" : "font-display truncate text-xl lg:text-2xl"}`}
+                                        title={stat.small ? stat.value : undefined}>
+                                        {stat.value}
+                                        {stat.of !== undefined && (
+                                            <span className="text-gm-ink-dim ms-0.5 font-sans text-sm">/{stat.of}</span>
+                                        )}
+                                    </dd>
+                                    {stat.meta && (
+                                        <dd className="text-gm-ink-dim col-span-2 text-end [font-family:var(--font-code)] text-xs lg:px-4 lg:pt-1 lg:pb-3.5 lg:text-start">
+                                            {stat.meta}
                                         </dd>
-                                    </div>
+                                    )}
                                 </div>
                             ))}
                         </dl>
-                        <div className="border-gm-line flex items-center justify-end border-t-2 p-4 xl:border-s-2 xl:border-t-0 xl:px-6">
+                        <div className="border-gm-line flex items-center border-t-2 p-4 lg:border-s-2 lg:border-t-0 lg:px-6">
                             <Link
                                 href={continueHref}
-                                className="btn-arcade btn-arcade-lime group w-full whitespace-nowrap sm:w-auto">
+                                className="btn-arcade btn-arcade-lime group w-full whitespace-nowrap lg:w-auto">
                                 <Play className="h-4 w-4 fill-current" aria-hidden="true" />
                                 {started ? t("home.continue") : t("home.start")}
                             </Link>
@@ -191,7 +202,7 @@ export function Home() {
                     id="course"
                     className="bg-gm-grape relative scroll-mt-16 py-24 [clip-path:polygon(0_2.5vw,100%_0,100%_calc(100%-2.5vw),0_100%)] sm:py-32">
                     <div
-                        className="pointer-events-none absolute inset-0 [background-image:radial-gradient(var(--color-gm-grape-edge)_1.5px,transparent_1.6px)] [background-size:22px_22px] opacity-60"
+                        className="pointer-events-none absolute inset-0 [background-image:linear-gradient(var(--color-gm-grape-edge)_1px,transparent_1px),linear-gradient(90deg,var(--color-gm-grape-edge)_1px,transparent_1px)] [background-size:40px_40px] opacity-45"
                         aria-hidden="true"
                     />
                     <div className="relative container mx-auto px-4">

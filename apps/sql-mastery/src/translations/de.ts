@@ -35,7 +35,6 @@ export const de: Record<TranslationKey, string> = {
     "home.start": "Jetzt lernen",
     "home.continue": "Weiter",
     "home.playground": "Spielwiese",
-    "home.demoLabel": "Eine Abfrage in SQL Mastery",
     "home.demoPath": "byte-shop.db",
     "home.stats.xp": "XP",
     "home.stats.completed": "Level geschafft",
