@@ -1,5 +1,8 @@
+import { coursesEn } from "./courses";
+
 /** English UI strings. Level texts live with the levels (src/content). */
 export const en = {
+    ...coursesEn,
     "meta.title": "SQL Mastery - Learn SQL Through Play",
     "meta.description":
         "Learn SQL with real SQLite running in your browser: short levels, instant feedback, answers checked by their result.",

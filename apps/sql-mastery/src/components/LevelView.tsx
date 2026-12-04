@@ -4,17 +4,37 @@ import { gradeAttempt, splitStatements, statementKind, type ExecOutcome } from "
 import { Button } from "@mastery/ui/button";
 import { Card, CardContent, CardHeader } from "@mastery/ui/card";
 import { RequirementChecklist } from "@mastery/ui/RequirementChecklist";
-import { ArrowRight, BookOpen, ClipboardList, HelpCircle, Lock, Store, Table2 } from "lucide-react";
+import {
+    ArrowRight,
+    BookOpen,
+    ChevronLeft,
+    ChevronRight,
+    ClipboardList,
+    HelpCircle,
+    Lock,
+    Store,
+    Table2,
+} from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
-import { findLevel, hiddenSeed, levelPath, visibleSeed, type LevelEntry } from "~/content";
+import {
+    courseLevels,
+    coursePath,
+    findCourse,
+    findLevel,
+    hiddenSeed,
+    levelPath,
+    visibleSeed,
+    type LevelEntry,
+} from "~/content";
 import { getEngine } from "~/lib/engine";
 import { countsForGrading, feedbackFor } from "~/lib/feedback";
 import { usedTheTool } from "~/lib/objectives";
 import {
     completeLevel,
+    isCourseUnlocked,
     isUnlocked,
     nextOpenLevel,
     starsFor,
@@ -123,8 +143,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
         completed: done || (index === 0 && toolUsed),
     }));
 
-    const next = entry.next;
-    const nextHref = next ? levelPath(next.id) : "/#course";
+    const { href: nextHref, label: nextLabel } = useOnward(entry);
 
     const banner = solved ? (
         <div className="border-gm-lime-edge bg-gm-lime text-gm-void mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[0.85rem] border-2 px-3 py-2.5 font-sans">
@@ -135,7 +154,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
             <Link
                 href={nextHref}
                 className="bg-gm-void text-gm-lime focus-visible:outline-gm-void flex min-h-9 items-center gap-1.5 rounded-[0.7rem] px-3 text-sm font-semibold focus-visible:outline-3 focus-visible:outline-offset-2">
-                {next ? t("level.next") : t("level.finish")}
+                {nextLabel}
                 <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
             </Link>
         </div>
@@ -262,9 +281,7 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
                                     <Button asChild className="sm:min-w-[10rem] sm:flex-1">
                                         <Link href={nextHref}>
                                             <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-                                            <span className="truncate">
-                                                {next ? t("level.next") : t("level.finish")}
-                                            </span>
+                                            <span className="truncate">{nextLabel}</span>
                                         </Link>
                                     </Button>
                                 )}
@@ -325,23 +342,78 @@ function LevelContent({ entry }: { entry: LevelEntry }) {
     );
 }
 
-function LockedNotice({ entry }: { entry: LevelEntry }) {
-    const { t } = useI18n();
+/**
+ * Where "Next" leads: the next level of the course; after a course's last level, the next course
+ * (its first level when it is open, else its place on the home page, which offers to open it early);
+ * after the last course, back to the course.
+ */
+function useOnward(entry: LevelEntry): { href: string; label: string } {
+    const { t, pick } = useI18n();
     const progress = useProgress();
-    const open = nextOpenLevel(progress);
+    if (entry.next) return { href: levelPath(entry.next.id), label: t("level.next") };
+    const course = entry.nextCourse;
+    if (!course) return { href: coursePath(entry.course.id), label: t("level.finish") };
+    const first = courseLevels(course)[0]!;
+    return {
+        href: isCourseUnlocked(progress, course) ? levelPath(first.level.id) : coursePath(course.id),
+        label: t("level.nextCourse", { course: pick(course.title) }),
+    };
+}
+
+function LockedNotice({ entry }: { entry: LevelEntry }) {
+    const { t, pick } = useI18n();
+    const progress = useProgress();
+    const courseOpen = isCourseUnlocked(progress, entry.course);
+    const open = nextOpenLevel(progress, entry.course);
+    const required = findCourse(entry.course.requires);
     return (
         <div className="gm-panel mx-auto flex max-w-xl flex-col items-center gap-4 p-8 text-center">
             <span className="border-gm-grape-edge bg-gm-grape text-gm-ink flex h-14 w-14 items-center justify-center rounded-full border-4">
                 <Lock className="h-6 w-6" aria-hidden="true" />
             </span>
-            <p className="text-gm-ink-soft">{t("level.locked")}</p>
-            {open && open.level.id !== entry.level.id && (
+            {!courseOpen && required ? (
+                <>
+                    <p className="text-gm-ink-soft">
+                        {t("level.courseLocked", { course: pick(entry.course.title), required: pick(required.title) })}
+                    </p>
+                    <Link href={coursePath(entry.course.id)} className="btn-arcade btn-arcade-lime">
+                        {t("level.courseLockedAction")}
+                        <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+                    </Link>
+                </>
+            ) : (
+                <p className="text-gm-ink-soft">{t("level.locked")}</p>
+            )}
+            {courseOpen && open && open.level.id !== entry.level.id && (
                 <Link href={levelPath(open.level.id)} className="btn-arcade btn-arcade-lime">
                     {t("level.lockedAction", { number: open.number })}
                     <ArrowRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
                 </Link>
             )}
         </div>
+    );
+}
+
+/** One step back or forward within the course; drawn faded and inert where the way is not open. */
+function StepLink({ href, label, title, icon }: { href?: string; label: string; title?: string; icon: ReactNode }) {
+    const face =
+        "flex h-11 w-11 items-center justify-center rounded-full border-2 transition-colors duration-150 motion-reduce:transition-none";
+    if (!href) {
+        return (
+            <span className={`${face} border-gm-line text-gm-ink-dim opacity-40`} aria-hidden="true">
+                {icon}
+            </span>
+        );
+    }
+    const name = title ? `${label}: ${title}` : label;
+    return (
+        <Link
+            href={href}
+            aria-label={name}
+            title={name}
+            className={`${face} border-gm-line bg-gm-night text-gm-ink-soft hover:border-gm-grape-hi hover:text-gm-ink focus-visible:outline-gm-cyan focus-visible:outline-3 focus-visible:outline-offset-2`}>
+            {icon}
+        </Link>
     );
 }
 
@@ -353,8 +425,11 @@ export function LevelView({ levelId }: { levelId: string }) {
     if (!entry) return null;
 
     const record = progress.levels[entry.level.id];
-    const { completed, total } = summary(progress);
+    const { completed, total } = summary(progress, entry.course);
     const unlocked = isUnlocked(progress, entry.level.id);
+    const { previous, next } = entry;
+    const previousOpen = hydrated && previous !== undefined && isUnlocked(progress, previous.id);
+    const nextOpen = hydrated && next !== undefined && isUnlocked(progress, next.id);
 
     return (
         <PageLayout>
@@ -362,7 +437,7 @@ export function LevelView({ levelId }: { levelId: string }) {
                 <header className="mb-4 flex items-start justify-between gap-3 sm:mb-6">
                     <div className="min-w-0">
                         <p className="text-gm-ink-dim [font-family:var(--font-code)] text-xs sm:text-sm">
-                            {t("level.level")} {entry.number} · {pick(entry.stage.title)}
+                            {pick(entry.course.title)} · {t("level.level")} {entry.number} · {pick(entry.stage.title)}
                         </p>
                         <h1 className="font-display text-gm-ink mt-1 text-2xl leading-[1.05] [text-wrap:balance] [overflow-wrap:anywhere] sm:text-3xl sm:[overflow-wrap:normal]">
                             {pick(entry.level.title)}
@@ -378,8 +453,25 @@ export function LevelView({ levelId }: { levelId: string }) {
                 </header>
 
                 <div className="mb-4 sm:mb-6">
-                    <div className="text-gm-ink-dim mb-1.5 flex items-center justify-between text-xs font-semibold">
+                    {/* The steps sit with the progress, so the title keeps the header's full width. */}
+                    <div className="text-gm-ink-dim mb-1.5 flex items-center justify-between gap-3 text-xs font-semibold">
                         <span>{hydrated ? t("level.progress", { done: completed, total }) : " "}</span>
+                        <nav
+                            aria-label={t("level.course", { course: pick(entry.course.title) })}
+                            className="flex gap-1">
+                            <StepLink
+                                href={previous && previousOpen ? levelPath(previous.id) : undefined}
+                                label={t("level.previous")}
+                                title={previous && pick(previous.title)}
+                                icon={<ChevronLeft className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />}
+                            />
+                            <StepLink
+                                href={next && nextOpen ? levelPath(next.id) : undefined}
+                                label={t("level.next")}
+                                title={next && pick(next.title)}
+                                icon={<ChevronRight className="h-5 w-5 rtl:rotate-180" aria-hidden="true" />}
+                            />
+                        </nav>
                     </div>
                     <div
                         className="bg-gm-deep h-2.5 w-full overflow-hidden rounded-full"

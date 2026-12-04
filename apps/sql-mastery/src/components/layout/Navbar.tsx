@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { useI18n } from "~/contexts/LanguageContext";
+import { coursePath, findLevel } from "~/content";
 import { LANGUAGES } from "~/lib/languages";
 import { summary, useHydrated, useProgress } from "~/lib/progress";
 import { GIT_MASTERY_URL } from "~/lib/site";
@@ -24,9 +25,18 @@ export function Navbar() {
     const { xp } = summary(progress);
     const shownXp = hydrated ? xp : 0;
 
+    // On a level page, "Courses" leads back to that level's course; elsewhere to the current one.
+    const levelId = /^\/levels\/([^/]+)/.exec(pathname)?.[1];
+    const levelCourse = levelId ? findLevel(levelId)?.course : undefined;
+
     const links = [
         { href: "/", label: t("nav.home"), icon: Home, current: pathname === "/" },
-        { href: "/#course", label: t("nav.course"), icon: BookOpen, current: pathname.startsWith("/levels") },
+        {
+            href: levelCourse ? coursePath(levelCourse.id) : "/#course",
+            label: t("courses.nav"),
+            icon: BookOpen,
+            current: pathname.startsWith("/levels"),
+        },
         {
             href: "/playground/",
             label: t("nav.playground"),

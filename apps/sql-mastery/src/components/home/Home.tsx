@@ -1,13 +1,15 @@
 "use client";
 
-import { ArrowRight, Check, Database, FlaskConical, Lock, Play, Star, Trophy } from "lucide-react";
+import { ArrowRight, Check, Database, FlaskConical, Play, Star, Trophy } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { useI18n } from "~/contexts/LanguageContext";
-import { ALL_LEVELS, COURSES, levelPath } from "~/content";
-import { isUnlocked, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
+import { courseLevels, levelPath } from "~/content";
+import { currentCourse, EMPTY_PROGRESS, nextOpenLevel, summary, useHydrated, useProgress } from "~/lib/progress";
 
 import { PageLayout } from "../layout/PageLayout";
+import { CourseMap, CourseMapFromUrl } from "./CourseMap";
 import { Features } from "./Features";
 import { HeroDemo } from "./HeroDemo";
 
@@ -20,6 +22,11 @@ const TICKER = [
     "DISTINCT",
     "LIKE",
     "IS NULL",
+    "GROUP BY",
+    "JOIN",
+    "HAVING",
+    "CASE",
+    "UNION",
     "INSERT",
     "UPDATE",
     "DELETE",
@@ -47,12 +54,14 @@ export function Home() {
     const { t, pick, language } = useI18n();
     const progress = useProgress();
     const hydrated = useHydrated();
+    // XP, levels and stars count every course; "Continue" and "Up next" follow the current one.
     const stats = summary(progress);
-    const next = nextOpenLevel(progress);
+    const course = currentCourse(hydrated ? progress : EMPTY_PROGRESS);
+    const next = nextOpenLevel(progress, course);
     const started = hydrated && stats.completed > 0;
-    const course = COURSES[0]!;
+    const first = courseLevels(course)[0]!;
 
-    const continueHref = next ? levelPath(next.level.id) : levelPath(ALL_LEVELS[0]!.level.id);
+    const continueHref = levelPath((next ?? first).level.id);
 
     return (
         <PageLayout>
@@ -137,9 +146,7 @@ export function Home() {
                                 {
                                     label: t("home.stats.next"),
                                     value:
-                                        hydrated && !next
-                                            ? t("home.stats.allDone")
-                                            : pick((next ?? ALL_LEVELS[0]!).level.title),
+                                        hydrated && !next ? t("home.stats.allDone") : pick((next ?? first).level.title),
                                     icon: <Database className="h-5 w-5" />,
                                     tone: "text-gm-cyan bg-gm-cyan/12",
                                     small: true,
@@ -187,152 +194,13 @@ export function Home() {
                         aria-hidden="true"
                     />
                     <div className="relative container mx-auto px-4">
-                        <div className="flex flex-wrap items-end justify-between gap-6">
-                            <h2 className="font-display text-gm-ink max-w-3xl text-[clamp(1.8rem,4.6vw,3.6rem)] leading-[1.02] [text-wrap:balance] [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
-                                {t("home.pathTitle")}
-                            </h2>
-                            <span className="bg-gm-void/40 text-gm-ink rounded-full px-3 py-1 text-sm font-semibold">
-                                {pick(course.title)}
-                            </span>
-                        </div>
-                        <p className="text-gm-ink-soft mt-4 text-sm">{t("home.pathLegend")}</p>
-
-                        <ol className="relative mt-14 sm:mt-20">
-                            <div
-                                className="bg-gm-grape-edge absolute start-[26px] top-2 bottom-2 w-2 -translate-x-1/2 overflow-hidden rounded-full sm:start-[36px] rtl:translate-x-1/2"
-                                aria-hidden="true">
-                                <div
-                                    className="bg-gm-lime w-full rounded-full transition-[height] duration-700 ease-[var(--ease-out-expo)]"
-                                    style={{ height: `${hydrated ? (stats.completed / stats.total) * 100 : 0}%` }}
-                                />
-                            </div>
-
-                            {course.stages.map((stage, index) => {
-                                const done = stage.levels.filter(level => hydrated && progress.levels[level.id]).length;
-                                const total = stage.levels.length;
-                                const isDone = done === total;
-                                const unlocked = isUnlocked(progress, stage.levels[0]!.id);
-                                const isCurrent = hydrated && next !== undefined && next.stage.id === stage.id;
-
-                                return (
-                                    <li
-                                        key={stage.id}
-                                        className="relative grid grid-cols-[52px_minmax(0,1fr)] gap-x-5 py-7 sm:grid-cols-[72px_minmax(0,1fr)] sm:gap-x-9 sm:py-10">
-                                        <div
-                                            className={`font-display relative z-10 flex h-[52px] w-[52px] items-center justify-center rounded-full border-4 text-lg sm:h-[72px] sm:w-[72px] sm:text-2xl ${
-                                                isDone
-                                                    ? "border-gm-lime-edge bg-gm-lime text-gm-void"
-                                                    : unlocked
-                                                      ? "border-gm-ink bg-gm-night text-gm-ink"
-                                                      : "border-gm-grape-edge bg-gm-grape text-gm-ink-soft"
-                                            } ${isCurrent ? "outline-gm-lime outline-4 outline-offset-4" : ""}`}>
-                                            {isDone ? (
-                                                <Check
-                                                    className="h-6 w-6 sm:h-8 sm:w-8"
-                                                    strokeWidth={3}
-                                                    aria-hidden="true"
-                                                />
-                                            ) : unlocked ? (
-                                                index + 1
-                                            ) : (
-                                                <Lock className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
-                                            )}
-                                        </div>
-
-                                        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-center lg:gap-12">
-                                            <div className="min-w-0">
-                                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                                                    <span className="text-gm-ink-soft [font-family:var(--font-code)] text-sm tabular-nums">
-                                                        {String(index + 1).padStart(2, "0")}
-                                                    </span>
-                                                    {isCurrent && (
-                                                        <span className="bg-gm-lime text-gm-void rounded-md px-2 py-0.5 [font-family:var(--font-code)] text-xs font-bold">
-                                                            {t("home.current")}
-                                                        </span>
-                                                    )}
-                                                    <span
-                                                        className={`ms-auto flex items-center gap-1.5 text-sm font-semibold tabular-nums lg:ms-0 ${isDone ? "text-gm-lime" : "text-gm-ink-soft"}`}>
-                                                        <Trophy className="h-4 w-4" aria-hidden="true" />
-                                                        {done}/{total}
-                                                    </span>
-                                                </div>
-                                                <h3
-                                                    className={`font-display mt-2 text-[clamp(1.3rem,5.4vw,2.5rem)] leading-[1.05] [overflow-wrap:anywhere] sm:[overflow-wrap:normal] ${unlocked ? "text-gm-ink" : "text-gm-ink-soft"}`}>
-                                                    {pick(stage.title)}
-                                                </h3>
-                                                <p className="text-gm-ink-soft mt-3 max-w-[52ch] text-base leading-relaxed sm:text-lg">
-                                                    {pick(stage.summary)}
-                                                </p>
-                                            </div>
-
-                                            <ul className="flex flex-wrap gap-3">
-                                                {stage.levels.map(level => {
-                                                    const number = ALL_LEVELS.find(
-                                                        entry => entry.level.id === level.id,
-                                                    )!.number;
-                                                    const record = hydrated ? progress.levels[level.id] : undefined;
-                                                    const open = hydrated && isUnlocked(progress, level.id);
-                                                    const state = record
-                                                        ? t("home.levelState.completed", { stars: record.stars })
-                                                        : open
-                                                          ? t("home.levelState.open")
-                                                          : t("home.levelState.locked");
-                                                    const label = `${t("level.level")} ${number}, ${pick(level.title)}: ${state}`;
-                                                    const face = `font-display focus-visible:outline-gm-cyan relative flex h-14 w-14 items-center justify-center rounded-2xl border-2 text-xl transition-[transform,box-shadow] duration-150 ease-[var(--ease-out-expo)] focus-visible:outline-3 focus-visible:outline-offset-4 motion-reduce:transition-none`;
-
-                                                    return (
-                                                        <li key={level.id}>
-                                                            {record || open ? (
-                                                                <Link
-                                                                    href={levelPath(level.id)}
-                                                                    aria-label={label}
-                                                                    title={pick(level.title)}
-                                                                    className={`${face} ${
-                                                                        record
-                                                                            ? "border-gm-lime-edge bg-gm-lime text-gm-void shadow-[0_4px_0_var(--color-gm-lime-edge)] hover:-translate-y-0.5 hover:shadow-[0_6px_0_var(--color-gm-lime-edge)] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-lime-edge)]"
-                                                                            : "border-gm-grape-edge bg-gm-ink text-gm-grape-edge shadow-[0_4px_0_var(--color-gm-grape-edge)] hover:-translate-y-0.5 hover:shadow-[0_6px_0_var(--color-gm-grape-edge)] active:translate-y-[3px] active:shadow-[0_1px_0_var(--color-gm-grape-edge)]"
-                                                                    }`}>
-                                                                    {number}
-                                                                    {record && (
-                                                                        <>
-                                                                            <span className="border-gm-lime-edge bg-gm-void text-gm-lime absolute -end-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border-2">
-                                                                                <Check
-                                                                                    className="h-3 w-3"
-                                                                                    strokeWidth={4}
-                                                                                    aria-hidden="true"
-                                                                                />
-                                                                            </span>
-                                                                            <span
-                                                                                className="border-gm-line bg-gm-void absolute start-1/2 -bottom-2 flex -translate-x-1/2 gap-px rounded-full border px-1 py-0.5 rtl:translate-x-1/2"
-                                                                                aria-hidden="true">
-                                                                                {[1, 2, 3].map(n => (
-                                                                                    <Star
-                                                                                        key={n}
-                                                                                        className={`h-2.5 w-2.5 ${n <= record.stars ? "fill-gm-gold text-gm-gold" : "text-gm-ink-dim"}`}
-                                                                                    />
-                                                                                ))}
-                                                                            </span>
-                                                                        </>
-                                                                    )}
-                                                                </Link>
-                                                            ) : (
-                                                                <span
-                                                                    role="img"
-                                                                    aria-label={label}
-                                                                    title={pick(level.title)}
-                                                                    className={`${face} border-gm-grape-edge/70 bg-gm-grape-edge/50 text-gm-ink-soft cursor-not-allowed`}>
-                                                                    <Lock className="h-4 w-4" aria-hidden="true" />
-                                                                </span>
-                                                            )}
-                                                        </li>
-                                                    );
-                                                })}
-                                            </ul>
-                                        </div>
-                                    </li>
-                                );
-                            })}
-                        </ol>
+                        <h2 className="font-display text-gm-ink max-w-3xl text-[clamp(1.8rem,4.6vw,3.6rem)] leading-[1.02] [text-wrap:balance] [overflow-wrap:anywhere] sm:[overflow-wrap:normal]">
+                            {t("home.pathTitle")}
+                        </h2>
+                        {/* `?course=` picks the course; the static HTML shows the default one. */}
+                        <Suspense fallback={<CourseMap courseParam={null} />}>
+                            <CourseMapFromUrl />
+                        </Suspense>
                     </div>
                 </section>
 
